@@ -12,6 +12,7 @@ import { type Service } from '@/lib/types/service';
 import type { ItemType } from '@/lib/marketplace';
 import CartDrawer from '@/components/store/CartDrawer';
 import MobileNav from '@/components/shared/MobileNav';
+import Footer from '@/components/shared/Footer';
 import EsellerLogo from '@/components/shared/EsellerLogo';
 import Toast, { useToast } from '@/components/shared/Toast';
 import MegaMenu from '@/components/store/MegaMenu';
@@ -705,89 +706,8 @@ export default function StorePage() {
           </div>
         </div>
 
-        {/* ━━━ Footer ━━━ */}
-        <footer style={{ background: 'var(--esl-footer-bg, #0A0A0A)' }} className="text-white pt-12 pb-24 md:pb-12">
-          <div className="max-w-[1320px] mx-auto px-4">
-            {/* Footer top: newsletter + branding */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-8 mb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-              <div>
-                <div className="flex items-center gap-2.5 mb-2">
-                  <EsellerLogo size={26} />
-                  <span className="text-lg font-black">eseller<span className="text-[#E8242C]">.mn</span></span>
-                </div>
-                <p className="text-xs text-white/40 leading-relaxed m-0 max-w-xs">
-                  Монголын дэлгүүр, бараа, зарыг нэг дороос. QPay-ээр аюулгүй төлбөр.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 w-full md:w-auto">
-                <input
-                  type="email"
-                  placeholder="И-мэйл хаяг оруулах"
-                  className="flex-1 md:w-64 h-10 px-4 rounded-lg text-xs outline-none"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'white' }}
-                />
-                <button className="h-10 px-5 bg-[#E8242C] text-white text-xs font-bold rounded-lg border-none cursor-pointer hover:bg-[#D31E25] transition-colors shrink-0">
-                  Бүртгүүлэх
-                </button>
-              </div>
-            </div>
-
-            {/* Footer columns */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
-              <div>
-                <h4 className="text-xs font-bold text-white/60 mb-3 uppercase tracking-wider">Дэлгүүр</h4>
-                <ul className="list-none p-0 m-0 space-y-2">
-                  {[
-                    { t: 'Бүх бараа', h: '/store' },
-                    { t: 'Хямдрал', h: '/store?deal=1' },
-                    { t: 'Шинэ ирэлт', h: '/store' },
-                    { t: 'Зар сурталчилгаа', h: '/feed' },
-                  ].map(l => (
-                    <li key={l.t}><Link href={l.h} className="text-xs text-white/35 hover:text-white no-underline transition">{l.t}</Link></li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white/60 mb-3 uppercase tracking-wider">Платформ</h4>
-                <ul className="list-none p-0 m-0 space-y-2">
-                  {[
-                    { t: 'Бүх дэлгүүрүүд', h: '/shops' },
-                    { t: 'Борлуулагч болох', h: '/become-affiliate' },
-                    { t: 'Нэвтрэх', h: '/login' },
-                  ].map(l => (
-                    <li key={l.t}><Link href={l.h} className="text-xs text-white/35 hover:text-white no-underline transition">{l.t}</Link></li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white/60 mb-3 uppercase tracking-wider">Тусламж</h4>
-                <ul className="list-none p-0 m-0 space-y-2">
-                  {['Холбоо барих', 'Түгээмэл асуулт', 'Хүргэлтийн бодлого', 'Буцаалтын бодлого'].map(t => (
-                    <li key={t}><span className="text-xs text-white/35 hover:text-white cursor-pointer transition">{t}</span></li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-white/60 mb-3 uppercase tracking-wider">Хууль эрхзүй</h4>
-                <ul className="list-none p-0 m-0 space-y-2">
-                  {['Үйлчилгээний нөхцөл', 'Нууцлалын бодлого', 'Зохиогчийн эрх'].map(t => (
-                    <li key={t}><span className="text-xs text-white/35 hover:text-white cursor-pointer transition">{t}</span></li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Footer bottom */}
-            <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-              <span className="text-xs text-white/25">&copy; 2026 eseller.mn — Бүх эрх хуулиар хамгаалагдсан</span>
-              <div className="flex items-center gap-5">
-                {['QPay'].map(name => (
-                  <span key={name} className="text-xs font-bold text-white/30 tracking-wide">{name}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </footer>
+        {/* ━━━ Footer — бусад хуудастай ижил нэгдсэн footer ━━━ */}
+        <Footer />
 
         <MobileNav />
       </div>
