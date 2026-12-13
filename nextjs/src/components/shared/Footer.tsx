@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Mail } from 'lucide-react';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 const FOOTER_LINKS: Record<string, { name: string; href: string }[]> = {
   'Платформ': [
@@ -29,8 +30,8 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
           {/* Brand */}
           <div>
-            <Link href="/" className="text-xl font-black text-white mb-2 inline-block no-underline cursor-pointer">
-              eseller<em className="text-[#E8242C] not-italic">.mn</em>
+            <Link href="/" aria-label="eseller.mn нүүр" className="mb-3 inline-block no-underline cursor-pointer">
+              <EsellerWordmark size={30} tone="light" />
             </Link>
             <p className="text-sm text-white/60 mb-4">Монголын нэгдсэн цахим зах</p>
             <div className="flex flex-col gap-2 text-sm text-white/65">

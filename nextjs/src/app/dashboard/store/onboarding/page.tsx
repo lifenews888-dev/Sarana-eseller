@@ -6,7 +6,8 @@ import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
 import { PLANS_LIST as PLANS } from '@/lib/subscription';
 import { formatPrice, getInitials } from '@/lib/utils';
-import { Check, ChevronRight, Store, Palette, Package, Zap, Crown } from 'lucide-react';
+import { Check, ChevronRight, Store, Palette, Package, Crown } from 'lucide-react';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -83,12 +84,7 @@ export default function OnboardingPage() {
       <div className="bg-[var(--esl-bg-card)] border-b border-[var(--esl-border)] px-8 py-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#E8242C] to-[#C41E25] flex items-center justify-center">
-              <Zap className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-[15px] font-bold text-[var(--esl-text-primary)]">
-              eseller<span className="text-[#E8242C]">.mn</span>
-            </span>
+            <EsellerWordmark size={28} />
           </div>
           <span className="text-sm text-[var(--esl-text-muted)]">Дэлгүүр тохируулах</span>
         </div>

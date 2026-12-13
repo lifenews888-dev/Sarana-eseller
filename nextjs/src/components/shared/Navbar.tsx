@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import EsellerLogo from './EsellerLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { profileHome, useAuth } from '@/lib/auth';
 import { useHydrated } from '@/lib/hooks/useHydrated';
 import { useListingUnread } from '@/lib/hooks/useListingUnread';
 import { Bell, MessageCircle } from 'lucide-react';
 import { useSavedSearchCount } from '@/lib/hooks/useSavedSearchCount';
+import EsellerWordmark from './EsellerWordmark';
 
 const NAV_LINKS = [
   { href: '/store', label: 'Дэлгүүр', show: 'hidden sm:inline-flex' },
@@ -75,14 +75,7 @@ export default function Navbar() {
       }`}
     >
       <Link href="/" onClick={handleLogoClick} className="flex items-center gap-2 no-underline shrink-0">
-        <EsellerLogo />
-        <span
-          className={`text-xl font-black tracking-tight ${
-            overlay ? 'text-white' : 'text-[var(--esl-text-primary)]'
-          }`}
-        >
-          eseller<em className="text-[#CC0000] not-italic">.mn</em>
-        </span>
+        <EsellerWordmark size={30} tone={overlay ? 'light' : 'auto'} />
       </Link>
 
       <div className="flex-1" />

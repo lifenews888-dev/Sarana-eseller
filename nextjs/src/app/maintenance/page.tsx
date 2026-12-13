@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Zap, Clock, ArrowRight } from 'lucide-react';
+import { Clock, ArrowRight } from 'lucide-react';
+import EsellerLogo from '@/components/shared/EsellerLogo';
 
 export default function MaintenancePage() {
   const [dots, setDots] = useState('');
@@ -41,13 +42,8 @@ export default function MaintenancePage() {
     >
       <div style={{ maxWidth: 520, width: '100%', textAlign: 'center' }}>
         {/* Logo */}
-        <div style={{
-          width: 64, height: 64, borderRadius: 20, margin: '0 auto 32px',
-          background: 'linear-gradient(135deg, #E8242C, #C41E25)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 8px 32px rgba(232,36,44,0.3)',
-        }}>
-          <Zap size={32} color="#FFF" />
+        <div style={{ margin: '0 auto 28px', display: 'flex', justifyContent: 'center' }}>
+          <EsellerLogo size={72} />
         </div>
 
         {/* Title */}

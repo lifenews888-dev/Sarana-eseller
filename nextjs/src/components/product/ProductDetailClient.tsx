@@ -23,6 +23,7 @@ import ReviewSection from './ReviewSection';
 import SafeImage from '@/components/ui/SafeImage';
 import { useToast } from '@/components/shared/Toast';
 import { useCartStore } from '@/lib/cart';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 export type DetailProduct = Product & {
   media?: MediaItem[];
@@ -188,9 +189,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
             <ArrowLeft size={18} />
           </button>
           <Link href="/" className="hidden shrink-0 items-center gap-1 no-underline sm:flex">
-            <span className="text-base font-black tracking-tight text-[var(--esl-text-primary)]">
-              eseller<span className="text-[#E8242C]">.mn</span>
-            </span>
+            <EsellerWordmark size={24} />
           </Link>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-[var(--esl-text-primary)]">{product.name}</p>

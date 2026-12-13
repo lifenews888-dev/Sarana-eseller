@@ -40,6 +40,7 @@ import {
   MARKETPLACE_CATEGORIES,
   normalizeMarketplaceCategory,
 } from '@/lib/marketplaceCategories';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 /* ─── Constants ─── */
 const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
@@ -459,10 +460,8 @@ export default function StorePage() {
           <div className="max-w-[1320px] mx-auto px-4 h-16 flex items-center gap-4 md:gap-5">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2.5 no-underline shrink-0">
-              <EsellerLogo size={32} />
-              <span className="text-xl font-black hidden sm:block" style={{ color: 'var(--esl-text-primary)' }}>
-                eseller<span className="text-[#E8242C]">.mn</span>
-              </span>
+              <EsellerLogo size={34} className="sm:hidden" />
+              <span className="hidden sm:inline-flex"><EsellerWordmark size={32} /></span>
             </Link>
 
             {/* Search */}
