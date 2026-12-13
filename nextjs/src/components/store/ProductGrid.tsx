@@ -201,13 +201,13 @@ export default function ProductGrid({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Link
+                  <Link prefetch={false}
                     href={listingFeedHref}
                     className="rounded-lg bg-[#E8242C] px-3 py-2 text-xs font-bold text-white no-underline transition hover:bg-[#D31E25]"
                   >
                     Заруудыг үзэх
                   </Link>
-                  <Link
+                  <Link prefetch={false}
                     href={listingPostHref}
                     className="rounded-lg border border-[#E8242C]/40 bg-[var(--esl-bg-muted)] px-3 py-2 text-xs font-bold text-[#FF6B70] no-underline transition hover:bg-[rgba(232,36,44,0.16)]"
                   >
@@ -288,10 +288,10 @@ export default function ProductGrid({
               eseller.mn шинээр нээгдэж байна. Удахгүй энд бодит дэлгүүрүүдийн бараа гарна. Та өөрөө анхны борлуулагч болох боломжтой.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/become-seller" className="rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#D31E25]">
+              <Link prefetch={false} href="/become-seller" className="rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#D31E25]">
                 Дэлгүүр нээх
               </Link>
-              <Link href="/feed" className="rounded-xl bg-[rgba(232,36,44,0.15)] px-5 py-2.5 text-sm font-bold text-[#FF4D53] no-underline transition hover:bg-[rgba(232,36,44,0.25)]">
+              <Link prefetch={false} href="/feed" className="rounded-xl bg-[rgba(232,36,44,0.15)] px-5 py-2.5 text-sm font-bold text-[#FF4D53] no-underline transition hover:bg-[rgba(232,36,44,0.25)]">
                 Зарын булан үзэх
               </Link>
             </div>
@@ -309,13 +309,13 @@ export default function ProductGrid({
             </p>
             {isListingCategory ? (
               <div className="flex flex-wrap justify-center gap-2">
-                <Link
+                <Link prefetch={false}
                   href={listingFeedHref}
                   className="rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-bold text-white no-underline transition hover:bg-[#D31E25]"
                 >
                   Зарын буланд үзэх
                 </Link>
-                <Link
+                <Link prefetch={false}
                   href={listingPostHref}
                   className="rounded-xl bg-[rgba(232,36,44,0.15)] px-5 py-2.5 text-sm font-bold text-[#FF4D53] no-underline transition hover:bg-[rgba(232,36,44,0.25)]"
                 >

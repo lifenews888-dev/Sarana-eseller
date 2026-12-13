@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import type { Product } from '@/lib/api';
 import { useCartStore } from '@/lib/cart';
 import { cn } from '@/lib/utils';
@@ -10,17 +11,14 @@ import { useHydrated } from '@/lib/hooks/useHydrated';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { type Service } from '@/lib/types/service';
 import type { ItemType } from '@/lib/marketplace';
-import CartDrawer from '@/components/store/CartDrawer';
 import type { ActiveBanner, MarketplaceItem } from '@/lib/storefront-data';
 import CategoryNavStrip from '@/components/store/CategoryNavStrip';
 import MobileNav from '@/components/shared/MobileNav';
 import Footer from '@/components/shared/Footer';
 import EsellerLogo from '@/components/shared/EsellerLogo';
 import Toast, { useToast } from '@/components/shared/Toast';
-import MegaMenu from '@/components/store/MegaMenu';
 import HeroBanner from '@/components/store/HeroBanner';
 import ProductGrid, { type StoreSortKey } from '@/components/store/ProductGrid';
-import ProductModal from '@/components/store/ProductModal';
 import SaleSlider from '@/components/store/SaleSlider';
 import BannerSlot from '@/components/store/BannerSlot';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
@@ -43,6 +41,11 @@ import {
   normalizeMarketplaceCategory,
 } from '@/lib/marketplaceCategories';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
+
+// Эхний ачаалалтад хэрэггүй хүнд хэсгүүд — нээх үед л татагдана
+const CartDrawer = dynamic(() => import('@/components/store/CartDrawer'), { ssr: false });
+const MegaMenu = dynamic(() => import('@/components/store/MegaMenu'), { ssr: false });
+const ProductModal = dynamic(() => import('@/components/store/ProductModal'), { ssr: false });
 
 /* ─── Constants ─── */
 const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
@@ -274,7 +277,7 @@ function AnnouncementMarquee() {
         );
         const cls = 'inline-flex items-center gap-2.5 px-6 text-xs font-medium whitespace-nowrap no-underline';
         return item.href ? (
-          <Link key={`${copy}-${item.id}`} href={item.href} tabIndex={copy === 1 ? -1 : undefined} className={`${cls} hover:text-[#E8242C]`} style={{ color: 'var(--esl-text-secondary)' }}>{content}</Link>
+          <Link prefetch={false} key={`${copy}-${item.id}`} href={item.href} tabIndex={copy === 1 ? -1 : undefined} className={`${cls} hover:text-[#E8242C]`} style={{ color: 'var(--esl-text-secondary)' }}>{content}</Link>
         ) : (
           <span key={`${copy}-${item.id}`} className={cls} style={{ color: 'var(--esl-text-secondary)' }}>{content}</span>
         );
@@ -514,17 +517,17 @@ export default function StoreClient({
               </span>
             </div>
             <div className="flex items-center gap-3">
-              <Link href="/feed" className="text-xs font-medium no-underline transition-colors hover:opacity-80" style={{ color: 'var(--esl-text-secondary)' }}>
+              <Link prefetch={false} href="/feed" className="text-xs font-medium no-underline transition-colors hover:opacity-80" style={{ color: 'var(--esl-text-secondary)' }}>
                 <Newspaper className="w-3 h-3 inline mr-1 opacity-60" />Зар
               </Link>
               <span className="text-xs" style={{ color: 'var(--esl-border)' }}>|</span>
-              <Link href="/shops" className="text-xs font-medium no-underline transition-colors hover:opacity-80" style={{ color: 'var(--esl-text-secondary)' }}>
+              <Link prefetch={false} href="/shops" className="text-xs font-medium no-underline transition-colors hover:opacity-80" style={{ color: 'var(--esl-text-secondary)' }}>
                 <Store className="w-3 h-3 inline mr-1 opacity-60" />Дэлгүүрүүд
               </Link>
               <span className="text-xs" style={{ color: 'var(--esl-border)' }}>|</span>
               {isLoggedIn
-                ? <Link href={roleHome(user?.role)} className="text-xs font-medium no-underline" style={{ color: 'var(--esl-text-primary)' }}>{user?.name}</Link>
-                : <Link href="/login" className="text-xs font-semibold no-underline" style={{ color: '#E8242C' }}>Нэвтрэх</Link>
+                ? <Link prefetch={false} href={roleHome(user?.role)} className="text-xs font-medium no-underline" style={{ color: 'var(--esl-text-primary)' }}>{user?.name}</Link>
+                : <Link prefetch={false} href="/login" className="text-xs font-semibold no-underline" style={{ color: '#E8242C' }}>Нэвтрэх</Link>
               }
             </div>
           </div>
@@ -534,7 +537,7 @@ export default function StoreClient({
         <header className="sticky top-0 z-50" style={{ background: 'var(--esl-bg-card)', borderBottom: '1px solid var(--esl-border)' }}>
           <div className="max-w-[1320px] mx-auto px-4 h-16 flex items-center gap-4 md:gap-5">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2.5 no-underline shrink-0">
+            <Link prefetch={false} href="/" className="flex items-center gap-2.5 no-underline shrink-0">
               <EsellerLogo size={34} className="sm:hidden" />
               <span className="hidden sm:inline-flex"><EsellerWordmark size={32} /></span>
             </Link>
@@ -576,7 +579,7 @@ export default function StoreClient({
             <div className="flex items-center gap-1.5">
               <ThemeToggle />
               {isLoggedIn && (
-                <Link href={roleHome(user?.role)} className="hidden md:flex w-10 h-10 rounded-xl items-center justify-center no-underline transition-colors" style={{ color: 'var(--esl-text-secondary)' }}>
+                <Link prefetch={false} href={roleHome(user?.role)} className="hidden md:flex w-10 h-10 rounded-xl items-center justify-center no-underline transition-colors" style={{ color: 'var(--esl-text-secondary)' }}>
                   <User className="w-5 h-5" />
                 </Link>
               )}

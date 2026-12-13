@@ -89,7 +89,7 @@ export default function ProductCard({
     >
       {/* LIVE */}
       {(p as Product & { isLive?: boolean; currentLiveId?: string }).isLive && (
-        <Link
+        <Link prefetch={false}
           href={`/live/${(p as Product & { currentLiveId?: string }).currentLiveId || ''}`}
           onClick={(e) => e.stopPropagation()}
           className="absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white no-underline animate-pulse"

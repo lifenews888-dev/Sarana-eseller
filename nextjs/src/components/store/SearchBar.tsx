@@ -81,7 +81,7 @@ export default function SearchBar({ value, onChange, inputRef }: SearchBarProps)
       {showDropdown && suggestions.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-1.5 bg-[var(--esl-bg-card)] rounded-xl shadow-xl border border-[var(--esl-border)] z-50 overflow-hidden max-h-[400px] overflow-y-auto">
           {suggestions.map((s) => (
-            <Link key={s.id} href={`/store/${s.id}`} onClick={() => setShowDropdown(false)}
+            <Link prefetch={false} key={s.id} href={`/store/${s.id}`} onClick={() => setShowDropdown(false)}
               className="flex items-center gap-3 px-4 py-2.5 hover:bg-[var(--esl-bg-section)] transition no-underline">
               <div className="w-10 h-10 rounded-lg bg-[var(--esl-bg-section)] flex items-center justify-center text-lg shrink-0 overflow-hidden">
                 {s.image ? <SafeImage src={s.image} alt="" className="w-full h-full object-cover" /> : (s.emoji || '📦')}
