@@ -19,7 +19,7 @@ const DEMO_BANNERS = [
   {
     id: 'b1',
     title: 'Монголын дэлгүүрүүд нэг дор',
-    subtitle: 'Бараа хайж, харьцуулж, QPay-ээр аюулгүй төлөөрэй',
+    subtitle: 'Бараа хайж, харьцуулж, дэлгүүрээс шууд захиалаарай',
     bgColor: '#E8242C',
     gradient: 'from-[#E8242C] via-[#C41E25] to-[#8B0000]',
     linkUrl: '/shops',

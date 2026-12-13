@@ -79,12 +79,15 @@ const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
   Wrench,
 };
 
-const NAV_CATS = MARKETPLACE_CATEGORIES.map((category) => ({
+// 18+ ангиллыг үндсэн цэс, нүүрний дүрс бүхий жагсаалтад гаргахгүй (зөвхөн "Ангилал" цэсэнд).
+const PUBLIC_NAV_CATEGORIES = MARKETPLACE_CATEGORIES.filter((category) => category.key !== 'adult');
+
+const NAV_CATS = PUBLIC_NAV_CATEGORIES.map((category) => ({
   key: category.key,
   label: category.shortLabel || category.label,
 }));
 
-const CATEGORY_ICONS = MARKETPLACE_CATEGORIES.map((category) => ({
+const CATEGORY_ICONS = PUBLIC_NAV_CATEGORIES.map((category) => ({
   key: category.key,
   label: category.shortLabel || category.label,
   icon: CATEGORY_ICON_MAP[category.icon] || Store,
@@ -93,13 +96,13 @@ const CATEGORY_ICONS = MARKETPLACE_CATEGORIES.map((category) => ({
 
 // Зөвхөн бодитоор ажиллаж буй зүйлс. Хүргэлт/буцаалтын нийтлэг бодлого батлагдаагүй тул амлахгүй.
 const TRUST_ITEMS = [
-  { icon: Lock, label: 'Аюулгүй төлбөр', sub: 'QPay QR', color: '#7C3AED' },
+  { icon: Lock, label: 'Аюулгүй төлбөр', sub: 'Дэлгүүрт шууд төлнө', color: '#7C3AED' },
   { icon: Store, label: 'Олон дэлгүүр', sub: 'Нэг дороос харьцуулна', color: '#059669' },
   { icon: Truck, label: 'Захиалга хянах', sub: 'Төлөв нь шууд харагдана', color: '#0891B2' },
 ];
 
 const MARQUEE_ITEMS = [
-  'QPay-ээр аюулгүй төлбөр',
+  'Төлбөрөө дэлгүүрт шууд төлнө',
   'Зарын буланд үнэгүй зар байршуулах',
   'Борлуулагч болж комисс олох',
 ];
@@ -431,7 +434,7 @@ export default function StorePage() {
           <div className="max-w-[1320px] mx-auto px-4 h-9 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <span className="text-xs font-medium" style={{ color: 'var(--esl-text-secondary)' }}>
-                <Lock className="w-3 h-3 inline mr-1 opacity-60" />QPay аюулгүй төлбөр
+                <Lock className="w-3 h-3 inline mr-1 opacity-60" />Дэлгүүрт шууд төлбөр
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -554,6 +557,8 @@ export default function StorePage() {
                 <Tag className="w-3.5 h-3.5" />Хямдралтай
               </button>
             </div>
+            {/* Хэвтээ гүйлгэх боломжтойг харуулах баруун талын бүдэгрүүлэлт */}
+            <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-10 w-12 bg-gradient-to-l from-[#E8242C] to-transparent" />
             <MegaMenu open={megaOpen} onClose={() => setMegaOpen(false)} onSelectCategory={handleCategoryChange} onSelectType={handleTypeChange} />
           </div>
         </header>
@@ -698,7 +703,7 @@ export default function StorePage() {
         {/* ━━━ Pre-footer trust banner ━━━ */}
         <div style={{ background: 'linear-gradient(135deg, #E8242C 0%, #D91E24 100%)' }} className="py-3">
           <div className="max-w-[1320px] mx-auto px-4 flex items-center justify-center gap-6 text-white text-xs font-medium">
-            <span>QPay аюулгүй төлбөр</span>
+            <span>Дэлгүүрт шууд төлбөр</span>
             <span className="opacity-40">·</span>
             <span>Олон дэлгүүр нэг дор</span>
             <span className="opacity-40">·</span>
