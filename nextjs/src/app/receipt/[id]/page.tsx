@@ -11,6 +11,9 @@ interface ReceiptItem {
 }
 
 interface Receipt {
+  /** false — МТА-аас жинхэнэ баримт хараахан олгогдоогүй (зөвхөн задаргаа). */
+  issued?: boolean;
+  message?: string;
   id: string;
   billId: string;
   qrData: string;
@@ -80,6 +83,49 @@ export default function ReceiptPage() {
   }
 
   const subtotal = receipt.amount - receipt.vatAmount - receipt.cityTax;
+
+  // Жинхэнэ баримт олгогдоогүй үед баримтын дугаар, QR, сугалаа ХАРУУЛАХГҮЙ — зөвхөн задаргаа.
+  if (!receipt.issued) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.card}>
+          <div style={styles.header}>
+            <h1 style={styles.title}>еБаримт</h1>
+            <p style={styles.subtitle}>Олгогдоогүй</p>
+          </div>
+          <div style={styles.notice}>
+            {receipt.message || 'еБаримт хараахан олгогдоогүй байна.'}
+          </div>
+          <div style={styles.section}>
+            <p style={styles.sectionTitle}>Захиалгын задаргаа</p>
+            {receipt.items.map((item, i) => (
+              <div key={i} style={styles.itemRow}>
+                <div style={{ flex: 1 }}>
+                  <p style={styles.itemName}>{item.name}</p>
+                  <p style={styles.itemQty}>{item.qty} x {item.unitPrice.toLocaleString()}₮</p>
+                </div>
+                <span style={styles.itemTotal}>{item.totalPrice.toLocaleString()}₮</span>
+              </div>
+            ))}
+          </div>
+          <div style={styles.taxSection}>
+            <div style={styles.row}>
+              <span style={styles.label}>Үүнээс НӨАТ (10%)</span>
+              <span style={styles.value}>{receipt.vatAmount.toLocaleString()}₮</span>
+            </div>
+            <div style={styles.row}>
+              <span style={styles.label}>Хотын татвар (2%)</span>
+              <span style={styles.value}>{receipt.cityTax.toLocaleString()}₮</span>
+            </div>
+            <div style={{ ...styles.row, ...styles.totalRow }}>
+              <span style={styles.totalLabel}>Нийт дүн</span>
+              <span style={styles.totalValue}>{receipt.amount.toLocaleString()}₮</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={styles.container}>
@@ -362,6 +408,16 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 15,
     fontWeight: 600,
     cursor: 'pointer',
+  },
+  notice: {
+    background: 'rgba(245, 158, 11, 0.1)',
+    border: '1px solid rgba(245, 158, 11, 0.35)',
+    color: '#b45309',
+    borderRadius: '10px',
+    padding: '12px 14px',
+    fontSize: '13px',
+    lineHeight: 1.5,
+    marginBottom: '16px',
   },
   loading: {
     textAlign: 'center' as const,

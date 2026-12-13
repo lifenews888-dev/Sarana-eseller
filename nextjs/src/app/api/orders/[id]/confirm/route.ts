@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, json, errorJson } from '@/lib/api-auth';
-import { createReceipt, calculateTax } from '@/lib/ebarimt';
 import { sendOrderConfirmation, sendDeliveryUpdate } from '@/lib/email';
 import { smsDelivered } from '@/lib/sms';
 import { markDelivered, releaseEscrow } from '@/lib/escrow';
@@ -33,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await markDelivered(id).catch((e) => console.error('[confirm] markDelivered:', e));
   await releaseEscrow(id, 'Худалдан авагч хүлээн авснаа баталгаажуулсан').catch((e) => console.error('[confirm] release:', e));
 
-  // --- еБаримт ---
+  // --- Хүргэлтийн мэдэгдэл ---
+  // еБаримт: МТА-тай жинхэнэ холболт хийгдэх хүртэл баримт олгохгүй (lib/ebarimt.ts).
   try {
     const items = ((order.items || []) as OrderLineItem[]).map((item) => ({
       name: item.name || 'Бараа',
@@ -42,23 +42,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       totalPrice: (item.price || 0) * (item.quantity || 1),
     }));
 
-    const receipt = await createReceipt(order.id, null, items);
-
-    await prisma.taxReceipt.create({
-      data: {
-        orderId: order.id,
-        billId: receipt.billId,
-        qrData: receipt.qrData,
-        lottery: receipt.lottery,
-        amount: receipt.amount,
-        vatAmount: receipt.vatAmount,
-        cityTax: receipt.cityTax,
-        items: items,
-        status: receipt.status,
-      },
-    });
-
-    // Send lottery via SMS
     const buyer = await prisma.user.findUnique({ where: { id: order.userId } });
     if (buyer?.phone) {
       await smsDelivered(buyer.phone, order);
@@ -75,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
     }
   } catch (err) {
-    console.error('[Ebarimt] Error creating receipt:', err);
+    console.error('[confirm] delivery notification failed:', err);
   }
 
   return json({ message: 'Бараа хүлээн авсанаа баталгаажууллаа!' });

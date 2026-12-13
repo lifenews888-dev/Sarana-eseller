@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { createReceipt, calculateTax } from '@/lib/ebarimt';
+import { calculateTax, EBARIMT_ISSUED_STATUS } from '@/lib/ebarimt';
 import { ok, fail } from '@/lib/api-envelope';
 import { getAuthUser } from '@/lib/api-auth';
 
@@ -58,6 +58,10 @@ function receiptLinesToJson(items: ReceiptLine[]): Prisma.InputJsonArray {
   }));
 }
 
+// GET /api/orders/:id/receipt
+// еБаримт: МТА-тай жинхэнэ холболт хийгдэх хүртэл баримт ОЛГОХГҮЙ — зөвхөн
+// { issued: false } болон татварын задаргааг буцаана. Хуурамч баримтын дугаар,
+// сугалаа үүсгэхгүй. Зөвхөн захиалгын эзэн эсвэл админ харна.
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -67,70 +71,41 @@ export async function GET(
     if (!auth) return fail('Нэвтрэх шаардлагатай', 401);
 
     const { id: orderId } = await params;
+    if (!/^[0-9a-f]{24}$/.test(orderId)) return fail('Захиалга олдсонгүй', 404);
 
-    // Check for existing receipt
-    const existing = await prisma.taxReceipt.findFirst({
-      where: { orderId },
-    });
-
-    if (existing) {
-      return ok(existing);
-    }
-
-    // Fetch order
+    const isAdmin = ['admin', 'superadmin', 'super_admin'].includes(auth.role);
     const order = await prisma.order.findFirst({
-      where: {
-        id: orderId,
-        ...(auth.role === 'admin' || auth.role === 'superadmin' || auth.role === 'super_admin'
-          ? {}
-          : { userId: auth.id }),
-      },
+      where: { id: orderId, ...(isAdmin ? {} : { userId: auth.id }) },
     });
+    if (!order) return fail('Захиалга олдсонгүй', 404);
 
-    if (!order) {
-      return fail('Захиалга олдсонгүй', 404);
-    }
+    // Жинхэнэ (МТА-аас олгогдсон) баримт л буцаана. Өмнөх хуурамч бичлэгүүд 'SUCCESS' төлөвтэй.
+    const issued = await prisma.taxReceipt.findFirst({
+      where: { orderId, status: EBARIMT_ISSUED_STATUS },
+    });
+    if (issued) return ok({ ...issued, issued: true });
 
-    // Build items from order
     const orderData = order as typeof order & ReceiptOrderExtras;
     const items: ReceiptLine[] = order.items.map(receiptLineFromOrderItem);
-
     const totalAmount = items.reduce((sum, item) => sum + item.totalPrice, 0) || order.total || 0;
-
-    // If no items, create a single-line receipt
     if (items.length === 0) {
-      items.push({
-        name: 'Захиалга',
-        qty: 1,
-        unitPrice: totalAmount,
-        totalPrice: totalAmount,
-      });
+      items.push({ name: 'Захиалга', qty: 1, unitPrice: totalAmount, totalPrice: totalAmount });
     }
-
-    // Create еБаримт receipt
-    const receipt = await createReceipt(orderId, orderData.buyerTIN || null, items);
     const tax = calculateTax(totalAmount);
-    const receiptItemsJson = receiptLinesToJson(items);
 
-    // Save to DB
-    const saved = await prisma.taxReceipt.create({
-      data: {
-        orderId,
-        billId: receipt.billId,
-        qrData: receipt.qrData,
-        lottery: receipt.lottery,
-        amount: totalAmount,
-        vatAmount: tax.vat,
-        cityTax: tax.cityTax,
-        buyerTIN: receipt.buyerTIN,
-        items: receiptItemsJson,
-        status: 'SUCCESS',
-      },
+    return ok({
+      issued: false,
+      orderId,
+      amount: totalAmount,
+      vatAmount: tax.vat,
+      cityTax: tax.cityTax,
+      buyerTIN: orderData.buyerTIN || null,
+      items: receiptLinesToJson(items),
+      createdAt: order.createdAt,
+      message: 'еБаримт хараахан олгогдоогүй байна. Татварын системтэй холболт хийгдмэгц энэ захиалгын баримт олгогдоно.',
     });
-
-    return ok(saved);
   } catch (error: unknown) {
     console.error('еБаримт алдаа:', error);
-    return fail('Баримт үүсгэхэд алдаа гарлаа', 500);
+    return fail('Баримтын мэдээлэл авахад алдаа гарлаа', 500);
   }
 }
