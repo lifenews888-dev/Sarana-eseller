@@ -278,8 +278,8 @@ export default function BuyerOrdersPage() {
                             });
                             if (res.ok) {
                               const d = await res.json();
-                              if (d.data?.qrData) window.open(d.data.qrData, '_blank');
-                              else alert('еБаримт олдсонгүй');
+                              if (d.data?.issued) window.open(`/receipt/${o._id}`, '_blank');
+                              else alert(d.data?.message || 'еБаримт хараахан олгогдоогүй байна');
                             } else alert('еБаримт олдсонгүй');
                           } catch {
                             alert('Алдаа гарлаа');
