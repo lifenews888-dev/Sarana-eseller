@@ -243,6 +243,17 @@ type DeliveryAddress {
   building String?
 }
 
+type ShopPaymentInfo {
+  bankName      String?
+  accountNumber String?
+  accountHolder String?
+  qpayQrUrl     String? // дэлгүүрийн өөрийн QPay merchant QR-ийн зураг
+  note          String? // худалдан авагчид харагдах нэмэлт заавар
+  taxId         String? // регистр / ТТД (еБаримтад)
+  vatPayer      Boolean?
+  updatedAt     DateTime?
+}
+
 type DeliveryInfo {
   phone   String?
   address DeliveryAddress?
@@ -274,6 +285,10 @@ model Order {
   sellerProfileId  String?  @db.ObjectId
   couponCode        String?  // төлбөр баталгаажихад купоны usageCount нэмэгдэнэ
   loyaltyPointsUsed Int?     @default(0) // төлбөр баталгаажихад онооноос хасагдана
+
+  // Шууд төлбөр (paymentMethod = 'direct'): худалдан авагч дэлгүүрийн данс руу шилжүүлнэ
+  buyerPaidAt        DateTime? // худалдан авагч "шилжүүлсэн" гэж мэдэгдсэн
+  paymentConfirmedAt DateTime? // дэлгүүр "төлбөр хүлээн авлаа" гэж баталгаажуулсан
 
   // Escrow
   escrowStatus     String?  // HOLDING | RELEASED | REFUNDED | DISPUTED
@@ -379,6 +394,10 @@ model Shop {
 
   // Categories selected by shop owner
   categoryIds      String[] @db.ObjectId
+
+  // Худалдан авагчаас төлбөрийг ШУУД дэлгүүрийн данс/QR руу авах мэдээлэл.
+  // Мөнгө eseller-ээр дамжихгүй; дэлгүүр хүлээн авснаа баталгаажуулна.
+  paymentInfo      ShopPaymentInfo?
 
   // Storefront public page
   storefrontSlug   String?  @unique       // /[slug] public URL

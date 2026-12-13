@@ -14,7 +14,7 @@ import {
 } from '@/components/dashboard/DashboardShell';
 import {
   ClipboardList, Clock, Package, Wallet, MailX, Phone, Link as LinkIcon,
-  CheckCircle, ChefHat, Truck, MessageCircle,
+  CheckCircle, ChefHat, Truck, MessageCircle, Landmark, XCircle,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -78,7 +78,35 @@ export default function OrdersPage() {
     return { total, pending, revenue, today };
   }, [orders]);
 
+  // Шууд төлбөр: дэлгүүр өөрийн дансаа шалгаад "хүлээн авлаа" / "ирээгүй" гэж тэмдэглэнэ
+  async function handlePaymentAction(orderId: string, action: 'confirm_received' | 'not_received') {
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/orders/${orderId}/payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ action }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || 'Алдаа гарлаа');
+      const patch: Partial<Order> = action === 'confirm_received'
+        ? { status: 'confirmed', paymentConfirmedAt: new Date().toISOString() }
+        : { buyerPaidAt: null };
+      setOrders((prev) => prev.map((o) => (o._id === orderId ? { ...o, ...patch } : o)));
+      setSelectedOrder((prev) => (prev && prev._id === orderId ? { ...prev, ...patch } : prev));
+      toast.show(action === 'confirm_received' ? 'Төлбөр баталгаажлаа — захиалга баталгаажсан' : 'Худалдан авагчид "төлбөр ирээгүй" гэж мэдэгдлээ', 'ok');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
+    }
+  }
+
   async function handleStatusChange(orderId: string, newStatus: string) {
+    const target = orders.find((o) => o._id === orderId);
+    // Шууд төлбөрийн захиалгыг "баталгаажсан" болгох нь төлбөр хүлээн авсныг баталгаажуулах
+    if (target?.paymentMethod === 'direct' && target.status === 'pending' && newStatus === 'confirmed') {
+      if (!window.confirm('Төлбөр таны дансанд орсныг шалгасан уу? Баталгаажуулбал захиалга баталгаажна.')) return;
+      return handlePaymentAction(orderId, 'confirm_received');
+    }
     try {
       await OrdersAPI.updateStatus(orderId, newStatus);
       setOrders((prev) => prev.map((o) => (o._id === orderId ? { ...o, status: newStatus as Order['status'] } : o)));
@@ -197,6 +225,11 @@ export default function OrdersPage() {
                       <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${LIGHT_STATUS[order.status] || 'bg-[var(--esl-bg-section)] text-[var(--esl-text-secondary)]'}`}>
                         {statusLabel(order.status)}
                       </span>
+                      {order.paymentMethod === 'direct' && order.status === 'pending' && (
+                        <span className={`ml-1.5 inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${order.buyerPaidAt ? 'bg-blue-100 text-blue-700' : 'bg-[var(--esl-bg-section)] text-[var(--esl-text-muted)]'}`}>
+                          {order.buyerPaidAt ? '💸 Шилжүүлсэн гэж мэдэгдсэн' : 'Төлбөр хүлээж буй'}
+                        </span>
+                      )}
                     </td>
                     <td className="p-4">
                       {order.referralCode ? (
@@ -282,6 +315,47 @@ export default function OrdersPage() {
                 <span className="font-semibold text-[var(--esl-text-primary)]">Нийт дүн</span>
                 <span className="text-xl font-bold text-[#E8242C]">{formatPrice(selectedOrder.total || 0)}</span>
               </div>
+
+              {/* Шууд төлбөр — дэлгүүр дансаа шалгаж баталгаажуулна */}
+              {selectedOrder.paymentMethod === 'direct' && (
+                <div className="rounded-lg border border-[var(--esl-border)] p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-[var(--esl-text-secondary)] uppercase flex items-center gap-1.5">
+                    <Landmark className="w-4 h-4" /> Шууд төлбөр
+                  </h3>
+                  {selectedOrder.paymentConfirmedAt ? (
+                    <p className="text-sm text-green-600 font-semibold">✅ Төлбөр хүлээн авснаа баталгаажуулсан</p>
+                  ) : selectedOrder.status !== 'pending' ? (
+                    <p className="text-sm text-[var(--esl-text-muted)]">Төлбөрийн баталгаажуулалт хийгдээгүй</p>
+                  ) : (
+                    <>
+                      <p className="text-sm text-[var(--esl-text-primary)]">
+                        {selectedOrder.buyerPaidAt
+                          ? `Худалдан авагч ${timeAgo(selectedOrder.buyerPaidAt)} шилжүүлсэн гэж мэдэгдсэн.`
+                          : 'Худалдан авагч төлбөрөө хараахан шилжүүлээгүй байна.'}{' '}
+                        Гүйлгээний утга: <strong className="font-mono">{selectedOrder.orderNumber || selectedOrder._id.slice(-6).toUpperCase()}</strong>, дүн: <strong>{formatPrice(selectedOrder.total || 0)}</strong>
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => {
+                            if (window.confirm('Төлбөр таны дансанд орсныг шалгасан уу?')) void handlePaymentAction(selectedOrder._id, 'confirm_received');
+                          }}
+                          className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-green-600 py-2.5 text-sm font-semibold text-white"
+                        >
+                          <CheckCircle className="w-4 h-4" /> Төлбөр хүлээн авлаа
+                        </button>
+                        {selectedOrder.buyerPaidAt && (
+                          <button
+                            onClick={() => void handlePaymentAction(selectedOrder._id, 'not_received')}
+                            className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--esl-border)] px-3 py-2.5 text-sm font-semibold text-[var(--esl-text-secondary)]"
+                          >
+                            <XCircle className="w-4 h-4" /> Ирээгүй
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* Referral */}
               {selectedOrder.referralCode && (

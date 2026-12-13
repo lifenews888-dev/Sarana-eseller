@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { resolveReferral } from '@/lib/affiliate-attribution';
 import { getAuthUser, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
+import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
 
 function normalizeItems(items: unknown): Record<string, unknown>[] {
   return Array.isArray(items)
@@ -36,6 +37,9 @@ function mapOrder(order: {
     referralCode: orderAny.referralCode || undefined,
     delivery: orderAny.delivery || undefined,
     commissions: orderAny.commissions || undefined,
+    paymentMethod: orderAny.paymentMethod || null,
+    buyerPaidAt: orderAny.buyerPaidAt || null,
+    paymentConfirmedAt: orderAny.paymentConfirmedAt || null,
     createdAt: orderAny.createdAt,
   };
 }
@@ -92,6 +96,17 @@ export async function POST(req: NextRequest) {
   const items = priced.items;
   const total = priced.total;
 
+  // Шууд төлбөр: дэлгүүр данс/QR-аа тохируулсан байх ёстой
+  const paymentMethod = typeof body.paymentMethod === 'string' ? body.paymentMethod : null;
+  if (paymentMethod === DIRECT_PAYMENT_METHOD) {
+    const shop = priced.shopId
+      ? await prisma.shop.findUnique({ where: { id: priced.shopId }, select: { paymentInfo: true } })
+      : null;
+    if (!hasDirectPayment(shop?.paymentInfo)) {
+      return NextResponse.json({ success: false, error: 'Энэ дэлгүүр шууд төлбөр хүлээн авах тохиргоо хийгээгүй байна' }, { status: 400 });
+    }
+  }
+
   const referral = await resolveReferral(req, user.id, body.referralCode).catch(() => null);
   const count = await prisma.order.count();
   const order = await prisma.order.create({
@@ -107,7 +122,7 @@ export async function POST(req: NextRequest) {
       referralCode: referral?.referralCode ?? null,
       sellerProfileId: referral?.sellerProfileId ?? null,
       delivery: body.delivery || undefined,
-      paymentMethod: typeof body.paymentMethod === 'string' ? body.paymentMethod : null,
+      paymentMethod,
       deliveryAddress: typeof body.deliveryAddress === 'string' ? body.deliveryAddress : null,
       statusHistory: [{ status: 'pending', at: new Date().toISOString(), by: user.id }],
     },

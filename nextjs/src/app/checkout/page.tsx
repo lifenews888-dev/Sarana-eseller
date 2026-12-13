@@ -12,6 +12,7 @@ import Toast, { useToast } from '@/components/shared/Toast';
 import EsellerLogo from '@/components/shared/EsellerLogo';
 import CouponInput from '@/components/checkout/CouponInput';
 import SafeImage from '@/components/ui/SafeImage';
+import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
 
 /* ═══════════ Constants ═══════════ */
 const DISTRICTS = [
@@ -82,7 +83,9 @@ export default function CheckoutPage() {
 
   const [form, setForm] = useState<DeliveryForm>(initialForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [paymentMethod, setPaymentMethod] = useState<'qpay'>('qpay');
+  const [paymentMethod, setPaymentMethod] = useState<'qpay' | 'direct'>('qpay');
+  // Дэлгүүр ямар төлбөр хүлээн авах: шууд (өөрийн данс/QR) ба/эсвэл eseller-ийн QPay
+  const [payOptions, setPayOptions] = useState<{ shopName: string | null; direct: boolean; qpay: boolean } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
@@ -150,6 +153,24 @@ export default function CheckoutPage() {
     LOYALTY_POINTS_AVAILABLE,
     Math.floor((subtotal + deliveryFee) * MAX_REDEEM_PERCENT / POINTS_TO_MNT)
   );
+
+  // Сагсны дэлгүүрийн төлбөрийн боломжийг ачаална (нэг захиалга = нэг дэлгүүр)
+  const firstProductId = items[0]?._id;
+  useEffect(() => {
+    if (!firstProductId) return;
+    let cancelled = false;
+    fetch(`/api/checkout/payment-options?productId=${encodeURIComponent(firstProductId)}`)
+      .then((r) => r.json())
+      .then((body) => {
+        if (cancelled || !body?.data) return;
+        const opts = { shopName: body.data.shopName ?? null, direct: Boolean(body.data.direct), qpay: Boolean(body.data.qpay) };
+        setPayOptions(opts);
+        setPaymentMethod(opts.direct ? 'direct' : 'qpay');
+      })
+      .catch(() => null);
+    return () => { cancelled = true; };
+  }, [firstProductId]);
+  const showQpayOption = !payOptions || payOptions.qpay || !payOptions.direct;
 
   /* ── Field change helper ── */
   function updateField(field: keyof DeliveryForm, value: string) {
@@ -224,6 +245,7 @@ export default function CheckoutPage() {
           quantity: item.qty,
         })),
         total,
+        paymentMethod,
         ...(couponCode ? { couponCode } : {}),
         delivery: {
           phone: form.phone.trim(),
@@ -248,6 +270,15 @@ export default function CheckoutPage() {
       };
 
       const order = await OrdersAPI.create(orderData);
+
+      // Шууд төлбөр: QPay нэхэмжлэл үүсгэхгүй — дэлгүүрийн данс/QR амжилтын дэлгэц дээр гарна
+      if (paymentMethod === 'direct') {
+        cart.clear();
+        setOrderNumber(order.orderNumber || order._id);
+        setOrderId(order._id);
+        toast.show('Захиалга үүслээ! Одоо дэлгүүрт төлбөрөө шилжүүлнэ үү.', 'ok');
+        return;
+      }
 
       // Create QPay invoice
       try {
@@ -323,6 +354,9 @@ export default function CheckoutPage() {
             <p className="text-lg font-mono font-bold text-[var(--esl-brand)]">
               #{orderNumber}
             </p>
+
+            {/* Шууд төлбөр — дэлгүүрийн данс / QR */}
+            {paymentMethod === 'direct' && orderId && <DirectPaymentPanel orderId={orderId} />}
 
             {/* QPay QR Section */}
             {paymentMethod === 'qpay' && qpayStatus !== 'paid' && (
@@ -413,7 +447,9 @@ export default function CheckoutPage() {
             )}
 
             <p className="text-sm text-[var(--esl-text-muted)]">
-              {qpayStatus === 'paid'
+              {paymentMethod === 'direct'
+                ? 'Дэлгүүр төлбөрөө хүлээн авснаа баталгаажуулмагц захиалга хүргэлтэнд гарна. Захиалгын явцаа "Захиалгуудаа харах" хэсгээс шалгаарай.'
+                : qpayStatus === 'paid'
                 ? 'Таны захиалга баталгаажлаа. Бид удахгүй хүргэлтэнд гаргана.'
                 : 'Бид таны захиалгыг хүлээн авлаа. QPay-р төлбөрөө төлсний дараа захиалга баталгаажна.'}
             </p>
@@ -560,6 +596,31 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="space-y-3">
+                {payOptions?.direct && (
+                  <label
+                    className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${
+                      paymentMethod === 'direct'
+                        ? 'border-[var(--esl-brand)] bg-[var(--esl-brand-bg)]'
+                        : 'border-[var(--esl-border)] hover:border-[var(--esl-border-strong)]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={paymentMethod === 'direct'}
+                      onChange={() => setPaymentMethod('direct')}
+                      className="accent-[var(--esl-brand)]"
+                    />
+                    <div className="flex-1">
+                      <span className="font-semibold text-[var(--esl-text-primary)]">Дэлгүүрт шууд төлөх</span>
+                      <p className="text-sm text-[var(--esl-text-muted)]">
+                        {payOptions.shopName || 'Дэлгүүр'}-ийн данс эсвэл QPay QR руу шилжүүлнэ. Мөнгө шууд дэлгүүрт орно.
+                      </p>
+                    </div>
+                    <Landmark size={24} className="text-[var(--esl-text-primary)]" />
+                  </label>
+                )}
+                {showQpayOption && (
                 <label
                   className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${
                     paymentMethod === 'qpay'
@@ -580,6 +641,7 @@ export default function CheckoutPage() {
                   </div>
                   <Smartphone size={24} className="text-[var(--esl-text-primary)]" />
                 </label>
+                )}
 
               </div>
 
