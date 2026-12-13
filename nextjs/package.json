@@ -29,7 +29,8 @@
     "clean:audit-products:dry": "npx tsx scripts/clean-audit-products.ts --dry-run",
     "test:money": "npx tsx --tsconfig scripts/e2e-money/tsconfig.json scripts/e2e-money/run.ts",
     "test:verify-signature": "npx tsx scripts/verify-mn-signature-test.ts",
-    "test:shop-payment": "npx tsx scripts/shop-payment-test.ts"
+    "test:shop-payment": "npx tsx scripts/shop-payment-test.ts",
+    "test:affiliate-commission": "npx tsx scripts/affiliate-commission-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",

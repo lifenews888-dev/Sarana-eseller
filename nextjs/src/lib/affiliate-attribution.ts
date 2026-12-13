@@ -1,6 +1,5 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { calculateCommission } from '@/lib/commission/calculateCommission';
 
 // Борлуулагчийн холбоосоор ирсэн худалдан авагчийг таних cookie.
 // Утга нь AffiliateLink.code (бараа тус бүрийн) эсвэл SellerProfile.username (ерөнхий) байна.
@@ -44,33 +43,65 @@ export async function resolveReferral(
   return null;
 }
 
+const PLATFORM_RATE = 2.5;
+
 /**
  * Төлбөр баталгаажсаны дараа борлуулагчийн комиссыг бүртгэнэ.
+ * Шимтгэлийг дэлгүүрийн тухайн барааны тохиргоогоор (allowAffiliate + affiliateCommission %) бараа бүрээр
+ * тооцно — борлуулагчийн ерөнхий хувиар биш. Хүргэлтийн төлбөр комисст орохгүй.
  * SellerCommission.orderId unique тул давтан дуудахад аюулгүй.
  */
 export async function recordAffiliateCommission(orderId: string): Promise<void> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true },
+    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true, status: true },
   });
-  if (!order?.sellerProfileId || !order.total) return;
+  if (!order?.sellerProfileId || !order.total || order.status === 'cancelled') return;
   const exists = await prisma.sellerCommission.findUnique({ where: { orderId }, select: { id: true } });
   if (exists) return;
 
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: order.sellerProfileId },
-    select: { id: true, commissionRate: true, isActive: true },
+    select: { id: true, isActive: true },
   });
   if (!seller?.isActive) return;
 
+  type Item = { productId?: unknown; product?: unknown; price?: unknown; quantity?: unknown; shopId?: unknown };
+  const items: Item[] = (Array.isArray(order.items) ? (order.items as unknown[]) : [])
+    .filter((i): i is Item => Boolean(i) && typeof i === 'object' && !Array.isArray(i));
+  const productIds = items
+    .map((i) => (typeof i.productId === 'string' ? i.productId : typeof i.product === 'string' ? i.product : null))
+    .filter((v): v is string => !!v && /^[a-f0-9]{24}$/i.test(v));
+  if (productIds.length === 0) return;
+  const products = await prisma.product.findMany({
+    where: { id: { in: productIds } },
+    select: { id: true, allowAffiliate: true, affiliateCommission: true, shopId: true },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+
+  let eligibleAmount = 0;
+  let sellerAmount = 0;
+  for (const item of items) {
+    const pid = typeof item.productId === 'string' ? item.productId : typeof item.product === 'string' ? item.product : '';
+    const product = byId.get(pid);
+    const rate = Number(product?.affiliateCommission) || 0;
+    if (!product?.allowAffiliate || rate <= 0) continue; // дэлгүүр энэ барааг борлуулагчид нээгээгүй
+    const lineAmount = (Number(item.price) || 0) * Math.max(1, Number(item.quantity) || 1);
+    eligibleAmount += lineAmount;
+    sellerAmount += lineAmount * Math.min(rate, 50) / 100;
+  }
+  sellerAmount = Math.round(sellerAmount);
+  if (sellerAmount <= 0) return;
+
   // SellerCommission.shopId нь ObjectId — захиалгын эсвэл эхний барааны дэлгүүр
-  const itemShop = (Array.isArray(order.items) ? order.items : [])
-    .map((i) => (i && typeof i === 'object' ? (i as { shopId?: unknown }).shopId : null))
+  const itemShop = items
+    .map((i) => i.shopId)
     .find((v): v is string => typeof v === 'string' && /^[a-f0-9]{24}$/i.test(v));
-  const shopId = order.shopId || itemShop;
+  const shopId = order.shopId || itemShop || products.find((p) => p.shopId)?.shopId;
   if (!shopId) return;
 
-  const breakdown = calculateCommission(order.total, seller.commissionRate);
+  const platformAmount = Math.round((order.total * PLATFORM_RATE) / 100);
+  const effectiveRate = eligibleAmount > 0 ? Math.round((sellerAmount / eligibleAmount) * 1000) / 10 : 0;
   try {
     await prisma.sellerCommission.create({
       data: {
@@ -78,10 +109,10 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
         sellerProfileId: seller.id,
         shopId,
         orderAmount: order.total,
-        commissionRate: breakdown.sellerRate,
-        commissionAmount: breakdown.sellerAmount,
-        platformFee: breakdown.platformAmount,
-        shopAmount: breakdown.shopAmount,
+        commissionRate: effectiveRate,
+        commissionAmount: sellerAmount,
+        platformFee: platformAmount,
+        shopAmount: Math.max(0, Math.round(order.total - sellerAmount - platformAmount)),
         status: 'pending',
       },
     });
@@ -90,15 +121,33 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
   }
   await prisma.sellerProfile.update({
     where: { id: seller.id },
-    data: { totalSales: { increment: 1 }, totalEarned: { increment: breakdown.sellerAmount } },
+    data: { totalSales: { increment: 1 }, totalEarned: { increment: sellerAmount } },
   }).catch(() => null);
 
   if (order.referralCode) {
     const link = await prisma.affiliateLink.findUnique({ where: { code: order.referralCode }, select: { id: true } });
     if (link) {
       await prisma.affiliateConversion.create({
-        data: { linkId: link.id, orderId, commission: breakdown.sellerAmount, status: 'pending' },
+        data: { linkId: link.id, orderId, commission: sellerAmount, status: 'pending' },
       }).catch(() => null);
     }
   }
+}
+
+/** Захиалга цуцлагдвал төлөгдөөгүй комиссыг хүчингүй болгож, борлуулагчийн дүнг буцаана. */
+export async function voidAffiliateCommission(orderId: string): Promise<void> {
+  const c = await prisma.sellerCommission.findUnique({ where: { orderId }, select: { id: true, status: true, sellerProfileId: true, commissionAmount: true } });
+  if (!c || c.status === 'cancelled' || c.status === 'paid') return;
+  const res = await prisma.sellerCommission.updateMany({ where: { id: c.id, status: { in: ['pending', 'confirmed'] } }, data: { status: 'cancelled' } });
+  if (res.count === 0) return;
+  await prisma.sellerProfile.update({
+    where: { id: c.sellerProfileId },
+    data: { totalSales: { decrement: 1 }, totalEarned: { decrement: c.commissionAmount } },
+  }).catch(() => null);
+  await prisma.affiliateConversion.updateMany({ where: { orderId }, data: { status: 'cancelled' } }).catch(() => null);
+}
+
+/** Захиалга хүргэгдвэл комисс баталгаажна (дэлгүүр борлуулагчид төлөх ёстой болно). */
+export async function confirmAffiliateCommission(orderId: string): Promise<void> {
+  await prisma.sellerCommission.updateMany({ where: { orderId, status: 'pending' }, data: { status: 'confirmed' } }).catch(() => null);
 }

@@ -15,6 +15,9 @@ const rows = [TV, SHOE, CHEAP, TEST];
   product: {
     findMany: async ({ where }: { where: { id: { in: string[] } } }) => rows.filter((r) => where.id.in.includes(r.id)),
   },
+  loyaltyAccount: {
+    findUnique: async ({ where }: { where: { userId: string } }) => (where.userId === 'u'.repeat(24) ? { balance: 5_000 } : null),
+  },
   coupon: {
     findUnique: async ({ where }: { where: { code: string } }) =>
       where.code === 'SALE10'
@@ -57,10 +60,13 @@ async function main() {
   assert.equal(c.total, 9_000);
 
   // 4. Points capped at 30% and 1500 points
-  const d = await priceOrder({ items: [{ product: CHEAP.id, quantity: 3 }], loyaltyPoints: 99_999 });
+  // Оноо зөвхөн нэвтэрсэн хэрэглэгчийн бодит үлдэгдлээс хасагдана (клиентийн тоог итгэхгүй)
+  const noUser = await priceOrder({ items: [{ product: CHEAP.id, quantity: 3 }], loyaltyPoints: 99_999 });
+  assert.equal(noUser.loyaltyPoints, 0);
+  const d = await priceOrder({ items: [{ product: CHEAP.id, quantity: 3 }], loyaltyPoints: 99_999, userId: 'u'.repeat(24) });
   assert.equal(d.loyaltyPoints, Math.floor((9_000 * 0.3) / 5));
   assert.equal(d.total, 9_000 - d.pointsDiscount);
-  const d2 = await priceOrder({ items: [{ product: TV.id }], loyaltyPoints: 99_999 });
+  const d2 = await priceOrder({ items: [{ product: TV.id }], loyaltyPoints: 99_999, userId: 'u'.repeat(24) });
   assert.equal(d2.loyaltyPoints, 1500);
 
   // 5. Coupon validated server-side, capped by maxDiscount

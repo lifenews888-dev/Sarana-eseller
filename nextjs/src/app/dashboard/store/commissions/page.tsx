@@ -52,6 +52,26 @@ export default function StoreCommissionsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('all');
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const [payError, setPayError] = useState('');
+
+  const markPaid = async (c: Commission) => {
+    if (!window.confirm(`${c.sellerName}-д ${fmt(c.commissionAmount)} комиссыг шилжүүлсэн үү?`)) return;
+    setPayingId(c.id); setPayError('');
+    try {
+      const res = await fetch('/api/store/commissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ id: c.id, action: 'paid' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setPayError(data?.error || 'Алдаа гарлаа'); return; }
+      setCommissions((list) => list.map((x) => (x.id === c.id ? { ...x, status: 'paid', paidAt: new Date().toISOString() } : x)));
+      setStats((st) => ({ ...st, totalPaid: st.totalPaid + c.commissionAmount, totalPending: Math.max(0, st.totalPending - (c.status === 'pending' ? c.commissionAmount : 0)) }));
+    } finally {
+      setPayingId(null);
+    }
+  };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -148,10 +168,14 @@ export default function StoreCommissionsPage() {
       ) : (
         <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
           <div className="overflow-x-auto">
+            {payError && <p className="px-4 pt-3 text-xs font-semibold text-[#DC2626]">{payError}</p>}
+            <p className="px-4 pt-3 text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
+              Төлбөр танд шууд ордог тул борлуулагчийн комиссыг та өөрөө шилжүүлнэ. Захиалга хүргэгдсэний дараа (Батлагдсан) шилжүүлээд &quot;Төлсөн&quot; гэж тэмдэглээрэй.
+            </p>
             <table className="w-full">
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--esl-border)' }}>
-                  {['Огноо', 'Борлуулагч', 'Захиалгын дүн', 'Хувь', 'Комисс', 'Статус'].map(h => (
+                  {['Огноо', 'Борлуулагч', 'Захиалгын дүн', 'Хувь', 'Комисс', 'Статус', ''].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-[10px] font-semibold uppercase tracking-wider"
                       style={{ color: 'var(--esl-text-muted)' }}>{h}</th>
                   ))}
@@ -185,6 +209,14 @@ export default function StoreCommissionsPage() {
                           style={{ background: badge.bg, color: badge.color }}>
                           {badge.label}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {c.status === 'confirmed' && (
+                          <button onClick={() => markPaid(c)} disabled={payingId === c.id}
+                            className="text-[11px] font-bold px-3 py-1.5 rounded-lg border-none cursor-pointer bg-[#16A34A] text-white disabled:opacity-60">
+                            {payingId === c.id ? '...' : 'Төлсөн'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth } from '@/lib/api-auth';
 import { ensureEscrow, markDelivered, refundEscrow } from '@/lib/escrow';
+import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -38,7 +39,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const ownsShop = order.shopId
       ? !!(await prisma.shop.findFirst({ where: { id: order.shopId, userId: auth.id }, select: { id: true } }))
       : false;
-    if (!isAdmin && !ownsShop && order.driverId !== auth.id) return errorJson('Захиалга олдсонгүй', 404);
+    const isDriver = order.driverId === auth.id;
+    if (!isAdmin && !ownsShop && !isDriver) return errorJson('Захиалга олдсонгүй', 404);
+    // Жолооч зөвхөн хүргэлтийн төлөв (замд гарсан, хүргэсэн) өөрчилнө — цуцлах эрхгүй
+    if (isDriver && !isAdmin && !ownsShop && !['delivering', 'delivered'].includes(status)) {
+      return errorJson('Жолооч зөвхөн хүргэлтийн төлөв өөрчилнө', 403);
+    }
 
     const allowed = VALID_TRANSITIONS[order.status] || [];
     if (!allowed.includes(status)) {
@@ -63,7 +69,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       },
     });
 
-    if (status === 'delivered') await markDelivered(id).catch((e) => console.error('[orders/status] escrow:', e));
+    if (status === 'delivered') {
+      await markDelivered(id).catch((e) => console.error('[orders/status] escrow:', e));
+      await confirmAffiliateCommission(id);
+    }
+    if (status === 'cancelled') await voidAffiliateCommission(id).catch((e) => console.error('[orders/status] commission:', e));
     if (status === 'cancelled' && order.status !== 'pending') {
       await ensureEscrow(id).then(() => refundEscrow(id, 'Захиалга цуцлагдсан')).catch((e) => console.error('[orders/status] refund:', e));
     }
