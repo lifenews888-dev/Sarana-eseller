@@ -5,6 +5,7 @@ import {
   Search, Store, Crown, Ban, Shield, DollarSign, Users, RefreshCw,
   AlertTriangle, TrendingUp, Link2, ExternalLink, Eye,
 } from 'lucide-react';
+import PartnerStatusPanel from '@/components/admin/PartnerStatusPanel';
 
 interface SellerRow {
   id: string; name: string; email: string; phone: string | null; role: string;
@@ -128,6 +129,9 @@ export default function AdminSellersPage() {
             <button onClick={fetchSellers} className="ml-auto text-red-400 text-xs font-bold bg-red-500/10 px-3 py-1.5 rounded-lg border-none cursor-pointer">Дахин</button>
           </div>
         )}
+
+        {/* Борлуулагч, дэлгүүр бүрийн шат — хэн хаана гацсан */}
+        <PartnerStatusPanel />
 
         {/* Stats */}
         <div className="grid grid-cols-4 gap-4">

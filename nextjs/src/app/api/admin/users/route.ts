@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminDB } from '@/lib/api-auth';
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'super_admin'];
+const SUPER_ROLES = ['superadmin', 'super_admin'];
+// Админ самбараас оноож болох үүргүүд. superadmin-ийг энд оноохгүй.
+const ASSIGNABLE_ROLES = ['buyer', 'seller', 'affiliate', 'delivery', 'admin'];
+
 // GET /api/admin/users — list all users
 export async function GET(req: NextRequest) {
   const admin = await requireAdminDB(req);
@@ -14,7 +19,8 @@ export async function GET(req: NextRequest) {
   const limit = 20;
 
   const where: Record<string, unknown> = {};
-  if (role && role !== 'all') where.role = role;
+  if (role === 'admin') where.role = { in: ADMIN_ROLES };
+  else if (role && role !== 'all') where.role = role;
   if (search) {
     where.OR = [
       { name: { contains: search, mode: 'insensitive' } },
@@ -39,7 +45,7 @@ export async function GET(req: NextRequest) {
     seller: await prisma.user.count({ where: { role: 'seller' } }),
     affiliate: await prisma.user.count({ where: { role: 'affiliate' } }),
     delivery: await prisma.user.count({ where: { role: 'delivery' } }),
-    admin: await prisma.user.count({ where: { role: 'admin' } }),
+    admin: await prisma.user.count({ where: { role: { in: ADMIN_ROLES } } }),
   };
 
   return NextResponse.json({ users, total, page, breakdown });
@@ -55,11 +61,39 @@ export async function PATCH(req: NextRequest) {
 
   if (!userId) return NextResponse.json({ error: 'userId шаардлагатай' }, { status: 400 });
 
+  if (role !== undefined && !ASSIGNABLE_ROLES.includes(role)) {
+    return NextResponse.json({ error: 'Буруу үүрэг' }, { status: 400 });
+  }
+  if (isActive !== undefined && typeof isActive !== 'boolean') {
+    return NextResponse.json({ error: 'isActive буруу' }, { status: 400 });
+  }
+  if (userId === admin.id) {
+    return NextResponse.json({ error: 'Өөрийн үүрэг, төлөвийг эндээс өөрчлөх боломжгүй' }, { status: 403 });
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (!target) return NextResponse.json({ error: 'Хэрэглэгч олдсонгүй' }, { status: 404 });
+
+  // Админ эрхтэй хэрэглэгчийг (үүрэг солих, блоклох) болон шинээр админ
+  // оноохыг зөвхөн супер админ хийнэ.
+  const requesterIsSuper = SUPER_ROLES.includes(admin.role);
+  if (!requesterIsSuper && (ADMIN_ROLES.includes(target.role) || role === 'admin')) {
+    return NextResponse.json({ error: 'Админ эрхийг зөвхөн супер админ өөрчилнө' }, { status: 403 });
+  }
+  if (SUPER_ROLES.includes(target.role)) {
+    return NextResponse.json({ error: 'Супер админы эрхийг эндээс өөрчлөх боломжгүй' }, { status: 403 });
+  }
+
   const data: Record<string, unknown> = {};
   if (role) data.role = role;
   if (isActive !== undefined) data.isActive = isActive;
+  if (Object.keys(data).length === 0) return NextResponse.json({ error: 'Өөрчлөх зүйл алга' }, { status: 400 });
 
-  const user = await prisma.user.update({ where: { id: userId }, data });
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data,
+    select: { id: true, name: true, email: true, role: true, phone: true, isActive: true, createdAt: true },
+  });
 
   await prisma.adminLog.create({
     data: { adminId: admin.id, action: 'user.update', after: { userId, ...data } },

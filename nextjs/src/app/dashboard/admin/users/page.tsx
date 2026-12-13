@@ -16,7 +16,13 @@ const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
   admin: { label: 'Админ', color: '#EF4444' },
 };
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'super_admin'];
+// superadmin, super_admin-ийг "Админ" гэж харуулна — өмнө нь сонголтод байхгүй
+// тул "Худалдан авагч" гэж харагдаж, тоололд орохгүй байсан.
+const roleKey = (role: string) => (ADMIN_ROLES.includes(role) ? 'admin' : role);
+
 export default function AdminUsersPage() {
+  const [actionError, setActionError] = useState('');
   const [users, setUsers] = useState<UserRow[]>([]);
   const [breakdown, setBreakdown] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
@@ -54,11 +60,20 @@ export default function AdminUsersPage() {
 
   const updateUser = async (userId: string, updates: Record<string, unknown>) => {
     const token = localStorage.getItem('token');
-    await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ userId, ...updates }),
-    });
+    setActionError('');
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ userId, ...updates }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setActionError(data?.error || `Өөрчлөх боломжгүй (HTTP ${res.status})`);
+      }
+    } catch {
+      setActionError('Сервертэй холбогдож чадсангүй');
+    }
     fetchUsers();
   };
 
@@ -80,6 +95,10 @@ export default function AdminUsersPage() {
             </button>
           ))}
         </div>
+
+        {actionError && (
+          <div className="mb-4 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-2.5 text-red-400 text-xs">{actionError}</div>
+        )}
 
         {/* Search */}
         <div className="relative mb-4 max-w-sm">
@@ -104,14 +123,21 @@ export default function AdminUsersPage() {
               ) : users.length === 0 ? (
                 <tr><td colSpan={7} className="text-center py-12 text-white/30">Хэрэглэгч олдсонгүй</td></tr>
               ) : users.map(u => {
-                const rc = ROLE_CONFIG[u.role] || { label: u.role, color: '#888' };
+                const rk = roleKey(u.role);
+                const rc = ROLE_CONFIG[rk] || { label: u.role, color: '#888' };
+                const isAdminRow = rk === 'admin';
                 return (
                   <tr key={u.id} className="border-b border-white/[.04] hover:bg-white/[.02]">
                     <td className="px-5 py-3 text-white font-semibold">{u.name}</td>
                     <td className="px-5 py-3 text-white/50 text-xs">{u.email}</td>
                     <td className="px-5 py-3">
-                      <select value={u.role} onChange={e => updateUser(u.id, { role: e.target.value })}
-                        className="bg-dash-elevated text-white border border-dash-border rounded-lg px-2 py-1 text-xs outline-none cursor-pointer"
+                      <select value={rk} disabled={isAdminRow} title={isAdminRow ? 'Админ эрхийг энд өөрчлөхгүй' : undefined}
+                        onChange={e => {
+                          const next = e.target.value;
+                          if (next === 'admin' && !window.confirm(`${u.name}-д админ эрх өгөх үү?`)) return;
+                          updateUser(u.id, { role: next });
+                        }}
+                        className="disabled:opacity-60 disabled:cursor-not-allowed bg-dash-elevated text-white border border-dash-border rounded-lg px-2 py-1 text-xs outline-none cursor-pointer"
                         style={{ color: rc.color }}>
                         {Object.entries(ROLE_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                       </select>
@@ -125,7 +151,8 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-5 py-3">
                       <button onClick={() => updateUser(u.id, { isActive: !u.isActive })}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border-none cursor-pointer ${
+                        disabled={isAdminRow} title={isAdminRow ? 'Админыг блоклох боломжгүй' : undefined}
+                        className={`disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border-none cursor-pointer ${
                           u.isActive ? 'bg-red-500/10 text-red-400' : 'bg-green-500/10 text-green-400'
                         }`}>
                         {u.isActive ? <><Ban className="w-3 h-3" /> Блок</> : <><Shield className="w-3 h-3" /> Нээх</>}
