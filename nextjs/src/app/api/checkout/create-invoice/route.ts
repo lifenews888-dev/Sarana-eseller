@@ -6,6 +6,7 @@ import { generateQRCode } from '@/lib/share/generateShareContent';
 import { getAuthUser } from '@/lib/api-auth';
 import { resolveReferral } from '@/lib/affiliate-attribution';
 import { notifyUser } from '@/lib/notify';
+import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,6 +51,52 @@ export async function POST(req: NextRequest) {
     // Platform fee 2%
     const platformFee = Math.round(amount * 0.02)
     const sellerAmount = amount - platformFee
+
+    // Шууд төлбөр (апп): худалдан авагч дэлгүүрийн данс/QR руу шилжүүлнэ — QPay нэхэмжлэл үүсгэхгүй
+    if (body.paymentMethod === DIRECT_PAYMENT_METHOD) {
+      const shop = priced.shopId
+        ? await prisma.shop.findUnique({ where: { id: priced.shopId }, select: { userId: true, paymentInfo: true } })
+        : null;
+      if (!hasDirectPayment(shop?.paymentInfo)) {
+        return NextResponse.json({ error: 'Энэ дэлгүүр шууд төлбөр хүлээн авах тохиргоо хийгээгүй байна' }, { status: 400 });
+      }
+      const count = await prisma.order.count();
+      const directOrder = await prisma.order.create({
+        data: {
+          userId: authUser.id,
+          orderNumber: `ORD-${String(count + 1).padStart(6, '0')}`,
+          items: normalizedItems,
+          total: amount,
+          platformAmount: platformFee,
+          sellerAmount,
+          status: 'pending',
+          shopId: priced.shopId,
+          couponCode: priced.couponCode,
+          loyaltyPointsUsed: priced.loyaltyPoints,
+          deliveryAddress: deliveryAddress || undefined,
+          paymentMethod: DIRECT_PAYMENT_METHOD,
+          sellerProfileId: referral?.sellerProfileId ?? undefined,
+          referralCode: referral?.referralCode ?? undefined,
+          delivery: phone ? { phone } : undefined,
+          statusHistory: [{ status: 'pending', at: new Date().toISOString(), by: authUser.id }],
+        },
+      });
+      if (shop?.userId) {
+        await notifyUser(shop.userId, {
+          type: 'order_new',
+          title: '🛍️ Шинэ захиалга ирлээ!',
+          body: `${normalizedItems.length} бараа — ${amount.toLocaleString()}₮. Худалдан авагч таны дансанд шууд шилжүүлнэ.`,
+          data: { orderId: directOrder.id, screen: 'seller-orders' },
+        }).catch(() => null);
+      }
+      return NextResponse.json({
+        orderId: directOrder.id,
+        orderNumber: directOrder.orderNumber || directOrder.id.slice(-6),
+        amount,
+        paymentMethod: DIRECT_PAYMENT_METHOD,
+        direct: true,
+      });
+    }
 
     // Create pending order
     const order = await prisma.order.create({
