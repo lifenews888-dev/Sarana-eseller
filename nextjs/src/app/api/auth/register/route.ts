@@ -5,13 +5,16 @@ import { signToken } from '@/lib/api-auth';
 import { isSmsConfigured } from '@/lib/smsGateway';
 import { normalizeMnPhone, verifyPhoneOtp } from '@/lib/phoneOtp';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { consumeVerification, isVerifyConfigured } from '@/lib/verifyMn';
 
 export async function POST(req: Request) {
   if (checkRateLimit(req).limited) {
     return Response.json({ success: false, error: 'Хэт олон хүсэлт. Түр хүлээгээд дахин оролдоно уу.' }, { status: 429 });
   }
   try {
-    const { name, email, phone, password, role: requestedRole, otp } = await req.json();
+    const { name, email, phone: rawPhone, password, role: requestedRole, otp, phoneVerificationId } = await req.json();
+    // Утсыг нэг хэлбэрт оруулна (+976, зай, зураасгүй 8 орон) — давхардал, баталгаажуулалт таарахын тулд.
+    const phone = rawPhone ? normalizeMnPhone(rawPhone) || String(rawPhone).trim() : rawPhone;
 
     if (!name || !password) {
       return fail('Нэр, нууц үг оруулна уу', 400);
@@ -38,9 +41,28 @@ export async function POST(req: Request) {
       return fail('Энэ имэйл/утас бүртгэлтэй байна', 400);
     }
 
-    // Утсаар бүртгүүлэхэд SMS код шаардана (SMS үйлчилгээ тохируулагдсан үед).
-    // 428 + code=OTP_REQUIRED → клиент код илгээгээд дахин илгээнэ.
-    if (phone && isSmsConfigured()) {
+    // Утсаар бүртгүүлэхэд утсыг баталгаажуулна.
+    // Verify.MN (хэрэглэгч 144773 руу SMS илгээнэ) тохируулсан бол үүнийг ашиглана:
+    // 428 + code=PHONE_VERIFY_REQUIRED → клиент /api/verify/start-аар баталгаажуулаад
+    // phoneVerificationId-тай дахин илгээнэ.
+    // Имэйлээр бүртгүүлж утсыг зөвхөн холбоо барих дугаар болгон өгсөн бол (мобайл апп)
+    // бүртгэлийг хаахгүй — утас баталгаажаагүй (phoneVerifiedAt хоосон) хадгалагдана.
+    let phoneVerifiedAt: Date | undefined;
+    if (phone && isVerifyConfigured() && (!email || phoneVerificationId)) {
+      const normalizedPhone = normalizeMnPhone(phone);
+      if (!normalizedPhone) return fail('Утасны дугаар буруу байна', 400);
+      if (!phoneVerificationId) {
+        return Response.json(
+          { success: false, data: null, error: 'Утсаа баталгаажуулна уу', code: 'PHONE_VERIFY_REQUIRED', phone: normalizedPhone },
+          { status: 428 },
+        );
+      }
+      const v = await consumeVerification(phoneVerificationId, 'register', { phone: normalizedPhone });
+      if (!v.ok) return fail(v.error, 400);
+      phoneVerifiedAt = new Date();
+    } else if (phone && !isVerifyConfigured() && isSmsConfigured()) {
+      // Хуучин урсгал: SMS gateway-ээр 6 оронтой код илгээнэ.
+      // 428 + code=OTP_REQUIRED → клиент код илгээгээд дахин илгээнэ.
       const normalizedPhone = normalizeMnPhone(phone);
       if (!normalizedPhone) return fail('Утасны дугаар буруу байна', 400);
       if (!otp) {
@@ -65,6 +87,7 @@ export async function POST(req: Request) {
         name,
         email: normalizedEmail,
         phone: phone || undefined,
+        ...(phoneVerifiedAt ? { phoneVerifiedAt } : {}),
         password: hashed,
         role,
         username,

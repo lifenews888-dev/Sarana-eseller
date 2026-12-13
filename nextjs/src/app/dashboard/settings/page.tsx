@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, Phone, Save, Lock, Loader2 } from 'lucide-react';
+import { User, Phone, Save, Lock, Loader2, ShieldCheck } from 'lucide-react';
+import PhoneSmsVerify from '@/components/auth/PhoneSmsVerify';
 import {
   DashboardPage,
   DashboardHeader,
@@ -15,6 +16,10 @@ export default function SettingsPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [savedPhone, setSavedPhone] = useState('');
+  const [phoneVerifiedAt, setPhoneVerifiedAt] = useState<string | null>(null);
+  const [phoneVerifyEnabled, setPhoneVerifyEnabled] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
@@ -37,6 +42,9 @@ export default function SettingsPage() {
           setName(res.data.name || '');
           setEmail(res.data.email || '');
           setPhone(res.data.phone || '');
+          setSavedPhone(res.data.phone || '');
+          setPhoneVerifiedAt(res.data.phoneVerifiedAt || null);
+          setPhoneVerifyEnabled(Boolean(res.data.phoneVerifyEnabled));
         }
       })
       .catch(() => showToast('Мэдээлэл ачаалахад алдаа гарлаа'))
@@ -52,8 +60,11 @@ export default function SettingsPage() {
         body: JSON.stringify({ name, phone }),
       });
       const data = await res.json();
-      if (data.success || res.ok) showToast('Амжилттай хадгаллаа ✓');
-      else showToast(data.message || 'Алдаа гарлаа');
+      if ((data.success || res.ok) && data.data?.phoneNeedsVerification) {
+        showToast('Нэр хадгалагдлаа. Шинэ утсаа баталгаажуулна уу.');
+        setVerifying(true);
+      } else if (data.success || res.ok) showToast('Амжилттай хадгаллаа ✓');
+      else showToast(data.error || data.message || 'Алдаа гарлаа');
     } catch {
       showToast('Алдаа гарлаа');
     } finally {
@@ -109,12 +120,53 @@ export default function SettingsPage() {
             <label className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-[var(--esl-text-muted)]">
               <Phone className="h-3 w-3" /> Утас
             </label>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+976 9900 0000"
-              className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-4 py-3 text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]"
-            />
+            <div className="flex gap-2">
+              <input
+                value={phone}
+                onChange={(e) => { setPhone(e.target.value); setVerifying(false); }}
+                placeholder="+976 9900 0000"
+                className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-4 py-3 text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]"
+              />
+              {phoneVerifyEnabled && phone.trim() && (phone !== savedPhone || !phoneVerifiedAt) && !verifying && (
+                <button
+                  type="button"
+                  onClick={() => setVerifying(true)}
+                  className="shrink-0 cursor-pointer rounded-xl border border-[#E8242C] bg-transparent px-4 text-xs font-bold text-[#E8242C]"
+                >
+                  Баталгаажуулах
+                </button>
+              )}
+            </div>
+            {phoneVerifyEnabled && phone === savedPhone && phoneVerifiedAt && (
+              <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-green-600">
+                <ShieldCheck className="h-3.5 w-3.5" /> Баталгаажсан дугаар
+              </p>
+            )}
+            {phoneVerifyEnabled && phone.trim() && (phone !== savedPhone || !phoneVerifiedAt) && !verifying && (
+              <p className="mt-1.5 text-[11px] text-[var(--esl-text-muted)]">Худалдан авагч, дэлгүүр тантай холбогдохын тулд утсаа баталгаажуулна уу.</p>
+            )}
+            {verifying && (
+              <div className="mt-3">
+                <PhoneSmsVerify
+                  phone={phone}
+                  purpose="link"
+                  onCancel={() => setVerifying(false)}
+                  onVerified={async (id) => {
+                    const res = await fetch(`${API}/api/verify/complete`, { method: 'POST', headers: headers(), body: JSON.stringify({ id }) });
+                    const body = await res.json().catch(() => ({}));
+                    setVerifying(false);
+                    if (res.ok && body?.data?.phone) {
+                      setPhone(body.data.phone);
+                      setSavedPhone(body.data.phone);
+                      setPhoneVerifiedAt(body.data.phoneVerifiedAt);
+                      showToast('Утас баталгаажлаа ✓');
+                    } else {
+                      showToast(body?.error || 'Утас холбоход алдаа гарлаа');
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
           <button
             type="button"
