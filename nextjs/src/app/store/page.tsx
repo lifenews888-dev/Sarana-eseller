@@ -11,6 +11,7 @@ import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { type Service } from '@/lib/types/service';
 import type { ItemType } from '@/lib/marketplace';
 import CartDrawer from '@/components/store/CartDrawer';
+import CategoryNavStrip from '@/components/store/CategoryNavStrip';
 import MobileNav from '@/components/shared/MobileNav';
 import Footer from '@/components/shared/Footer';
 import EsellerLogo from '@/components/shared/EsellerLogo';
@@ -24,7 +25,7 @@ import BannerSlot from '@/components/store/BannerSlot';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
-  Search, ShoppingCart, User, ChevronDown, Tag, ChevronRight,
+  Search, ShoppingCart, User, ChevronRight,
   Truck, Lock,
   Armchair, Baby, BookOpen, BriefcaseBusiness, Building2, Car, Camera, Construction, Cpu, Dog,
   Dumbbell, Factory, Gamepad2, Gem, Gift, GraduationCap, HeartPulse, Home, Laptop,
@@ -587,42 +588,15 @@ export default function StorePage() {
 
           {/* Category nav strip */}
           <div className="bg-[#E8242C] relative">
-            <div className="max-w-[1320px] mx-auto px-4 flex items-center h-10 overflow-x-auto scrollbar-none">
-              <button
-                onClick={() => setMegaOpen(!megaOpen)}
-                className={cn(
-                  'shrink-0 h-full px-4 text-sm font-semibold border-none cursor-pointer flex items-center gap-1.5 text-white',
-                  megaOpen ? 'bg-white/25' : 'bg-white/10'
-                )}
-              >
-                Ангилал <ChevronDown className={cn('w-3.5 h-3.5 transition-transform', megaOpen && 'rotate-180')} />
-              </button>
-              {NAV_CATS.map(c => (
-                <button
-                  key={c.key}
-                  aria-pressed={activeRootCategory === c.key}
-                  onClick={() => { handleCategoryChange(c.key); setMegaOpen(false); }}
-                  className={cn(
-                    'shrink-0 h-full px-4 text-sm font-semibold border-none cursor-pointer whitespace-nowrap transition-colors',
-                    activeRootCategory === c.key ? 'bg-white/20 text-white' : 'bg-transparent text-white/85 hover:bg-white/10'
-                  )}
-                >
-                  {c.label}
-                </button>
-              ))}
-              <div className="flex-1" />
-              <button
-                onClick={() => handleDealChange(!dealOnly)}
-                className={cn(
-                  'shrink-0 h-full px-4 text-sm font-bold border-none cursor-pointer flex items-center gap-1.5 whitespace-nowrap transition-colors',
-                  dealOnly ? 'bg-white/20 text-white' : 'bg-transparent text-[#FCD34D] hover:bg-white/10'
-                )}
-              >
-                <Tag className="w-3.5 h-3.5" />Хямдралтай
-              </button>
-            </div>
-            {/* Хэвтээ гүйлгэх боломжтойг харуулах баруун талын бүдэгрүүлэлт */}
-            <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-10 w-12 bg-gradient-to-l from-[#E8242C] to-transparent" />
+            <CategoryNavStrip
+              cats={NAV_CATS}
+              activeKey={activeRootCategory}
+              megaOpen={megaOpen}
+              onToggleMega={() => setMegaOpen(!megaOpen)}
+              onSelect={(key) => { handleCategoryChange(key); setMegaOpen(false); }}
+              dealOnly={dealOnly}
+              onDealToggle={() => handleDealChange(!dealOnly)}
+            />
             <MegaMenu open={megaOpen} onClose={() => setMegaOpen(false)} onSelectCategory={handleCategoryChange} onSelectType={handleTypeChange} />
           </div>
         </header>
