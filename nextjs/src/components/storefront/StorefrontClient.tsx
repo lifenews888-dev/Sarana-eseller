@@ -1,12 +1,41 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { MapPin, Phone, Star, Shield, ShoppingBag, Users, Share2, Mail, Clock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { MapPin, Phone, Shield, ShoppingBag, Users, Share2, Mail, Clock, Lock, RotateCcw, CreditCard, Truck } from 'lucide-react';
 import { ShareModal } from '@/components/shared/ShareModal';
-
+import Navbar from '@/components/shared/Navbar';
+import MobileNav from '@/components/shared/MobileNav';
+import Toast, { useToast } from '@/components/shared/Toast';
+import ProductCard from '@/components/store/ProductCard';
 import SafeImage from '@/components/ui/SafeImage';
 import { readTryOn } from '@/lib/tryon';
+import { useCartStore } from '@/lib/cart';
+import { useHydrated } from '@/lib/hooks/useHydrated';
+import type { Product } from '@/lib/api';
+import { DISTRICT_SHORT_MAP, UB_DISTRICTS } from '@/lib/location/userLocation';
+import type { StorefrontPaymentFacts } from '@/lib/storefront-public';
+import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
+
+const WL_KEY = 'eseller_wishlist';
+const EMPTY_SET: Set<string> = new Set();
+function loadWishlist(): Set<string> {
+  try {
+    const raw = localStorage.getItem(WL_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/** "ХУД" → "Хан-Уул дүүрэг"; бүтэн нэртэй бол тэр хэвээр */
+function districtLabel(d?: string | null): string {
+  if (!d) return '';
+  const key = DISTRICT_SHORT_MAP[d.trim()];
+  const name = key ? UB_DISTRICTS[key]?.label : d.trim();
+  return /дүүрэг$/i.test(name) ? name : `${name} дүүрэг`;
+}
 
 interface ShopData {
   id: string; name: string; slug: string; logo?: string | null; phone?: string | null;
@@ -50,17 +79,47 @@ const ENTITY_BADGES: Record<string, { label: string; emoji: string; color: strin
   digital: { label: 'Дижитал бараа', emoji: '💾', color: '#8B5CF6' },
 };
 
-function formatPrice(n: number) {
-  if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + ' сая₮';
-  return n.toLocaleString() + '₮';
-}
-
-function discountPct(price: number, sale?: number | null) {
-  if (!sale || sale >= price) return 0;
-  return Math.round((1 - sale / price) * 100);
-}
-
-export default function StorefrontClient({ shop, products }: { shop: ShopData; products: ProductData[] }) {
+export default function StorefrontClient({ shop, products, totalProducts, payment }: { shop: ShopData; products: ProductData[]; totalProducts?: number; payment?: StorefrontPaymentFacts }) {
+  const router = useRouter();
+  const cart = useCartStore();
+  const toast = useToast();
+  const hydrated = useHydrated();
+  // Хадгалсан жагсаалтыг hydration-ий дараа уншина; хэрэглэгч өөрчилбөл түүнийг хэрэглэнэ
+  const [wishOverride, setWishOverride] = useState<Set<string> | null>(null);
+  const wishlist = wishOverride ?? (hydrated ? loadWishlist() : EMPTY_SET);
+  const quickAdd = useCallback((p: Product) => {
+    cart.add(p, 1);
+    toast.show(`${p.name} сагсанд нэмэгдлээ`, 'ok');
+  }, [cart, toast]);
+  const toggleWish = useCallback((id: string) => {
+    setWishOverride((prev) => {
+      const n = new Set(prev ?? loadWishlist());
+      if (n.has(id)) n.delete(id); else n.add(id);
+      try { localStorage.setItem(WL_KEY, JSON.stringify([...n])); } catch { /* ignore */ }
+      return n;
+    });
+  }, []);
+  const productTotal = totalProducts ?? products.length;
+  // Баталгааны текстийг бодит төлбөрийн арга дээр үндэслэнэ (худал амлалт өгөхгүй)
+  const payMethods = [
+    payment?.escrow ? 'QPay (eseller)' : null,
+    payment?.bank ? 'дэлгүүрийн данс руу шилжүүлэг' : null,
+    payment?.qpayQr ? 'дэлгүүрийн QPay QR' : null,
+  ].filter(Boolean) as string[];
+  const guarantees = [
+    payment?.escrow
+      ? { icon: Lock, title: 'Дундын данс', text: 'QPay-ээр төлсөн мөнгө платформ дээр хадгалагдаж, та бараагаа хүлээн авсны дараа дэлгүүрт шилжинэ.' }
+      : null,
+    payment?.escrow
+      ? { icon: RotateCcw, title: 'Буцаалт', text: 'Асуудалтай бол хүргэгдсэнээс хойш 72 цагийн дотор захиалгаасаа буцаалт хүснэ.' }
+      : { icon: RotateCcw, title: 'Буцаалт', text: 'Буцаалт, солилтыг дэлгүүртэй шууд тохиролцоно.' },
+    payMethods.length > 0
+      ? { icon: CreditCard, title: 'Төлбөр', text: `${payMethods.join(', ')}${payment?.ebarimt ? '. еБаримт олгоно.' : '.'}` }
+      : null,
+    { icon: Truck, title: 'Хүргэлт', text: `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад хүргэлт үнэгүй.` },
+  ].filter(Boolean) as { icon: typeof Lock; title: string; text: string }[];
+  const district = districtLabel(shop.district);
+  const location = [district, shop.address].filter(Boolean).join(', ');
   const hasShowroom = products.some((p) => readTryOn(p.metadata) !== null);
   const badge = ENTITY_BADGES[shop.industry || 'store'] || ENTITY_BADGES.store;
   // Захиалгын (pre-order) дэлгүүрийн онцлог мэдээлэл — бүртгэлийн үед хадгалагдсан тохиргоо
@@ -85,13 +144,15 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
   const show = (key: string) => sections.includes(key);
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--esl-bg-page)' }}>
+    <div className="min-h-screen pb-20 md:pb-0" style={{ background: 'var(--esl-bg-page)' }}>
+      <Navbar />
+      <div className="h-16" aria-hidden />
 
       {/* ═══ HERO ═══ */}
       {show('hero') && (
       <section className="relative overflow-hidden" style={{ background: `linear-gradient(135deg, #0A0A0A 0%, #1A1A2E 50%, ${primaryColor} 150%)` }}>
         <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 80% 50% at 50% -20%, ${primaryColor}4D, transparent)` }} />
-        <div className="relative z-10 max-w-6xl mx-auto px-6 py-20">
+        <div className="relative z-10 max-w-6xl mx-auto px-6 py-12 md:py-16">
           <div className="flex items-start gap-5 mb-6">
             {logoUrl ? (
               <SafeImage src={logoUrl} alt={shop.name} className="w-16 h-16 rounded-2xl object-cover border-2 border-white/20 shadow-lg" />
@@ -115,8 +176,8 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
             </div>
           </div>
 
-          {(heroSubtitle || shop.address) && (
-            <p className="text-white/70 text-sm mb-6 max-w-xl">{heroSubtitle || shop.address}</p>
+          {heroSubtitle && (
+            <p className="text-white/75 text-sm mb-6 max-w-xl">{heroSubtitle}</p>
           )}
 
           {preorder && (
@@ -128,18 +189,18 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
             </div>
           )}
 
-          <div className="flex items-center gap-3 flex-wrap mb-8">
-            {shop.district && (
-              <span className="flex items-center gap-1 text-white/60 text-xs"><MapPin className="w-3 h-3" /> {shop.district}</span>
+          <div className="flex items-center gap-x-4 gap-y-2 flex-wrap mb-8">
+            {location && (
+              <span className="flex items-center gap-1.5 text-white/75 text-sm"><MapPin className="w-4 h-4" /> {location}</span>
             )}
             {shop.phone && (
-              <span className="flex items-center gap-1 text-white/60 text-xs"><Phone className="w-3 h-3" /> {shop.phone}</span>
+              <a href={`tel:${shop.phone}`} className="flex items-center gap-1.5 text-white/75 text-sm no-underline hover:text-white"><Phone className="w-4 h-4" /> {shop.phone}</a>
             )}
-            <span className="flex items-center gap-1 text-white/60 text-xs"><ShoppingBag className="w-3 h-3" /> {products.length} бараа</span>
+            <span className="flex items-center gap-1.5 text-white/75 text-sm"><ShoppingBag className="w-4 h-4" /> {productTotal} бараа</span>
           </div>
 
           <div className="flex gap-3 flex-wrap">
-            <a href="#products" className="bg-[var(--esl-bg-card)] px-7 py-3.5 rounded-xl font-bold text-sm no-underline hover:bg-white/90 transition shadow-lg" style={{ color: primaryColor }}>
+            <a href="#products" className="px-7 py-3.5 rounded-xl font-bold text-sm text-white no-underline transition shadow-lg hover:brightness-110" style={{ background: primaryColor }}>
               {ctaText}
             </a>
             {shop.phone && (
@@ -205,67 +266,44 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {products.map((p) => {
-              const disc = discountPct(p.price, p.salePrice);
-              const px = p.salePrice || p.price;
-              const img = p.images?.[0];
-              return (
-                <Link key={p._id || p.id} href={`/product/${p._id || p.id}`} className="group no-underline block">
-                  <div className="rounded-xl overflow-hidden border transition-all hover:-translate-y-1 hover:shadow-lg" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-                    <div className="relative aspect-square" style={{ background: 'var(--esl-bg-section)' }}>
-                      {img ? (
-                        <SafeImage src={img} alt={p.name} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-4xl">{p.emoji || '📦'}</div>
-                      )}
-                      {disc > 0 && (
-                        <span className="absolute top-2 left-2 text-white text-[10px] font-bold px-2 py-0.5 rounded" style={{ background: primaryColor }}>-{disc}%</span>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <p className="text-xs line-clamp-2 font-medium mb-1.5 leading-snug" style={{ color: 'var(--esl-text-primary)' }}>{p.name}</p>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-sm font-bold" style={{ color: primaryColor }}>{formatPrice(px)}</span>
-                        {disc > 0 && <span className="text-[10px] line-through" style={{ color: 'var(--esl-text-muted)' }}>{formatPrice(p.price)}</span>}
-                      </div>
-                      {p.rating != null && (
-                        <div className="flex items-center gap-1 mt-1">
-                          <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                          <span className="text-[10px]" style={{ color: 'var(--esl-text-muted)' }}>{p.rating}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {products.map((p) => {
+                const id = p._id || p.id || '';
+                return (
+                  <ProductCard
+                    key={id}
+                    product={p as unknown as Product}
+                    onClick={(pid) => router.push(`/product/${pid}`)}
+                    onQuickAdd={quickAdd}
+                    isWished={wishlist.has(id)}
+                    onToggleWish={toggleWish}
+                  />
+                );
+              })}
+            </div>
+            {productTotal > products.length && (
+              <p className="mt-6 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>
+                Сүүлийн {products.length} бараа харагдаж байна · нийт {productTotal}
+              </p>
+            )}
+          </>
         )}
       </section>
       )}
 
-      {/* ═══ ABOUT ═══ */}
-      {show('about') && shop.address && (
+      {/* ═══ ХУДАЛДАН АВАЛТЫН БАТАЛГАА — платформын бодит дүрэм ═══ */}
+      {show('about') && (
         <section className="max-w-6xl mx-auto px-6 py-12 border-t" style={{ borderColor: 'var(--esl-border)' }}>
-          <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--esl-text-primary)' }}>Тухай</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
-            <div className="rounded-xl p-5 border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{shop.address}</p>
-              {shop.district && (
-                <p className="text-xs mt-3 flex items-center gap-1" style={{ color: 'var(--esl-text-muted)' }}>
-                  <MapPin className="w-3 h-3" /> {shop.district} дүүрэг
-                </p>
-              )}
-            </div>
-            {shop.phone && (
-              <div className="rounded-xl p-5 border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-                <p className="text-sm font-semibold mb-1" style={{ color: 'var(--esl-text-primary)' }}>Холбоо барих</p>
-                <a href={`tel:${shop.phone}`} className="text-sm no-underline flex items-center gap-1" style={{ color: primaryColor }}>
-                  <Phone className="w-3.5 h-3.5" /> {shop.phone}
-                </a>
+          <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--esl-text-primary)' }}>Худалдан авалтын баталгаа</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {guarantees.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-xl p-5 border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
+                <Icon className="w-5 h-5 mb-3" style={{ color: primaryColor }} />
+                <p className="text-sm font-bold mb-1" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--esl-text-muted)' }}>{text}</p>
               </div>
-            )}
+            ))}
           </div>
         </section>
       )}
@@ -285,7 +323,6 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
                 )}
                 <span className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{shop.name}</span>
               </div>
-              {shop.address && <p className="text-xs leading-relaxed mb-2" style={{ color: 'var(--esl-text-muted)' }}>{shop.address}</p>}
               {/* Social icons */}
               <div className="flex gap-2 mt-3">
                 {socialLinks.facebook && (
@@ -325,19 +362,17 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
                 </a>
               )}
               {contactInfo.email && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><Mail className="w-3.5 h-3.5" /> {contactInfo.email}</p>}
-              {(contactInfo.address || shop.address) && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><MapPin className="w-3.5 h-3.5" /> {contactInfo.address || shop.address}</p>}
+              {(contactInfo.address || location) && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><MapPin className="w-3.5 h-3.5 shrink-0" /> {contactInfo.address || location}</p>}
               {contactInfo.workingHours && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><Clock className="w-3.5 h-3.5" /> {contactInfo.workingHours}</p>}
             </div>
 
-            {/* Col 3: Policies */}
+            {/* Col 3: Мэдээлэл */}
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--esl-text-primary)' }}>Мэдээлэл</p>
               <div className="space-y-2">
                 <Link href="/terms" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Үйлчилгээний нөхцөл</Link>
-                <p className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>🚚 Хүргэлт: Улаанбаатар хотод 24 цагийн дотор</p>
-                <p className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>↩️ Буцаалт: 7 хоногийн дотор</p>
-                <p className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>💳 Төлбөр: QPay, банк шилжүүлэг</p>
-                <p className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>🧾 еБаримт олгоно</p>
+                <Link href="/help" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Тусламж, буцаалт</Link>
+                <Link href="/shops" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Бусад дэлгүүрүүд</Link>
               </div>
             </div>
 
@@ -368,6 +403,8 @@ export default function StorefrontClient({ shop, products }: { shop: ShopData; p
         </div>
       </footer>
 
+      <MobileNav />
+      <Toast />
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={`${shop.name} — eseller.mn дэлгүүр`} />
       {/* Chat widgets mount once in root layout — avoid duplicate FABs */}
     </div>

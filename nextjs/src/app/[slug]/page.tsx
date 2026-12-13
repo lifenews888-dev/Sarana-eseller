@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { shopProductWhere } from '@/lib/shop-products';
 import { prisma } from '@/lib/prisma';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
+import { storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -21,24 +22,26 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
 
   const shop = await prisma.shop.findFirst({
     where: { OR: [{ storefrontSlug: slug }, { slug }] },
-    include: { user: { select: { name: true, avatar: true } } },
   });
 
-  if (!shop) notFound();
+  // Хаагдсан дэлгүүрийг нийтэд харуулахгүй
+  if (!shop || shop.isBlocked) notFound();
 
-  const products = await prisma.product.findMany({
-    where: await shopProductWhere(shop),
-    take: 20,
-    orderBy: { createdAt: 'desc' },
-  });
+  const productWhere = await shopProductWhere(shop);
+  const [products, totalProducts] = await Promise.all([
+    prisma.product.findMany({ where: productWhere, take: 24, orderBy: { createdAt: 'desc' } }),
+    prisma.product.count({ where: productWhere }),
+  ]);
 
   // Map Prisma `id` to `_id` for client compatibility
   const clientProducts = products.map(p => ({ ...p, _id: p.id }));
 
   return (
     <StorefrontClient
-      shop={JSON.parse(JSON.stringify(shop))}
+      shop={JSON.parse(JSON.stringify(toPublicShop(shop)))}
       products={JSON.parse(JSON.stringify(clientProducts))}
+      totalProducts={totalProducts}
+      payment={storefrontPaymentFacts(shop)}
     />
   );
 }

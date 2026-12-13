@@ -6,6 +6,7 @@ import { getShopBySlug } from '@/lib/shop-data';
 import { SERVICE_INDUSTRIES } from '@/lib/types/service';
 import ServiceProfileClient from '@/components/service-profile/ServiceProfileClient';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
+import { storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 type Props = { params: Promise<{ shopSlug: string }> };
 
@@ -42,16 +43,14 @@ export default async function ShopProfilePage({ params }: Props) {
   try {
     shop = await prisma.shop.findFirst({
       where: { OR: [{ slug: shopSlug }, { storefrontSlug: shopSlug }] },
-      include: {
-        user: { select: { name: true, avatar: true } },
-      },
     });
   } catch (e) {
     console.error('[/s/ page] DB error:', (e as Error).message);
     notFound();
   }
 
-  if (!shop) notFound();
+  // Хаагдсан дэлгүүрийг нийтэд харуулахгүй
+  if (!shop || shop.isBlocked) notFound();
 
   // Detect service shop by industry
   const serviceIndustries = ['salon', 'service', 'clinic', 'gym', 'spa', 'beauty'];
@@ -64,18 +63,20 @@ export default async function ShopProfilePage({ params }: Props) {
   }
 
   // Product-type shop → StorefrontClient
-  const products = await prisma.product.findMany({
-    where: await shopProductWhere(shop),
-    take: 20,
-    orderBy: { createdAt: 'desc' },
-  });
+  const productWhere = await shopProductWhere(shop);
+  const [products, totalProducts] = await Promise.all([
+    prisma.product.findMany({ where: productWhere, take: 24, orderBy: { createdAt: 'desc' } }),
+    prisma.product.count({ where: productWhere }),
+  ]);
 
   const clientProducts = products.map(p => ({ ...p, _id: p.id }));
 
   return (
     <StorefrontClient
-      shop={JSON.parse(JSON.stringify(shop))}
+      shop={JSON.parse(JSON.stringify(toPublicShop(shop)))}
       products={JSON.parse(JSON.stringify(clientProducts))}
+      totalProducts={totalProducts}
+      payment={storefrontPaymentFacts(shop)}
     />
   );
 }
