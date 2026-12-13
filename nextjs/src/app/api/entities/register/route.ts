@@ -1,15 +1,12 @@
 import { NextRequest } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth, signToken } from '@/lib/api-auth';
-import { isValidPublicImageUrl } from '@/lib/image-url';
+import { publicImageOrNull } from '@/lib/image-url';
 import { ensureSlug, normalizeSlug } from '@/lib/slug';
 import { getOwnerShopAllowance } from '@/lib/subscription-server';
 import { PLANS } from '@/lib/subscription';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/api-auth';
-
-function publicImageOrNull(value: unknown): string | null {
-  return isValidPublicImageUrl(value) ? value : null;
-}
 
 function isUniqueConstraintError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
@@ -131,13 +128,26 @@ export async function POST(req: NextRequest) {
               },
             }
           : null;
-        const mergedConfig = typeSettings
+        // Cover зураг, тайлбар, сошиал — өмнө нь дэлгүүрийн хувьд хаягдаж, хаана ч харагддаггүй байв
+        const existingConfig = (existingShop?.storefrontConfig as Record<string, unknown> | null) || {};
+        const profileSettings: Record<string, unknown> = {};
+        if (coverImage !== undefined) profileSettings.coverImage = safeCoverImage;
+        if (typeof description === 'string') profileSettings.description = description.trim() || null;
+        if (typeof socialFb === 'string' || typeof socialIg === 'string') {
+          profileSettings.socialLinks = {
+            ...((existingConfig.socialLinks as Record<string, string> | undefined) || {}),
+            ...(typeof socialFb === 'string' && socialFb.trim() ? { facebook: socialFb.trim() } : {}),
+            ...(typeof socialIg === 'string' && socialIg.trim() ? { instagram: socialIg.trim() } : {}),
+          };
+        }
+        const mergedConfig = typeSettings || Object.keys(profileSettings).length > 0
           ? {
-              ...((existingShop?.storefrontConfig as Record<string, unknown> | null) || {}),
-              ...typeSettings,
+              ...existingConfig,
+              ...(typeSettings || {}),
+              ...profileSettings,
               businessType: entityType,
-              category: typeof category === 'string' ? category : undefined,
-            }
+              category: typeof category === 'string' ? category : (existingConfig.category as string | undefined),
+            } as Prisma.InputJsonObject
           : undefined;
 
         try {

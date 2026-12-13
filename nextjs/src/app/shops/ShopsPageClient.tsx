@@ -41,6 +41,7 @@ import {
 import { cn } from '@/lib/utils';
 import Navbar from '@/components/shared/Navbar';
 import Footer from '@/components/shared/Footer';
+import { districtLabel } from '@/lib/location/districtLabel';
 
 type StoreDirectoryResponse = {
   stores: StoreDirectoryItem[];
@@ -640,7 +641,7 @@ function ShopCard({ item }: { item: StoreDirectoryItem }) {
           {item.district && (
             <span className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2">
               <MapPin className="h-3.5 w-3.5 text-white/[.35]" />
-              {item.district}
+              {districtLabel(item.district, false)}
             </span>
           )}
           {item.phone && (

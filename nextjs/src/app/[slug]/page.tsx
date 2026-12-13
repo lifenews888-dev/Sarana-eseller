@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { shopProductWhere } from '@/lib/shop-products';
 import { prisma } from '@/lib/prisma';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
-import { storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
+import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -42,6 +42,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
       products={JSON.parse(JSON.stringify(clientProducts))}
       totalProducts={totalProducts}
       payment={storefrontPaymentFacts(shop)}
+      coverImage={storefrontCover(shop, products)}
     />
   );
 }

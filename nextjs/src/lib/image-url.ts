@@ -50,3 +50,8 @@ export function getSafeImageList(urls: unknown): string[] {
   if (!Array.isArray(urls)) return [];
   return urls.map((u) => (isValidPublicImageUrl(u) ? (u as string) : PLACEHOLDER_IMAGE));
 }
+
+/** Нийтийн зургийн URL бол буцаана, үгүй бол null (хадгалахын өмнө шалгах) */
+export function publicImageOrNull(value: unknown): string | null {
+  return isValidPublicImageUrl(value) ? value : null;
+}

@@ -6,7 +6,7 @@ import { getShopBySlug } from '@/lib/shop-data';
 import { SERVICE_INDUSTRIES } from '@/lib/types/service';
 import ServiceProfileClient from '@/components/service-profile/ServiceProfileClient';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
-import { storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
+import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 type Props = { params: Promise<{ shopSlug: string }> };
 
@@ -77,6 +77,7 @@ export default async function ShopProfilePage({ params }: Props) {
       products={JSON.parse(JSON.stringify(clientProducts))}
       totalProducts={totalProducts}
       payment={storefrontPaymentFacts(shop)}
+      coverImage={storefrontCover(shop, products)}
     />
   );
 }

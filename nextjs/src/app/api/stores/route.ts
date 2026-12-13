@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
 import { sanitizeImageUrls } from '@/lib/image-url';
 import { avatarFallbackUrl } from '@/lib/text-quality';
+import { configuredShopCover } from '@/lib/storefront-public';
 import {
   STORE_DIRECTORY_TYPES,
   type StoreDirectoryFacet,
@@ -313,7 +314,8 @@ function withLogoFallback(name: string, logo?: string | null, cover?: string | n
 function mapShop(shop: ShopWithRelations, assets: ShopDirectoryAssets): StoreDirectoryItem {
   const directoryType = normalizeShopType(shop.shopType?.type);
   const keywords = displayText(shop.industry, shop.shopType?.type, directoryType === 'service' ? 'Үйлчилгээ' : 'Дэлгүүр');
-  const media = withLogoFallback(shop.name, shop.logo, assets.coverImage);
+  // Эзний оруулсан cover-ийг барааны зургаас түрүүлж харуулна — дэлгүүрийн хуудастай ижил
+  const media = withLogoFallback(shop.name, shop.logo, configuredShopCover(shop.storefrontConfig) || assets.coverImage);
   return {
     id: shop.id,
     ownerId: shop.userId,
