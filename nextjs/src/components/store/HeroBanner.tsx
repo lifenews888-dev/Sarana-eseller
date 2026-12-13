@@ -6,7 +6,7 @@ import { Search, ChevronRight, ChevronLeft, Shield, Sparkles, Store, Megaphone }
 
 // Зөвхөн бодитоор ажилладаг зүйлс (хүргэлтийн хугацаа/үнэгүй хүргэлтийг дэлгүүр тус бүр тогтооно).
 const FEATURES = [
-  { icon: Shield, title: 'Аюулгүй төлбөр', sub: 'QPay төлбөр', color: '#0891B2' },
+  { icon: Shield, title: 'Аюулгүй төлбөр', sub: 'Төлбөр дэлгүүрт шууд', color: '#0891B2' },
   { icon: Store, title: 'Олон дэлгүүр', sub: 'Нэг дороос харьцуулна', color: '#059669' },
   { icon: Megaphone, title: 'Үнэгүй зар', sub: 'Зарын буланд', color: '#D97706' },
   { icon: Sparkles, title: 'Шинэ ирэлтүүд', sub: 'Дэлгүүрүүдээс', color: '#7C3AED' },
@@ -43,10 +43,13 @@ type ApiBanner = {
   bgColor?: string | null;
   linkUrl?: string | null;
   imageUrl?: string | null;
+  imageMobile?: string | null;
 };
 
+type Slide = (typeof DEMO_BANNERS)[number] & { imageUrl?: string | null; imageMobile?: string | null };
+
 export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
-  const [banners, setBanners] = useState(DEMO_BANNERS);
+  const [banners, setBanners] = useState<Slide[]>(DEMO_BANNERS);
   const [active, setActive] = useState(0);
 
   // Try fetch from API, fallback to demo
@@ -65,6 +68,7 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
             linkUrl: b.linkUrl || '/store',
             cta: 'Дэлгэрэнгүй',
             imageUrl: b.imageUrl,
+            imageMobile: b.imageMobile,
           })));
         }
       })
@@ -95,6 +99,39 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
   return (
     <>
       {/* Hero Carousel */}
+      {current.imageUrl ? (
+        // Админаас оруулсан бэлэн постер (1600×500, гар утсанд 800×600) — текст нь зурагтаа байгаа
+        <section className="relative overflow-hidden bg-[#0d1b2e]">
+          <a href={current.linkUrl} className="block" aria-label={current.title}>
+            <picture>
+              {current.imageMobile && <source media="(max-width: 767px)" srcSet={current.imageMobile} />}
+              <img
+                src={current.imageUrl}
+                alt={current.title}
+                className={`block w-full h-auto ${current.imageMobile ? 'aspect-[4/3] md:aspect-[16/5]' : 'aspect-[16/5]'} object-cover`}
+              />
+            </picture>
+          </a>
+          {banners.length > 1 && (
+            <>
+              <button onClick={() => goTo(active - 1)} aria-label="Өмнөх"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/25 backdrop-blur-sm border-none cursor-pointer flex items-center justify-center text-white/80 hover:bg-black/45 z-20">
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button onClick={() => goTo(active + 1)} aria-label="Дараах"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/25 backdrop-blur-sm border-none cursor-pointer flex items-center justify-center text-white/80 hover:bg-black/45 z-20">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+                {banners.map((_, i) => (
+                  <button key={i} onClick={() => setActive(i)} aria-label={`${i + 1}-р баннер`}
+                    className={`border-none cursor-pointer rounded-full transition-all ${i === active ? 'w-6 h-2 bg-white' : 'w-2 h-2 bg-white/50'}`} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      ) : (
       <section className="relative overflow-hidden" style={{ minHeight: 'clamp(280px, 40vw, 420px)' }}>
         {/* Background */}
         <div
@@ -113,7 +150,7 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
               className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-full px-4 py-1.5 text-xs font-semibold text-white mb-5"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#FCD34D] animate-pulse" />
-              {active === 0 ? 'Шинэ хямдрал эхэллээ' : `${active + 1}/${banners.length}`}
+              {active === 0 ? 'eseller.mn' : `${active + 1}/${banners.length}`}
             </motion.div>
 
             <motion.h1
@@ -174,6 +211,7 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
           ))}
         </div>
       </section>
+      )}
 
       {/* Feature bar */}
       <section style={{ background: 'var(--esl-bg-card)', borderBottom: '1px solid var(--esl-border)' }}>
