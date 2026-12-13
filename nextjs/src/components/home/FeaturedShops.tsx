@@ -35,7 +35,7 @@ export default function FeaturedShops({ entities }: { entities: FeaturedShop[] }
                 style={{ background: e.logoUrl ? 'transparent' : '#E8242C' }}
               >
                 {e.logoUrl ? (
-                  <SafeImage src={e.logoUrl} alt={e.name || 'Дэлгүүр'} className="w-full h-full object-cover rounded-full" />
+                  <SafeImage displayWidth={128} src={e.logoUrl} alt={e.name || 'Дэлгүүр'} className="w-full h-full object-cover rounded-full" />
                 ) : (
                   <span className="text-white text-2xl font-bold">{Array.from(e.name || '').find((ch) => /[\p{L}\p{N}]/u.test(ch))?.toUpperCase()}</span>
                 )}

@@ -167,6 +167,7 @@ export default function ProductCard({
                     alt={p.name}
                     className="h-full w-full object-cover"
                     loading={i === 0 ? 'eager' : 'lazy'}
+                    displayWidth={320}
                   />
                 </div>
               ))}

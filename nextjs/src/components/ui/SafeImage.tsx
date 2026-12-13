@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEventHandler } from 'react';
 import { cn } from '@/lib/utils';
+import { canOptimizeImage, optimizedImageUrl, optimizedSrcSet } from '@/lib/optimized-image';
 
 type SafeImageProps = {
   src?: string | null;
@@ -12,6 +13,8 @@ type SafeImageProps = {
   loading?: 'eager' | 'lazy';
   onClick?: MouseEventHandler<HTMLImageElement>;
   style?: CSSProperties;
+  /** Дэлгэцэн дээрх ойролцоо өргөн (CSS px). Өгвөл зургийг шахаж жижигрүүлсэн хувилбараар татна. */
+  displayWidth?: number;
 };
 
 const FALLBACK_PALETTES = {
@@ -78,8 +81,12 @@ export default function SafeImage({
   loading = 'lazy',
   onClick,
   style,
+  displayWidth,
 }: SafeImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // Шахсан хувилбар алдаа өгвөл эх зураг руу нэг удаа буцна
+  const [optimizeFailed, setOptimizeFailed] = useState(false);
+  const useOptimized = Boolean(displayWidth && !optimizeFailed && canOptimizeImage(src));
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   const failed = !isPublicImageUrl(src) || failedSrc === src;
@@ -92,7 +99,8 @@ export default function SafeImage({
       const img = imgRef.current;
       if (img && img.complete && img.naturalWidth === 0) {
         settled = true;
-        setFailedSrc(src ?? null);
+        if (useOptimized) setOptimizeFailed(true);
+        else setFailedSrc(src ?? null);
       }
       if (img && img.complete && img.naturalWidth > 0) {
         settled = true;
@@ -124,7 +132,7 @@ export default function SafeImage({
       window.clearInterval(lateCheck);
       window.clearTimeout(stopLateCheck);
     };
-  }, [src]);
+  }, [src, useOptimized]);
 
   if (failed || !src) {
     const label = fallbackInitials(alt);
@@ -160,7 +168,8 @@ export default function SafeImage({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={imgRef}
-      src={src}
+      src={useOptimized ? optimizedImageUrl(src, displayWidth!) : src}
+      srcSet={useOptimized ? optimizedSrcSet(src, displayWidth!) : undefined}
       alt={alt}
       loading={loading}
       decoding="async"
@@ -168,9 +177,12 @@ export default function SafeImage({
       onClick={onClick}
       style={style}
       onLoad={(event) => {
-        if (event.currentTarget.naturalWidth === 0) setFailedSrc(src ?? null);
+        if (event.currentTarget.naturalWidth === 0) {
+          if (useOptimized) setOptimizeFailed(true);
+          else setFailedSrc(src ?? null);
+        }
       }}
-      onError={() => setFailedSrc(src)}
+      onError={() => (useOptimized ? setOptimizeFailed(true) : setFailedSrc(src))}
     />
   );
 }

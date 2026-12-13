@@ -30,7 +30,7 @@ export default function PromoSection({ products, title }: { products: PromoProdu
           <Link key={p.id} href={`/product/${p.id}`} className="no-underline">
             <div className="bg-[var(--esl-bg-card)] rounded-2xl overflow-hidden border border-[var(--esl-border)] min-w-[180px] max-w-[200px] hover:-translate-y-1 transition-transform">
               <div className="aspect-square bg-[var(--esl-bg-section)] overflow-hidden relative">
-                <SafeImage src={p.media?.[0]?.url} alt={p.name} className="w-full h-full object-cover" />
+                <SafeImage displayWidth={320} src={p.media?.[0]?.url} alt={p.name} className="w-full h-full object-cover" />
                 <div className="absolute top-2 right-2 bg-[#E8242C] text-white text-[11px] px-2 py-0.5 rounded-md font-bold">
                   SALE
                 </div>
