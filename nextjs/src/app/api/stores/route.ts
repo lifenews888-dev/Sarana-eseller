@@ -304,7 +304,9 @@ function createFacets(items: StoreDirectoryItem[]): StoreDirectoryFacets {
 
 function withLogoFallback(name: string, logo?: string | null, cover?: string | null) {
   const resolvedLogo = logo || cover || avatarFallbackUrl(name);
-  const resolvedCover = cover || logo || resolvedLogo;
+  // Ковер зураг байхгүй бол үүсгэсэн үсгэн аватарыг томруулж ковер болгохгүй ("MU", "CA" гэсэн
+  // аварга үсэг гарч байв) — клиент өөрийн цэвэр ковер загварыг харуулна.
+  const resolvedCover = cover || logo || null;
   return { logo: resolvedLogo, coverImage: resolvedCover };
 }
 
@@ -320,7 +322,7 @@ function mapShop(shop: ShopWithRelations, assets: ShopDirectoryAssets): StoreDir
     href: `/s/${shop.storefrontSlug || shop.slug}`,
     logo: media.logo,
     coverImage: media.coverImage,
-    previewImages: assets.previewImages.length > 0 ? assets.previewImages : [media.coverImage],
+    previewImages: assets.previewImages.length > 0 ? assets.previewImages : (media.coverImage ? [media.coverImage] : []),
     // industry нь "general" гэх мэт дотоод түлхүүр байж болох тул монгол шошго руу хөрвүүлнэ;
     // тайлбарт ангиллыг давтахгүй.
     description: shop.address || null,
@@ -558,7 +560,10 @@ async function fetchDirectoryItems(district: string) {
     ...companies.map(mapCompany),
     ...dealers.map(mapAutoDealer),
     ...providers.map(mapServiceProvider),
-  ].filter(hasPublicDirectoryQuality);
+  ]
+    .filter(hasPublicDirectoryQuality)
+    // Дэлгүүрээс бусад (агент, компани, авто, үйлчилгээ) нэг ч зар/бараагүй бол нийтийн жагсаалтад гаргахгүй
+    .filter((item) => item.directoryType === 'store' || item.productCount + item.serviceCount + item.listingCount > 0);
 }
 
 function applyFilters(

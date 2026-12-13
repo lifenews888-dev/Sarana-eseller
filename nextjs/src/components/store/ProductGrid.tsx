@@ -46,16 +46,24 @@ interface ProductGridProps {
   searchQuery?: string;
   /** Платформ дээр нэг ч бодит бараа байхгүй (шүүлтүүрээс үл хамаарна) */
   catalogEmpty?: boolean;
+  /** Бараа/үйлчилгээтэй үндсэн ангиллууд — зөвхөн эдгээрийг товчлуураар харуулна */
+  availableCategoryKeys?: string[];
+  /** "Бүх ангилал" товч (mega цэс нээх) */
+  onOpenAllCategories?: () => void;
 }
 
 export default function ProductGrid({
   products, loading, activeType, activeCat, onTypeChange, onCatChange,
   onClearFilters, onDealChange, onSearchChange, activeSort, onSortChange, onProductClick, onQuickAdd, wishlist, onToggleWish,
-  dealOnly = false, searchQuery = '', catalogEmpty,
+  dealOnly = false, searchQuery = '', catalogEmpty, availableCategoryKeys, onOpenAllCategories,
 }: ProductGridProps) {
+  // Хоосон ангиллуудыг харуулахгүй (каталог жижиг үед 36 хоосон товч сайтыг хоосон мэт харагдуулдаг)
+  const availableSet = availableCategoryKeys ? new Set(availableCategoryKeys) : null;
   const filterCategories = [
     { key: 'all', label: 'Бүгд', emoji: '🛍' },
-    ...MARKETPLACE_CATEGORIES.map((category) => ({
+    ...MARKETPLACE_CATEGORIES.filter((category) =>
+      !availableSet || availableSet.has(category.key) || category.key === (categoryPathInfo(activeCat)?.rootKey || activeCat),
+    ).map((category) => ({
       key: category.key,
       label: category.shortLabel || category.label,
       emoji: category.emoji,
@@ -148,6 +156,12 @@ export default function ProductGrid({
               {c.emoji} {c.label}
             </button>
           ))}
+          {onOpenAllCategories && (
+            <button onClick={onOpenAllCategories}
+              className="shrink-0 px-4 py-2 rounded-full text-xs font-semibold border border-dashed border-[var(--esl-border)] bg-transparent text-[var(--esl-text-muted)] cursor-pointer whitespace-nowrap hover:border-[#E8242C] hover:text-[#E8242C]">
+              Бүх ангилал →
+            </button>
+          )}
         </div>
 
         {activeCategory && activeCat !== 'all' && (activeCategoryChildren.length > 0 || isNestedCategory) && (
