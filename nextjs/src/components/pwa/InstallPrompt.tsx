@@ -2,45 +2,74 @@
 
 import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import EsellerLogo from '@/components/shared/EsellerLogo';
 
 // Хөтчийн 'beforeinstallprompt' үйл явдал (стандарт TS төрөлд байхгүй)
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void> };
 
+const DISMISS_KEY = 'esl-install-dismissed-at';
+const DISMISS_DAYS = 14;
+const SHOW_DELAY_MS = 20_000;
+
+function recentlyDismissed(): boolean {
+  try {
+    const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
+    return at > 0 && Date.now() - at < DISMISS_DAYS * 24 * 60 * 60 * 1000;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Апп суулгах санал — жижиг хөвөгч карт (бүтэн өргөнтэй урт зурвас биш).
+ * Хуудас нээгдээд 20 секундийн дараа гарна; хаасан бол 14 хоног дахин гарахгүй.
+ */
 export default function InstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const handler = (e: Event) => { e.preventDefault(); setPrompt(e as BeforeInstallPromptEvent); setShow(true); };
+    let timer: number | undefined;
+    const handler = (e: Event) => {
+      e.preventDefault();
+      if (recentlyDismissed()) return;
+      setPrompt(e as BeforeInstallPromptEvent);
+      timer = window.setTimeout(() => setShow(true), SHOW_DELAY_MS);
+    };
     window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
-  if (!show) return null;
+  const dismiss = () => {
+    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* ignore */ }
+    setShow(false);
+  };
+
+  if (!show || !prompt) return null;
 
   return (
-    <div style={{
-      // Above MobileNav, left side so it does not cover chat FABs on the right
-      position: 'fixed',
-      bottom: 'calc(3.5rem + env(safe-area-inset-bottom, 0px) + 0.75rem)',
-      left: 16,
-      right: 88,
-      zIndex: 200,
-      background: 'var(--esl-bg-card)', border: '1px solid var(--esl-border)',
-      borderRadius: 16, padding: 16, display: 'flex', alignItems: 'center', gap: 12,
-      boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
-    }}>
-      <div style={{ width: 44, height: 44, borderRadius: 12, background: '#E8242C', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>🛒</div>
-      <div style={{ flex: 1 }}>
-        <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--esl-text-primary)', margin: 0 }}>Eseller.mn апп</p>
-        <p style={{ fontSize: 11, color: 'var(--esl-text-muted)', margin: '2px 0 0' }}>Нүүр дэлгэцэнд нэмэх</p>
+    <div
+      role="dialog"
+      aria-label="eseller.mn апп суулгах"
+      className="fixed z-[200] left-3 bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.75rem)] md:bottom-5 md:left-5 w-[min(320px,calc(100vw-96px))] flex items-center gap-2.5 rounded-xl border px-3 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.25)]"
+      style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}
+    >
+      <EsellerLogo size={30} />
+      <div className="flex-1 min-w-0">
+        <p className="m-0 text-[13px] font-bold leading-tight truncate" style={{ color: 'var(--esl-text-primary)' }}>eseller.mn апп</p>
+        <p className="m-0 mt-0.5 text-[11px] leading-tight truncate" style={{ color: 'var(--esl-text-muted)' }}>Нүүр дэлгэцэнд нэмэх</p>
       </div>
-      <button onClick={() => { prompt?.prompt(); setShow(false); }}
-        style={{ background: '#E8242C', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+      <button
+        onClick={() => { prompt.prompt().catch(() => {}); dismiss(); }}
+        className="shrink-0 rounded-lg border-none bg-[#E8242C] px-3 py-1.5 text-xs font-bold text-white cursor-pointer hover:bg-[#C41E25]"
+      >
         Суулгах
       </button>
-      <button onClick={() => setShow(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--esl-text-muted)', padding: 4 }}>
-        <X size={18} />
+      <button onClick={dismiss} aria-label="Хаах" className="shrink-0 border-none bg-transparent p-1 cursor-pointer" style={{ color: 'var(--esl-text-muted)' }}>
+        <X size={16} />
       </button>
     </div>
   );

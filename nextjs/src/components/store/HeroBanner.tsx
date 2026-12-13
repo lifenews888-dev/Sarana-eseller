@@ -48,8 +48,24 @@ type ApiBanner = {
 
 type Slide = (typeof DEMO_BANNERS)[number] & { imageUrl?: string | null; imageMobile?: string | null };
 
-export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
-  const [banners, setBanners] = useState<Slide[]>(DEMO_BANNERS);
+function toSlides(rows: ApiBanner[]): Slide[] {
+  return rows.map((b) => ({
+    id: b.id,
+    title: b.title || b.altText || 'eseller.mn',
+    subtitle: b.altText || '',
+    bgColor: b.bgColor || '#E8242C',
+    gradient: `from-[${b.bgColor || '#E8242C'}]`,
+    linkUrl: b.linkUrl || '/store',
+    cta: 'Дэлгэрэнгүй',
+    imageUrl: b.imageUrl,
+    imageMobile: b.imageMobile,
+  }));
+}
+
+export default function HeroBanner({ onSearch, initialBanners = null }: { onSearch: () => void; initialBanners?: ApiBanner[] | null }) {
+  // Серверээс ирсэн баннераар эхэлнэ — JS ачаалагдах хүртэл демо улаан хуудас харагдахгүй.
+  const [banners, setBanners] = useState<Slide[]>(() =>
+    initialBanners && initialBanners.length > 0 ? toSlides(initialBanners) : DEMO_BANNERS);
   const [active, setActive] = useState(0);
 
   // Try fetch from API, fallback to demo
@@ -58,19 +74,7 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
       .then(r => r.json())
       .then(data => {
         const rows = Array.isArray(data) ? data : data?.data;
-        if (Array.isArray(rows) && rows.length > 0) {
-          setBanners(rows.map((b: ApiBanner) => ({
-            id: b.id,
-            title: b.title || b.altText || 'eseller.mn',
-            subtitle: b.altText || '',
-            bgColor: b.bgColor || '#E8242C',
-            gradient: `from-[${b.bgColor || '#E8242C'}]`,
-            linkUrl: b.linkUrl || '/store',
-            cta: 'Дэлгэрэнгүй',
-            imageUrl: b.imageUrl,
-            imageMobile: b.imageMobile,
-          })));
-        }
+        if (Array.isArray(rows) && rows.length > 0) setBanners(toSlides(rows as ApiBanner[]));
       })
       .catch(() => {}); // Keep demo data on error
   }, []);
@@ -89,12 +93,6 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
 
   const current = banners[active];
 
-  // Track impression
-  useEffect(() => {
-    if (current?.id && current.id.length > 5) {
-      fetch(`/api/banners/${current.id}/click`, { method: 'POST' }).catch(() => {});
-    }
-  }, [current?.id]);
 
   return (
     <>
@@ -102,7 +100,12 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
       {current.imageUrl ? (
         // Админаас оруулсан бэлэн постер (1600×500, гар утсанд 800×600) — текст нь зурагтаа байгаа
         <section className="relative overflow-hidden bg-[#0d1b2e]">
-          <a href={current.linkUrl} className="block" aria-label={current.title}>
+          <a
+            href={current.linkUrl}
+            className="block"
+            aria-label={current.title}
+            onClick={() => { if (current.id.length > 5) fetch(`/api/banners/${current.id}/click`, { method: 'POST', keepalive: true }).catch(() => {}); }}
+          >
             <picture>
               {current.imageMobile && <source media="(max-width: 767px)" srcSet={current.imageMobile} />}
               <img
