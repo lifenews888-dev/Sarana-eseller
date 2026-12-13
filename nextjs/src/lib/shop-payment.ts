@@ -94,7 +94,7 @@ export function hasDirectPayment(info: InfoLike): boolean {
 }
 
 /** Худалдан авагчид харуулах хэсэг (ТТД, НӨАТ төлөгч эсэхийг харуулахгүй). */
-export function publicPaymentInfo(info: InfoLike & { note?: string | null }) {
+export function publicPaymentInfo(info: (NonNullable<InfoLike> & { note?: string | null }) | null | undefined) {
   if (!info || !hasDirectPayment(info)) return null;
   return {
     bankName: info.bankName || null,

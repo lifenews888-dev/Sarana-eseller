@@ -14,7 +14,9 @@ export async function GET(req: NextRequest) {
   if (!product) return fail('Бараа олдсонгүй', 404);
   const shop = product.shopId
     ? await prisma.shop.findUnique({ where: { id: product.shopId }, select: { id: true, name: true, paymentInfo: true } })
-    : await prisma.shop.findFirst({ where: { userId: product.userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentInfo: true } });
+    : product.userId
+      ? await prisma.shop.findFirst({ where: { userId: product.userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, paymentInfo: true } })
+      : null;
 
   return ok({
     shopName: shop?.name ?? null,
