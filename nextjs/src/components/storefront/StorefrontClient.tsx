@@ -14,7 +14,7 @@ import { readTryOn } from '@/lib/tryon';
 import { useCartStore } from '@/lib/cart';
 import { useHydrated } from '@/lib/hooks/useHydrated';
 import type { Product } from '@/lib/api';
-import { DISTRICT_SHORT_MAP, UB_DISTRICTS } from '@/lib/location/userLocation';
+import { districtLabel } from '@/lib/location/districtLabel';
 import type { StorefrontPaymentFacts } from '@/lib/storefront-public';
 import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
 
@@ -29,13 +29,6 @@ function loadWishlist(): Set<string> {
   }
 }
 
-/** "ХУД" → "Хан-Уул дүүрэг"; бүтэн нэртэй бол тэр хэвээр */
-function districtLabel(d?: string | null): string {
-  if (!d) return '';
-  const key = DISTRICT_SHORT_MAP[d.trim()];
-  const name = key ? UB_DISTRICTS[key]?.label : d.trim();
-  return /дүүрэг$/i.test(name) ? name : `${name} дүүрэг`;
-}
 
 interface ShopData {
   id: string; name: string; slug: string; logo?: string | null; phone?: string | null;
@@ -79,7 +72,7 @@ const ENTITY_BADGES: Record<string, { label: string; emoji: string; color: strin
   digital: { label: 'Дижитал бараа', emoji: '💾', color: '#8B5CF6' },
 };
 
-export default function StorefrontClient({ shop, products, totalProducts, payment }: { shop: ShopData; products: ProductData[]; totalProducts?: number; payment?: StorefrontPaymentFacts }) {
+export default function StorefrontClient({ shop, products, totalProducts, payment, coverImage }: { shop: ShopData; products: ProductData[]; totalProducts?: number; payment?: StorefrontPaymentFacts; coverImage?: string | null }) {
   const router = useRouter();
   const cart = useCartStore();
   const toast = useToast();
@@ -134,6 +127,7 @@ export default function StorefrontClient({ shop, products, totalProducts, paymen
   const primaryColor = (cfg.primaryColor as string) || '#E8242C';
   const heroTitle = (cfg.heroTitle as string) || '';
   const heroSubtitle = (cfg.heroSubtitle as string) || '';
+  const description = typeof cfg.description === 'string' ? cfg.description : '';
   const ctaText = (cfg.ctaText as string) || 'Захиалах';
   const banners = Array.isArray(cfg.banners) ? (cfg.banners as StorefrontBannerData[]) : [];
   const menuItems = Array.isArray(cfg.menuItems) ? (cfg.menuItems as StorefrontMenuItem[]) : [];
@@ -151,6 +145,13 @@ export default function StorefrontClient({ shop, products, totalProducts, paymen
       {/* ═══ HERO ═══ */}
       {show('hero') && (
       <section className="relative overflow-hidden" style={{ background: `linear-gradient(135deg, #0A0A0A 0%, #1A1A2E 50%, ${primaryColor} 150%)` }}>
+        {coverImage && (
+          <>
+            <SafeImage src={coverImage} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            {/* Текст уншигдахуйц байлгах бараан давхарга */}
+            <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(10,10,10,.92) 0%, rgba(10,10,10,.78) 45%, rgba(10,10,10,.45) 100%)' }} />
+          </>
+        )}
         <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 80% 50% at 50% -20%, ${primaryColor}4D, transparent)` }} />
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-12 md:py-16">
           <div className="flex items-start gap-5 mb-6">
@@ -176,8 +177,8 @@ export default function StorefrontClient({ shop, products, totalProducts, paymen
             </div>
           </div>
 
-          {heroSubtitle && (
-            <p className="text-white/75 text-sm mb-6 max-w-xl">{heroSubtitle}</p>
+          {(heroSubtitle || description) && (
+            <p className="text-white/75 text-sm mb-6 max-w-xl">{heroSubtitle || description}</p>
           )}
 
           {preorder && (

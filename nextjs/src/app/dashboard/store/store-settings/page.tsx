@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
+import ImageUpload from '@/components/shared/ImageUpload';
 import {
   Palette, Store, Smartphone, Search, Image, Megaphone, FolderOpen,
   Phone, Save,
@@ -31,7 +32,17 @@ interface StoreConfig {
   metaDescription: string;
 }
 
-const STORE_CONFIG_KEY = 'eseller_store_config';
+type ServerConfig = Record<string, unknown> & {
+  socialLinks?: Record<string, string>;
+  contactInfo?: Record<string, string>;
+};
+
+function authHeaders(): Record<string, string> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 const DEFAULT_CONFIG: StoreConfig = {
   storeName: '',
@@ -39,11 +50,11 @@ const DEFAULT_CONFIG: StoreConfig = {
   logo: '',
   banner: '',
   primaryColor: '#CC0000',
-  heroTitle: 'Манай дэлгүүрт тавтай морил',
-  heroSubtitle: 'Хамгийн сайн бараа, шилдэг үнэ, хурдан хүргэлт',
-  heroCTA: 'Одоо үзэх',
-  announcement: '🎉 Шинэ бараанууд нэмэгдлээ! 50,000₮+ захиалгад ҮНЭГҮЙ хүргэлт',
-  showAnnouncement: true,
+  heroTitle: '',
+  heroSubtitle: '',
+  heroCTA: '',
+  announcement: '',
+  showAnnouncement: false,
   featuredCategories: ['fashion', 'electronics', 'beauty'],
   socialFacebook: '',
   socialInstagram: '',
@@ -74,26 +85,84 @@ export default function StoreSettingsPage() {
   const [config, setConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
   const [activeTab, setActiveTab] = useState<'general' | 'storefront' | 'social' | 'seo'>('general');
 
+  const [slug, setSlug] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Тохиргоог серверээс уншина — өмнө нь зөвхөн энэ хөтчийн localStorage-д хадгалагдаж,
+  // дэлгүүрийн хуудас, дэлгүүрүүдийн жагсаалт, апп-д огт харагддаггүй байв.
   useEffect(() => {
-    const deferred = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem(STORE_CONFIG_KEY);
-        if (saved) {
-          setConfig({ ...DEFAULT_CONFIG, ...JSON.parse(saved) });
-        } else {
-          setConfig({
-            ...DEFAULT_CONFIG,
-            storeName: user?.store?.name || user?.name + 'ийн дэлгүүр',
-          });
-        }
-      } catch {}
-    }, 0);
-    return () => window.clearTimeout(deferred);
+    let cancelled = false;
+    fetch('/api/store/storefront', { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { config?: ServerConfig | null; slug?: string; shop?: { name?: string; logo?: string | null; phone?: string | null; address?: string | null } } | null) => {
+        if (cancelled || !d) return;
+        const c = (d.config || {}) as ServerConfig;
+        const social = c.socialLinks || {};
+        const contact = c.contactInfo || {};
+        setSlug(d.slug || '');
+        setConfig({
+          ...DEFAULT_CONFIG,
+          storeName: str(c.storeName) || d.shop?.name || user?.store?.name || '',
+          storeDescription: str(c.description),
+          logo: str(c.logoUrl) || d.shop?.logo || '',
+          banner: str(c.coverImage) || str(c.banner),
+          primaryColor: str(c.primaryColor) || DEFAULT_CONFIG.primaryColor,
+          heroTitle: str(c.heroTitle),
+          heroSubtitle: str(c.heroSubtitle),
+          heroCTA: str(c.ctaText),
+          announcement: str(c.announcement),
+          showAnnouncement: c.showAnnouncement === true,
+          featuredCategories: Array.isArray(c.featuredCategories) ? (c.featuredCategories as string[]) : DEFAULT_CONFIG.featuredCategories,
+          socialFacebook: social.facebook || '',
+          socialInstagram: social.instagram || '',
+          socialTiktok: social.tiktok || '',
+          phone: contact.phone || d.shop?.phone || '',
+          email: contact.email || '',
+          address: contact.address || d.shop?.address || '',
+          footerText: str(c.footerText),
+          metaTitle: str(c.metaTitle),
+          metaDescription: str(c.metaDescription),
+        });
+      })
+      .catch(() => { /* сүлжээний алдаа — анхны утгаар үлдэнэ */ });
+    return () => { cancelled = true; };
   }, [user]);
 
-  const save = () => {
-    localStorage.setItem(STORE_CONFIG_KEY, JSON.stringify(config));
-    toast.show('✅ Тохиргоо хадгалагдлаа');
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/store/storefront', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          config: {
+            storeName: config.storeName,
+            description: config.storeDescription,
+            logoUrl: config.logo || null,
+            coverImage: config.banner || null,
+            primaryColor: config.primaryColor,
+            heroTitle: config.heroTitle,
+            heroSubtitle: config.heroSubtitle,
+            ctaText: config.heroCTA,
+            announcement: config.announcement,
+            showAnnouncement: config.showAnnouncement,
+            featuredCategories: config.featuredCategories,
+            socialLinks: { facebook: config.socialFacebook, instagram: config.socialInstagram, tiktok: config.socialTiktok },
+            contactInfo: { phone: config.phone, email: config.email, address: config.address },
+            footerText: config.footerText,
+            metaTitle: config.metaTitle,
+            metaDescription: config.metaDescription,
+          },
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Хадгалахад алдаа гарлаа');
+      toast.show('✅ Тохиргоо хадгалагдлаа');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Хадгалахад алдаа гарлаа', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const update = <K extends keyof StoreConfig>(key: K, value: StoreConfig[K]) => {
@@ -107,9 +176,8 @@ export default function StoreSettingsPage() {
     { id: 'seo' as const, label: 'SEO', icon: <Search className="w-4 h-4 inline" /> },
   ];
 
-  const storeSlug = (config.storeName || 'store').toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-  const storeUrl = storeSlug + '.eseller.mn';
-  const storePreviewUrl = `/s/${storeSlug}`;
+  const storeUrl = slug ? `eseller.mn/s/${slug}` : '';
+  const storePreviewUrl = slug ? `/s/${slug}` : '/dashboard/store';
 
   return (
     <div className="min-h-screen">
@@ -122,6 +190,7 @@ export default function StoreSettingsPage() {
           </div>
           <button
             onClick={save}
+            disabled={saving}
             className="bg-brand text-white px-6 py-2.5 rounded-xl text-sm font-bold border-none cursor-pointer hover:bg-brand-dark transition-all shadow-sm"
           >
             <Save className="w-4 h-4 inline" /> Хадгалах
@@ -199,25 +268,21 @@ export default function StoreSettingsPage() {
                     placeholder="Дэлгүүрийн тухай товч тайлбар..."
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Лого URL</label>
-                    <input
-                      value={config.logo}
-                      onChange={(e) => update('logo', e.target.value)}
-                      className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                      placeholder="https://..."
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Banner URL</label>
-                    <input
-                      value={config.banner}
-                      onChange={(e) => update('banner', e.target.value)}
-                      className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                      placeholder="https://..."
-                    />
-                  </div>
+                <div className="grid sm:grid-cols-[200px_1fr] gap-4">
+                  <ImageUpload
+                    label="Лого"
+                    hint="200×200 px"
+                    value={config.logo}
+                    onUpload={(url) => update('logo', url)}
+                    onRemove={() => update('logo', '')}
+                  />
+                  <ImageUpload
+                    label="Cover зураг"
+                    hint="1200×400 px — дэлгүүрийн хуудас, дэлгүүрүүдийн жагсаалтад харагдана"
+                    value={config.banner}
+                    onUpload={(url) => update('banner', url)}
+                    onRemove={() => update('banner', '')}
+                  />
                 </div>
               </div>
             </div>
@@ -465,6 +530,7 @@ export default function StoreSettingsPage() {
         <div className="mt-8 flex justify-end">
           <button
             onClick={save}
+            disabled={saving}
             className="bg-brand text-white px-8 py-3 rounded-xl text-sm font-bold border-none cursor-pointer hover:bg-brand-dark transition-all shadow-sm"
           >
             <Save className="w-4 h-4 inline" /> Бүх өөрчлөлтийг хадгалах
