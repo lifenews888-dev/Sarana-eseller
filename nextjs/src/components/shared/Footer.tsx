@@ -30,7 +30,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
           {/* Brand */}
           <div>
-            <Link href="/" aria-label="eseller.mn нүүр" className="mb-3 inline-block no-underline cursor-pointer">
+            <Link prefetch={false} href="/" aria-label="eseller.mn нүүр" className="mb-3 inline-block no-underline cursor-pointer">
               <EsellerWordmark size={30} tone="light" />
             </Link>
             <p className="text-sm text-white/60 mb-4">Монголын нэгдсэн цахим зах</p>
@@ -51,7 +51,7 @@ export default function Footer() {
               <h4 className="text-white/60 text-sm font-semibold mb-3">{title}</h4>
               <div className="flex flex-col gap-2">
                 {links.map((link) => (
-                  <Link key={link.href} href={link.href}
+                  <Link prefetch={false} key={link.href} href={link.href}
                     className="text-white/60 text-sm no-underline hover:text-white/60 transition">
                     {link.name}
                   </Link>

@@ -719,7 +719,7 @@ export default function ProductModal({ product, onClose, isAffiliate, onShare, o
                   <Share2 className="h-4 w-4" /> Борлуулах
                 </a>
               )}
-              <Link
+              <Link prefetch={false}
                 href={`/product/${product._id}`}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--esl-border)] bg-transparent py-2.5 text-xs font-semibold text-[var(--esl-text-secondary)] no-underline transition hover:bg-[var(--esl-bg-section)] sm:text-sm"
               >

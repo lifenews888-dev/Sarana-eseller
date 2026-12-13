@@ -172,7 +172,7 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
                       </div>
                       <h4 className="text-base font-black mb-1">Дэлгүүрээ онлайн нээ</h4>
                       <p className="text-xs text-white/70 mb-3">Үнэгүй багцаар эхэлж, төлбөрөө өөрийн дансаар шууд ав.</p>
-                      <Link
+                      <Link prefetch={false}
                         href="/become-seller"
                         onClick={onClose}
                         className="inline-block bg-white text-[#E8242C] text-xs font-bold px-4 py-2 rounded-lg no-underline hover:bg-white/90 transition"
@@ -191,7 +191,7 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
                     </div>
                     <div className="space-y-2">
                       {featuredShops.map((shop) => (
-                        <Link
+                        <Link prefetch={false}
                           key={shop.href}
                           href={shop.href}
                           onClick={onClose}
@@ -216,7 +216,7 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
                   )}
 
                   {/* All shops link */}
-                  <Link href="/shops" onClick={onClose}
+                  <Link prefetch={false} href="/shops" onClick={onClose}
                     className="flex items-center justify-between bg-[#1A1A2E] rounded-xl p-3 no-underline hover:bg-[#2D2B55] transition-colors group">
                     <div>
                       <div className="text-xs font-bold text-white">Бүх дэлгүүр & үйлчилгээ</div>

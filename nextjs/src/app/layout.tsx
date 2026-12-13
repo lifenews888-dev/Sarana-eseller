@@ -4,8 +4,7 @@ import './globals.css';
 import AuthProvider from '@/components/shared/AuthProvider';
 import Toast from '@/components/shared/Toast';
 import { ThemeProvider } from '@/providers/ThemeProvider';
-import InstallPrompt from '@/components/pwa/InstallPrompt';
-import EsellerAssistant from '@/components/chat/EsellerAssistant';
+import LazyGlobalWidgets from '@/components/shared/LazyGlobalWidgets';
 import { FacebookPixel } from '@/components/analytics/FacebookPixel';
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
@@ -76,8 +75,7 @@ export default function RootLayout({
           <AuthProvider>
             {children}
             <Toast />
-            <InstallPrompt />
-            <EsellerAssistant />
+            <LazyGlobalWidgets />
           </AuthProvider>
         </ThemeProvider>
 
