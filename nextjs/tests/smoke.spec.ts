@@ -7,8 +7,6 @@ const PUBLIC_PAGES = [
   { url: '/store',               name: 'Дэлгүүр' },
   { url: '/feed',                name: 'Зарын булан' },
   { url: '/shops',               name: 'Дэлгүүрүүд' },
-  { url: '/s/sarana-fashion',    name: 'Shop /s/ route' },
-  { url: '/sarana-fashion',      name: 'Shop [slug] route' },
   { url: '/login',               name: 'Нэвтрэх' },
   { url: '/become-seller',       name: 'Seller болох' },
   { url: '/terms',               name: 'Нөхцөл' },
@@ -44,6 +42,23 @@ for (const { url, name } of PUBLIC_PAGES) {
     expect(title, `${name} has 404 title: "${title}"`).not.toMatch(/^404/);
   });
 }
+
+// Дэлгүүрийн хуудсыг тогтмол demo slug-аар биш, /shops жагсаалтад одоо
+// харагдаж буй бодит дэлгүүрээр шалгана. Demo өгөгдөл цэвэрлэгдэхэд тест унахгүй.
+test('PUBLIC: Shop routes (/s/<slug>, /<slug>)', async ({ page, request }) => {
+  const res = await request.get(`${BASE}/api/stores?page=1&limit=1`);
+  expect(res.status(), '/api/stores returned an error').toBeLessThan(500);
+  const data = await res.json().catch(() => null) as { stores?: { slug?: string }[] } | null;
+  const slug = data?.stores?.find((store) => store.slug)?.slug;
+  test.skip(!slug, 'Нийтэд харагдах дэлгүүр одоогоор алга');
+
+  for (const url of [`/s/${slug}`, `/${slug}`]) {
+    const pageRes = await page.goto(BASE + url, { waitUntil: 'domcontentloaded' });
+    const status = pageRes?.status() ?? 0;
+    expect(status, `${url} returned ${status}`).not.toBe(404);
+    expect(status, `${url} returned ${status}`).not.toBe(500);
+  }
+});
 
 for (const { url, name } of DASHBOARD_PAGES) {
   test(`DASH: ${name} (${url})`, async ({ page }) => {
