@@ -1,6 +1,6 @@
 import type { Shop } from '@prisma/client';
 import { isDemoMode } from '@/lib/payment/qpay';
-import { publicImageOrNull, sanitizeImageUrls } from '@/lib/image-url';
+import { publicImageOrNull } from '@/lib/image-url';
 
 /** Нийтийн дэлгүүрийн хуудсанд дамжуулах талбарууд — блок, татвар, дансны дугаар, байршлын координат гэх мэт дотоод мэдээлэл клиент рүү гарахгүй. */
 export function toPublicShop(shop: Shop) {
@@ -17,12 +17,19 @@ export function toPublicShop(shop: Shop) {
     sellerCommission: shop.sellerCommission,
     storefrontConfig: (shop.storefrontConfig ?? null) as Record<string, unknown> | null,
     locationStatus: shop.locationStatus,
+    joinedAt: shop.createdAt.toISOString(),
+    // Газрын зургийн холбоосонд л ашиглана (координатыг өөрөөр нь дамжуулахгүй)
+    mapUrl: shop.lat != null && shop.lng != null ? `https://www.google.com/maps?q=${shop.lat},${shop.lng}` : null,
   };
 }
 
-/** Нүүр хуудасны cover: эзний оруулсан зураг, байхгүй бол дэлгүүрүүдийн жагсаалттай адилаар эхний барааны зураг */
-export function storefrontCover(shop: Shop, products: { images?: unknown }[]): string | null {
-  return configuredShopCover(shop.storefrontConfig) || products.flatMap((p) => sanitizeImageUrls(p.images)).at(0) || null;
+export type PublicShop = ReturnType<typeof toPublicShop>;
+
+export type PublicWorkingHour = { dayOfWeek: number; openTime: string; closeTime: string; isClosed: boolean };
+
+/** Нүүр хуудасны cover: зөвхөн эзний оруулсан зураг (барааны зургийг баннер болгохгүй — текстэй зураг баннерт утгагүй харагдана) */
+export function storefrontCover(shop: Shop): string | null {
+  return configuredShopCover(shop.storefrontConfig);
 }
 
 /** Энэ дэлгүүрээс худалдан авахад бодитоор ажиллах төлбөрийн арга — хуудсан дээрх баталгааны текст үүнээс хамаарна. */

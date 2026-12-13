@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MapPin, Phone, Shield, ShoppingBag, Users, Share2, Mail, Clock, Lock, RotateCcw, CreditCard, Truck } from 'lucide-react';
+import {
+  BadgeCheck, CalendarDays, Clock, CreditCard, ExternalLink, Lock, Mail, MapPin, MessageCircle, Package,
+  Phone, RotateCcw, Search, Share2, Store, Truck, Users, X,
+} from 'lucide-react';
 import { ShareModal } from '@/components/shared/ShareModal';
 import Navbar from '@/components/shared/Navbar';
 import MobileNav from '@/components/shared/MobileNav';
@@ -15,8 +18,9 @@ import { useCartStore } from '@/lib/cart';
 import { useHydrated } from '@/lib/hooks/useHydrated';
 import type { Product } from '@/lib/api';
 import { districtLabel } from '@/lib/location/districtLabel';
-import type { StorefrontPaymentFacts } from '@/lib/storefront-public';
-import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
+import { categoryPathInfo, categoryLabel } from '@/lib/marketplaceCategories';
+import type { PublicShop, PublicWorkingHour, StorefrontPaymentFacts } from '@/lib/storefront-public';
+import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 const WL_KEY = 'eseller_wishlist';
 const EMPTY_SET: Set<string> = new Set();
@@ -29,61 +33,119 @@ function loadWishlist(): Set<string> {
   }
 }
 
-
-interface ShopData {
-  id: string; name: string; slug: string; logo?: string | null; phone?: string | null;
-  address?: string | null; industry?: string | null; district?: string | null;
-  allowSellers?: boolean; sellerCommission?: number;
-  storefrontConfig?: Record<string, unknown> | null;
-  locationStatus?: string | null;
-  user?: { name: string; avatar?: string | null };
-}
-
 interface ProductData {
   metadata?: unknown;
   _id: string; id?: string; name: string; price: number; salePrice?: number | null;
   images?: string[]; emoji?: string | null; category?: string | null;
-  rating?: number | null; reviewCount?: number | null; stock?: number | null;
+  rating?: number | null; reviewCount?: number | null; stock?: number | null; createdAt?: string;
 }
 
-type StorefrontBannerData = {
-  imageUrl?: string;
-  title?: string;
-  subtitle?: string;
-  ctaText?: string;
-  ctaHref?: string;
+type StorefrontBannerData = { imageUrl?: string; title?: string; subtitle?: string; ctaText?: string; ctaHref?: string };
+
+const TYPE_LABELS: Record<string, string> = {
+  store: 'Онлайн дэлгүүр',
+  general: 'Онлайн дэлгүүр',
+  preorder: 'Захиалгын дэлгүүр',
+  order: 'Захиалгат үйлдвэрлэл',
+  digital: 'Дижитал бараа',
+  service: 'Үйлчилгээ',
+  agent: 'ҮХХ агент',
+  company: 'Барилгын компани',
+  auto_dealer: 'Авто худалдаа',
 };
 
-type StorefrontMenuItem = {
-  href?: string;
-  label?: string;
-};
+const DAY_NAMES = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
 
-const ENTITY_BADGES: Record<string, { label: string; emoji: string; color: string }> = {
-  store: { label: 'Онлайн дэлгүүр', emoji: '🏪', color: '#3B82F6' },
-  service: { label: 'Үйлчилгээ', emoji: '🛎️', color: '#888780' },
-  agent: { label: 'ҮХХ агент', emoji: '🏠', color: '#7F77DD' },
-  company: { label: 'Барилгын компани', emoji: '🏗️', color: '#22C55E' },
-  auto_dealer: { label: 'Авто худалдаа', emoji: '🚗', color: '#F59E0B' },
-  // shop.industry-ийн бодит утгууд (entities/register) — өмнө нь бүгд "Онлайн дэлгүүр" гэж харагддаг байв
-  general: { label: 'Онлайн дэлгүүр', emoji: '🏪', color: '#3B82F6' },
-  preorder: { label: 'Захиалгын дэлгүүр', emoji: '✈️', color: '#E8242C' },
-  order: { label: 'Захиалгат үйлдвэрлэл', emoji: '🏭', color: '#F97316' },
-  digital: { label: 'Дижитал бараа', emoji: '💾', color: '#8B5CF6' },
-};
+type SortKey = 'newest' | 'price_asc' | 'price_desc';
 
-export default function StorefrontClient({ shop, products, totalProducts, payment, coverImage }: { shop: ShopData; products: ProductData[]; totalProducts?: number; payment?: StorefrontPaymentFacts; coverImage?: string | null }) {
+/** "beauty-health-арьс-арчилгаа" → "Арьс арчилгаа" (хамгийн нарийн түвшин) */
+export function productCategoryName(value?: string | null): string {
+  if (!value) return '';
+  const path = categoryPathInfo(value);
+  const last = path?.segments?.at(-1) as { label?: string } | undefined;
+  return last?.label || path?.label || categoryLabel(value);
+}
+
+function joinedLabel(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()} оны ${d.getMonth() + 1}-р сараас`;
+}
+
+export default function StorefrontClient({
+  shop, products, totalProducts, payment, coverImage, workingHours = [],
+}: {
+  shop: PublicShop;
+  products: ProductData[];
+  totalProducts?: number;
+  payment?: StorefrontPaymentFacts;
+  coverImage?: string | null;
+  workingHours?: PublicWorkingHour[];
+}) {
   const router = useRouter();
   const cart = useCartStore();
   const toast = useToast();
   const hydrated = useHydrated();
-  // Хадгалсан жагсаалтыг hydration-ий дараа уншина; хэрэглэгч өөрчилбөл түүнийг хэрэглэнэ
   const [wishOverride, setWishOverride] = useState<Set<string> | null>(null);
   const wishlist = wishOverride ?? (hydrated ? loadWishlist() : EMPTY_SET);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeCat, setActiveCat] = useState('all');
+  const [sort, setSort] = useState<SortKey>('newest');
+
+  const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
+  const primaryColor = (typeof cfg.primaryColor === 'string' && cfg.primaryColor) || '#E8242C';
+  const heroTitle = typeof cfg.heroTitle === 'string' ? cfg.heroTitle : '';
+  const description = (typeof cfg.heroSubtitle === 'string' && cfg.heroSubtitle) || (typeof cfg.description === 'string' ? cfg.description : '');
+  const banners = Array.isArray(cfg.banners) ? (cfg.banners as StorefrontBannerData[]) : [];
+  const socialLinks = (cfg.socialLinks as Record<string, string>) || {};
+  const contactInfo = (cfg.contactInfo as Record<string, string>) || {};
+  const logoUrl = (typeof cfg.logoUrl === 'string' && cfg.logoUrl) || shop.logo;
+  const preorder = (cfg.preorder ?? null) as
+    | { sourceCountry?: string | null; deliveryDays?: number | null; minimumOrderQty?: number | null; advancePaymentPct?: number | null }
+    | null;
+
+  const phone = contactInfo.phone || shop.phone || '';
+  const district = districtLabel(shop.district);
+  const location = [district, contactInfo.address || shop.address].filter(Boolean).join(', ');
+  const productTotal = totalProducts ?? products.length;
+  const typeLabel = TYPE_LABELS[shop.industry || 'store'] || TYPE_LABELS.store;
+  const verified = shop.locationStatus === 'verified';
+  const hasShowroom = products.some((p) => readTryOn(p.metadata) !== null);
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/s/${shop.slug}` : `https://eseller.mn/s/${shop.slug}`;
+
+  // Ангиллын шүүлтүүр — зөвхөн энэ дэлгүүрийн бараанд байгаа ангиллууд
+  const categories = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const p of products) {
+      const label = productCategoryName(p.category);
+      if (!label || label === 'Ангилалгүй') continue;
+      const cur = counts.get(label);
+      counts.set(label, { label, count: (cur?.count || 0) + 1 });
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count);
+  }, [products]);
+
+  const visibleProducts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (activeCat !== 'all' && productCategoryName(p.category) !== activeCat) return false;
+      if (q && !p.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const price = (p: ProductData) => p.salePrice || p.price;
+    if (sort === 'price_asc') list.sort((a, b) => price(a) - price(b));
+    if (sort === 'price_desc') list.sort((a, b) => price(b) - price(a));
+    return list;
+  }, [products, query, activeCat, sort]);
+
   const quickAdd = useCallback((p: Product) => {
     cart.add(p, 1);
     toast.show(`${p.name} сагсанд нэмэгдлээ`, 'ok');
   }, [cart, toast]);
+
   const toggleWish = useCallback((id: string) => {
     setWishOverride((prev) => {
       const n = new Set(prev ?? loadWishlist());
@@ -92,322 +154,387 @@ export default function StorefrontClient({ shop, products, totalProducts, paymen
       return n;
     });
   }, []);
-  const productTotal = totalProducts ?? products.length;
-  // Баталгааны текстийг бодит төлбөрийн арга дээр үндэслэнэ (худал амлалт өгөхгүй)
+
+  const startChat = useCallback(async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast.show('Чатлахын тулд нэвтэрнэ үү', 'warn');
+      router.push(`/login?redirect=${encodeURIComponent(`/s/${shop.slug}`)}`);
+      return;
+    }
+    setChatLoading(true);
+    try {
+      const res = await fetch('/api/chat/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ shopId: shop.id, customerName: 'Хэрэглэгч' }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      if (!res.ok) throw new Error(data.error || 'Чат үүсгэж чадсангүй');
+      router.push(data.id ? `/dashboard/chat?c=${data.id}` : '/dashboard/chat');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Чат үүсгэж чадсангүй', 'error');
+    } finally {
+      setChatLoading(false);
+    }
+  }, [router, shop.id, shop.slug, toast]);
+
+  // Баталгааны мэдээлэл — дэлгүүрийн бодит төлбөрийн аргаас хамаарна (худал амлалт өгөхгүй)
   const payMethods = [
-    payment?.escrow ? 'QPay (eseller)' : null,
-    payment?.bank ? 'дэлгүүрийн данс руу шилжүүлэг' : null,
+    payment?.escrow ? 'QPay' : null,
+    payment?.bank ? 'дансаар шилжүүлэг' : null,
     payment?.qpayQr ? 'дэлгүүрийн QPay QR' : null,
   ].filter(Boolean) as string[];
   const guarantees = [
     payment?.escrow
-      ? { icon: Lock, title: 'Дундын данс', text: 'QPay-ээр төлсөн мөнгө платформ дээр хадгалагдаж, та бараагаа хүлээн авсны дараа дэлгүүрт шилжинэ.' }
+      ? { icon: Lock, title: 'Дундын данс', text: 'QPay-ээр төлсөн мөнгө тань хадгалагдаж, бараагаа хүлээн авсны дараа дэлгүүрт шилжинэ.' }
+      : null,
+    { icon: Truck, title: 'Хүргэлт', text: `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад үнэгүй, бусад тохиолдолд ${DELIVERY_FEE.toLocaleString()}₮.` },
+    payMethods.length > 0
+      ? { icon: CreditCard, title: 'Төлбөр', text: `${payMethods.join(', ')}${payment?.ebarimt ? ' · еБаримт олгоно' : ''}` }
       : null,
     payment?.escrow
-      ? { icon: RotateCcw, title: 'Буцаалт', text: 'Асуудалтай бол хүргэгдсэнээс хойш 72 цагийн дотор захиалгаасаа буцаалт хүснэ.' }
+      ? { icon: RotateCcw, title: 'Буцаалт', text: 'Хүргэгдсэнээс хойш 72 цагийн дотор захиалгаасаа буцаалт хүснэ.' }
       : { icon: RotateCcw, title: 'Буцаалт', text: 'Буцаалт, солилтыг дэлгүүртэй шууд тохиролцоно.' },
-    payMethods.length > 0
-      ? { icon: CreditCard, title: 'Төлбөр', text: `${payMethods.join(', ')}${payment?.ebarimt ? '. еБаримт олгоно.' : '.'}` }
-      : null,
-    { icon: Truck, title: 'Хүргэлт', text: `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад хүргэлт үнэгүй.` },
   ].filter(Boolean) as { icon: typeof Lock; title: string; text: string }[];
-  const district = districtLabel(shop.district);
-  const location = [district, shop.address].filter(Boolean).join(', ');
-  const hasShowroom = products.some((p) => readTryOn(p.metadata) !== null);
-  const badge = ENTITY_BADGES[shop.industry || 'store'] || ENTITY_BADGES.store;
-  // Захиалгын (pre-order) дэлгүүрийн онцлог мэдээлэл — бүртгэлийн үед хадгалагдсан тохиргоо
-  const preorder = (shop.storefrontConfig?.preorder ?? null) as
-    | { sourceCountry?: string | null; deliveryDays?: number | null; minimumOrderQty?: number | null; advancePaymentPct?: number | null }
-    | null;
-  const [shareOpen, setShareOpen] = useState(false);
-  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/${shop.slug}` : `https://eseller.mn/${shop.slug}`;
 
-  // Read storefront config
-  const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
-  const primaryColor = (cfg.primaryColor as string) || '#E8242C';
-  const heroTitle = (cfg.heroTitle as string) || '';
-  const heroSubtitle = (cfg.heroSubtitle as string) || '';
-  const description = typeof cfg.description === 'string' ? cfg.description : '';
-  const ctaText = (cfg.ctaText as string) || 'Захиалах';
-  const banners = Array.isArray(cfg.banners) ? (cfg.banners as StorefrontBannerData[]) : [];
-  const menuItems = Array.isArray(cfg.menuItems) ? (cfg.menuItems as StorefrontMenuItem[]) : [];
-  const socialLinks = (cfg.socialLinks as Record<string, string>) || {};
-  const contactInfo = (cfg.contactInfo as Record<string, string>) || {};
-  const logoUrl = (cfg.logoUrl as string) || shop.logo;
-  const sections = (cfg.sections as string[]) || ['hero', 'products', 'about', 'reviews', 'contact'];
-  const show = (key: string) => sections.includes(key);
+  const todayHours = hydrated ? workingHours.find((h) => h.dayOfWeek === new Date().getDay()) : undefined;
 
   return (
     <div className="min-h-screen pb-20 md:pb-0" style={{ background: 'var(--esl-bg-page)' }}>
       <Navbar />
       <div className="h-16" aria-hidden />
 
-      {/* ═══ HERO ═══ */}
-      {show('hero') && (
-      <section className="relative overflow-hidden" style={{ background: `linear-gradient(135deg, #0A0A0A 0%, #1A1A2E 50%, ${primaryColor} 150%)` }}>
-        {coverImage && (
+      {/* ═══ COVER ═══ */}
+      <div className="relative h-36 overflow-hidden sm:h-52 lg:h-60" style={{ background: `linear-gradient(120deg, #111 0%, #1c1c24 45%, ${primaryColor} 140%)` }}>
+        {coverImage ? (
           <>
-            <SafeImage src={coverImage} alt="" className="absolute inset-0 w-full h-full object-cover" />
-            {/* Текст уншигдахуйц байлгах бараан давхарга */}
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(10,10,10,.92) 0%, rgba(10,10,10,.78) 45%, rgba(10,10,10,.45) 100%)' }} />
+            <SafeImage src={coverImage} alt={`${shop.name} cover`} className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
           </>
-        )}
-        <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 80% 50% at 50% -20%, ${primaryColor}4D, transparent)` }} />
-        <div className="relative z-10 max-w-6xl mx-auto px-6 py-12 md:py-16">
-          <div className="flex items-start gap-5 mb-6">
-            {logoUrl ? (
-              <SafeImage src={logoUrl} alt={shop.name} className="w-16 h-16 rounded-2xl object-cover border-2 border-white/20 shadow-lg" />
-            ) : (
-              <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-white shadow-lg" style={{ background: primaryColor }}>
-                {shop.name.charAt(0)}
-              </div>
-            )}
-            <div>
-              <div className="flex items-center gap-2 flex-wrap mb-2">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ background: badge.color + '33', color: '#fff', border: `1px solid ${badge.color}66` }}>
-                  {badge.emoji} {badge.label}
-                </span>
-                {shop.locationStatus === 'verified' && (
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 text-white/90 flex items-center gap-1">
-                    <Shield className="w-3 h-3" /> Баталгаажсан
-                  </span>
-                )}
-              </div>
-              <h1 className="text-3xl md:text-5xl font-black text-white leading-tight">{heroTitle || shop.name}</h1>
-            </div>
-          </div>
-
-          {(heroSubtitle || description) && (
-            <p className="text-white/75 text-sm mb-6 max-w-xl">{heroSubtitle || description}</p>
-          )}
-
-          {preorder && (
-            <div className="mb-6 inline-flex flex-wrap gap-2 text-xs font-semibold text-white/85">
-              {preorder.sourceCountry && <span className="rounded-full bg-white/10 px-3 py-1">✈️ Захиалах улс: {preorder.sourceCountry.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim()}</span>}
-              {preorder.deliveryDays ? <span className="rounded-full bg-white/10 px-3 py-1">⏱ ~{preorder.deliveryDays} хоногт ирнэ</span> : null}
-              {preorder.advancePaymentPct ? <span className="rounded-full bg-white/10 px-3 py-1">💳 Урьдчилгаа {preorder.advancePaymentPct}%</span> : null}
-              {preorder.minimumOrderQty && preorder.minimumOrderQty > 1 ? <span className="rounded-full bg-white/10 px-3 py-1">Доод захиалга {preorder.minimumOrderQty}</span> : null}
-            </div>
-          )}
-
-          <div className="flex items-center gap-x-4 gap-y-2 flex-wrap mb-8">
-            {location && (
-              <span className="flex items-center gap-1.5 text-white/75 text-sm"><MapPin className="w-4 h-4" /> {location}</span>
-            )}
-            {shop.phone && (
-              <a href={`tel:${shop.phone}`} className="flex items-center gap-1.5 text-white/75 text-sm no-underline hover:text-white"><Phone className="w-4 h-4" /> {shop.phone}</a>
-            )}
-            <span className="flex items-center gap-1.5 text-white/75 text-sm"><ShoppingBag className="w-4 h-4" /> {productTotal} бараа</span>
-          </div>
-
-          <div className="flex gap-3 flex-wrap">
-            <a href="#products" className="px-7 py-3.5 rounded-xl font-bold text-sm text-white no-underline transition shadow-lg hover:brightness-110" style={{ background: primaryColor }}>
-              {ctaText}
-            </a>
-            {shop.phone && (
-              <a href={`tel:${shop.phone}`} className="bg-white/10 border border-white/30 text-white px-6 py-3.5 rounded-xl font-semibold text-sm no-underline hover:bg-white/20 transition backdrop-blur-sm">
-                Холбоо барих
-              </a>
-            )}
-            {hasShowroom && (
-              <Link href={`/s/${shop.slug}/showroom`} className="flex items-center gap-2 bg-black/40 border border-white/30 text-white px-6 py-3.5 rounded-xl font-semibold text-sm no-underline hover:bg-black/60 transition backdrop-blur-sm">
-                3D шоурум · өмсөж үзэх
-              </Link>
-            )}
-            <button onClick={() => setShareOpen(true)} className="flex items-center gap-2 bg-white/10 border border-white/30 text-white px-5 py-3.5 rounded-xl font-semibold text-sm cursor-pointer hover:bg-white/20 transition backdrop-blur-sm">
-              <Share2 className="w-4 h-4" /> Хуваалцах
-            </button>
-          </div>
-
-          {shop.allowSellers && (
-            <div className="mt-6 inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-xl px-4 py-2.5 backdrop-blur-sm">
-              <Users className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-white/90">Борлуулагч болох боломжтой — <strong className="text-amber-400">{shop.sellerCommission || 10}% комисс</strong></span>
-            </div>
-          )}
-        </div>
-      </section>
-      )}
-
-      {/* ═══ MENU NAV ═══ */}
-      {menuItems.length > 0 && (
-        <nav className="max-w-6xl mx-auto px-6 py-3 flex items-center gap-6 overflow-x-auto" style={{ borderBottom: '1px solid var(--esl-border)' }}>
-          {menuItems.map((item, i) => (
-            <a key={i} href={item.href || '#'} className="text-sm font-semibold no-underline whitespace-nowrap hover:opacity-80 transition" style={{ color: 'var(--esl-text-primary)' }}>
-              {item.label}
-            </a>
-          ))}
-        </nav>
-      )}
-
-      {/* ═══ BANNER SLIDER ═══ */}
-      {banners.length > 0 && <BannerSlider banners={banners} primaryColor={primaryColor} />}
-
-      {/* ═══ PRODUCTS ═══ */}
-      {show('products') && (
-      <section id="products" className="max-w-6xl mx-auto px-6 py-12">
-        <h2 className="text-xl font-black mb-6" style={{ color: 'var(--esl-text-primary)' }}>
-          Бүтээгдэхүүн
-        </h2>
-
-        {products.length === 0 ? (
-          <div className="text-center py-16 px-6 rounded-2xl" style={{ background: 'var(--esl-bg-card)', border: '1px solid var(--esl-border)' }}>
-            <span className="text-5xl block mb-4">📦</span>
-            <p className="font-bold text-lg" style={{ color: 'var(--esl-text-primary)' }}>Энэ дэлгүүрт бараа хараахан байхгүй</p>
-            <p className="text-sm mt-2 mb-6 max-w-sm mx-auto" style={{ color: 'var(--esl-text-muted)' }}>
-              Өөр олон дэлгүүр, шинэ бараа таныг хүлээж байна
-            </p>
-            <div className="flex gap-2 justify-center flex-wrap">
-              <Link href="/store" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#E8242C] text-white text-sm font-semibold no-underline hover:bg-[#c91f26] transition">
-                Marketplace харах →
-              </Link>
-              <Link href="/shops" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold no-underline hover:bg-[var(--esl-bg-section)] transition" style={{ color: 'var(--esl-text-primary)', border: '1px solid var(--esl-border)' }}>
-                Бусад дэлгүүр
-              </Link>
-            </div>
-          </div>
         ) : (
-          <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {products.map((p) => {
-                const id = p._id || p.id || '';
-                return (
-                  <ProductCard
-                    key={id}
-                    product={p as unknown as Product}
-                    onClick={(pid) => router.push(`/product/${pid}`)}
-                    onQuickAdd={quickAdd}
-                    isWished={wishlist.has(id)}
-                    onToggleWish={toggleWish}
-                  />
-                );
-              })}
-            </div>
-            {productTotal > products.length && (
-              <p className="mt-6 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>
-                Сүүлийн {products.length} бараа харагдаж байна · нийт {productTotal}
-              </p>
-            )}
-          </>
+          // Cover оруулаагүй дэлгүүрт брэндийн өнгөтэй цэвэр дэвсгэр (барааны зургийг баннер болгохгүй)
+          <div
+            className="absolute inset-0 opacity-[.18]"
+            style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.55) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
+          />
         )}
-      </section>
-      )}
+      </div>
 
-      {/* ═══ ХУДАЛДАН АВАЛТЫН БАТАЛГАА — платформын бодит дүрэм ═══ */}
-      {show('about') && (
-        <section className="max-w-6xl mx-auto px-6 py-12 border-t" style={{ borderColor: 'var(--esl-border)' }}>
-          <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--esl-text-primary)' }}>Худалдан авалтын баталгаа</h2>
-          <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-            {guarantees.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="rounded-xl p-5 border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-                <Icon className="w-5 h-5 mb-3" style={{ color: primaryColor }} />
-                <p className="text-sm font-bold mb-1" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--esl-text-muted)' }}>{text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ═══ FOOTER ═══ */}
-      <footer className="border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
-        <div className="max-w-6xl mx-auto px-6 py-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
-
-            {/* Col 1: Shop info */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
+      {/* ═══ ДЭЛГҮҮРИЙН МЭДЭЭЛЭЛ ═══ */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <section
+          className="relative -mt-12 rounded-2xl border p-5 sm:-mt-16 sm:p-6"
+          style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', boxShadow: 'var(--esl-shadow-card)' }}
+        >
+          <div className="flex flex-col gap-5 md:flex-row md:items-start">
+            <div className="flex min-w-0 flex-1 gap-4">
+              <div
+                className="-mt-12 flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 sm:-mt-14 sm:h-24 sm:w-24"
+                style={{ borderColor: 'var(--esl-bg-card)', background: logoUrl ? '#fff' : primaryColor }}
+              >
                 {logoUrl ? (
-                  <SafeImage src={logoUrl} alt={shop.name} className="w-8 h-8 rounded-lg object-cover" />
+                  <SafeImage src={logoUrl} alt={shop.name} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-black text-white" style={{ background: primaryColor }}>{shop.name.charAt(0)}</div>
+                  <span className="text-3xl font-black text-white">{shop.name.charAt(0).toUpperCase()}</span>
                 )}
-                <span className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{shop.name}</span>
               </div>
-              {/* Social icons */}
-              <div className="flex gap-2 mt-3">
-                {socialLinks.facebook && (
-                  <a href={socialLinks.facebook} target="_blank" rel="noopener" className="w-9 h-9 rounded-lg flex items-center justify-center no-underline transition-opacity hover:opacity-80" style={{ background: '#1877F2' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                  </a>
-                )}
-                {socialLinks.instagram && (
-                  <a href={socialLinks.instagram} target="_blank" rel="noopener" className="w-9 h-9 rounded-lg flex items-center justify-center no-underline transition-opacity hover:opacity-80" style={{ background: 'linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
-                  </a>
-                )}
-                {socialLinks.tiktok && (
-                  <a href={socialLinks.tiktok} target="_blank" rel="noopener" className="w-9 h-9 rounded-lg flex items-center justify-center no-underline transition-opacity hover:opacity-80" style={{ background: '#000' }}>
-                    <svg width="16" height="18" viewBox="0 0 448 512" fill="#fff"><path d="M448 209.91a210.06 210.06 0 01-122.77-39.25v178.72A162.55 162.55 0 11185 188.31v89.89a74.62 74.62 0 1052.23 71.18V0h88a121 121 0 00122.77 121.33z"/></svg>
-                  </a>
-                )}
-                {socialLinks.youtube && (
-                  <a href={socialLinks.youtube} target="_blank" rel="noopener" className="w-9 h-9 rounded-lg flex items-center justify-center no-underline transition-opacity hover:opacity-80" style={{ background: '#FF0000' }}>
-                    <svg width="18" height="13" viewBox="0 0 576 512" fill="#fff"><path d="M549.655 124.083c-6.281-23.65-24.787-42.276-48.284-48.597C458.781 64 288 64 288 64S117.22 64 74.629 75.486c-23.497 6.322-42.003 24.947-48.284 48.597-11.412 42.867-11.412 132.305-11.412 132.305s0 89.438 11.412 132.305c6.281 23.65 24.787 41.5 48.284 47.821C117.22 448 288 448 288 448s170.78 0 213.371-11.486c23.497-6.321 42.003-24.171 48.284-47.821 11.412-42.867 11.412-132.305 11.412-132.305s0-89.438-11.412-132.305zm-317.51 213.508V175.185l142.739 81.205-142.739 81.201z"/></svg>
-                  </a>
-                )}
-                {socialLinks.whatsapp && (
-                  <a href={`https://wa.me/${socialLinks.whatsapp}`} target="_blank" rel="noopener" className="w-9 h-9 rounded-lg flex items-center justify-center no-underline transition-opacity hover:opacity-80" style={{ background: '#25D366' }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                  </a>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-black leading-tight sm:text-2xl" style={{ color: 'var(--esl-text-primary)' }}>
+                    {heroTitle || shop.name}
+                  </h1>
+                  {verified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-500">
+                      <BadgeCheck className="h-3.5 w-3.5" /> Баталгаажсан
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm" style={{ color: 'var(--esl-text-muted)' }}>
+                  <Store className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />{typeLabel}
+                  {shop.joinedAt ? <> · eseller.mn-д {joinedLabel(shop.joinedAt)}</> : null}
+                </p>
+                {description && (
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{description}</p>
                 )}
               </div>
             </div>
 
-            {/* Col 2: Contact */}
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--esl-text-primary)' }}>Холбоо барих</p>
-              {(contactInfo.phone || shop.phone) && (
-                <a href={`tel:${contactInfo.phone || shop.phone}`} className="flex items-center gap-2 text-xs mb-2 no-underline" style={{ color: 'var(--esl-text-muted)' }}>
-                  <Phone className="w-3.5 h-3.5" /> {contactInfo.phone || shop.phone}
+            <div className="flex flex-wrap gap-2 md:justify-end">
+              <button
+                type="button"
+                onClick={startChat}
+                disabled={chatLoading}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border-0 px-4 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+                style={{ background: primaryColor }}
+              >
+                <MessageCircle className="h-4 w-4" /> {chatLoading ? 'Нээж байна…' : 'Чатлах'}
+              </button>
+              {phone && (
+                <a
+                  href={`tel:${phone}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold no-underline transition hover:bg-[var(--esl-bg-section)]"
+                  style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+                >
+                  <Phone className="h-4 w-4" /> Залгах
                 </a>
               )}
-              {contactInfo.email && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><Mail className="w-3.5 h-3.5" /> {contactInfo.email}</p>}
-              {(contactInfo.address || location) && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><MapPin className="w-3.5 h-3.5 shrink-0" /> {contactInfo.address || location}</p>}
-              {contactInfo.workingHours && <p className="flex items-center gap-2 text-xs mb-2" style={{ color: 'var(--esl-text-muted)' }}><Clock className="w-3.5 h-3.5" /> {contactInfo.workingHours}</p>}
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                aria-label="Хуваалцах"
+                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border bg-transparent transition hover:bg-[var(--esl-bg-section)]"
+                style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
             </div>
-
-            {/* Col 3: Мэдээлэл */}
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--esl-text-primary)' }}>Мэдээлэл</p>
-              <div className="space-y-2">
-                <Link href="/terms" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Үйлчилгээний нөхцөл</Link>
-                <Link href="/help" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Тусламж, буцаалт</Link>
-                <Link href="/shops" className="block text-xs no-underline hover:underline" style={{ color: 'var(--esl-text-muted)' }}>Бусад дэлгүүрүүд</Link>
-              </div>
-            </div>
-
-            {/* Col 4: Facebook embed */}
-            {socialLinks.facebook && (
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--esl-text-primary)' }}>Facebook</p>
-                <div className="rounded-xl overflow-hidden border" style={{ borderColor: 'var(--esl-border)' }}>
-                  <iframe
-                    src={`https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(socialLinks.facebook)}&tabs=timeline&width=280&height=300&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=true`}
-                    width="100%" height="300" style={{ border: 'none', overflow: 'hidden' }}
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Bottom bar */}
-          <div className="pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-3" style={{ borderColor: 'var(--esl-border)' }}>
-            <p className="text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
-              © {new Date().getFullYear()} {shop.name}. Бүх эрх хуулиар хамгаалагдсан.
+          {/* Тоон үзүүлэлт */}
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4" style={{ borderColor: 'var(--esl-border)' }}>
+            <Stat icon={Package} label="Бараа" value={`${productTotal}`} />
+            <Stat icon={MapPin} label="Байршил" value={district || (shop.address ? 'Улаанбаатар' : '—')} />
+            <Stat icon={Clock} label="Өнөөдөр" value={todayHours ? (todayHours.isClosed ? 'Амарна' : `${todayHours.openTime}–${todayHours.closeTime}`) : 'Онлайн захиалга'} />
+            <Stat icon={CalendarDays} label="Нэгдсэн" value={shop.joinedAt ? `${new Date(shop.joinedAt).getFullYear()} он` : '—'} />
+          </div>
+
+          {(preorder || shop.allowSellers || hasShowroom) && (
+            <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+              {preorder?.sourceCountry && <Pill>Захиалах улс: {preorder.sourceCountry.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim()}</Pill>}
+              {preorder?.deliveryDays ? <Pill>~{preorder.deliveryDays} хоногт ирнэ</Pill> : null}
+              {preorder?.advancePaymentPct ? <Pill>Урьдчилгаа {preorder.advancePaymentPct}%</Pill> : null}
+              {shop.allowSellers && (
+                <Pill><Users className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />Борлуулагч болох боломжтой — {shop.sellerCommission || 10}% комисс</Pill>
+              )}
+              {hasShowroom && (
+                <Link href={`/s/${shop.slug}/showroom`} className="no-underline"><Pill>3D шоурум · өмсөж үзэх →</Pill></Link>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {banners.length > 0 && (
+        <div className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
+          <BannerSlider banners={banners} primaryColor={primaryColor} />
+        </div>
+      )}
+
+      {/* ═══ БАРАА ═══ */}
+      <section id="products" className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>
+            Бүх бараа <span className="text-sm font-semibold" style={{ color: 'var(--esl-text-muted)' }}>({productTotal})</span>
+          </h2>
+          {products.length > 0 && (
+            <div className="flex gap-2">
+              <label className="relative flex-1 sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--esl-text-muted)' }} />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Дэлгүүрээс хайх"
+                  aria-label="Дэлгүүрээс бараа хайх"
+                  className="h-10 w-full rounded-xl border pl-9 pr-8 text-sm outline-none focus:border-[#E8242C]"
+                  style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Цэвэрлэх" className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1" style={{ color: 'var(--esl-text-muted)' }}>
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </label>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                aria-label="Эрэмбэлэх"
+                className="h-10 rounded-xl border px-3 text-sm outline-none"
+                style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+              >
+                <option value="newest">Шинэ эхэндээ</option>
+                <option value="price_asc">Үнэ өсөхөөр</option>
+                <option value="price_desc">Үнэ буурахаар</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {categories.length > 1 && (
+          <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
+            {[{ label: 'Бүгд', count: products.length, key: 'all' }, ...categories.map((c) => ({ ...c, key: c.label }))].map((c) => {
+              const active = activeCat === c.key;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setActiveCat(c.key)}
+                  className="shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+                  style={active
+                    ? { background: primaryColor, borderColor: primaryColor, color: '#fff' }
+                    : { background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}
+                >
+                  {c.label} <span className="opacity-70">{c.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {products.length === 0 ? (
+          <div className="rounded-2xl border px-6 py-16 text-center" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
+            <Package className="mx-auto mb-3 h-10 w-10" style={{ color: 'var(--esl-text-muted)' }} />
+            <p className="text-lg font-bold" style={{ color: 'var(--esl-text-primary)' }}>Энэ дэлгүүр бараагаа удахгүй нэмнэ</p>
+            <p className="mx-auto mb-6 mt-2 max-w-sm text-sm" style={{ color: 'var(--esl-text-muted)' }}>Энэ хооронд бусад дэлгүүрийн бараанаас үзээрэй</p>
+            <Link href="/store" className="inline-flex rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-[#c91f26]">Бүх бараа үзэх →</Link>
+          </div>
+        ) : visibleProducts.length === 0 ? (
+          <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Хайлтад тохирох бараа олдсонгүй</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+            {visibleProducts.map((p) => {
+              const id = p._id || p.id || '';
+              return (
+                <ProductCard
+                  key={id}
+                  product={p as unknown as Product}
+                  subtitle={productCategoryName(p.category)}
+                  onClick={(pid) => router.push(`/product/${pid}`)}
+                  onQuickAdd={quickAdd}
+                  isWished={wishlist.has(id)}
+                  onToggleWish={toggleWish}
+                />
+              );
+            })}
+          </div>
+        )}
+        {productTotal > products.length && (
+          <p className="mt-6 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>
+            Сүүлийн {products.length} бараа харагдаж байна · нийт {productTotal}
+          </p>
+        )}
+      </section>
+
+      {/* ═══ ДЭЛГҮҮРИЙН ТУХАЙ ═══ */}
+      <section className="border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
+          <div>
+            <h2 className="mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Дэлгүүрийн тухай</h2>
+            <div className="space-y-3 rounded-2xl border p-5 text-sm" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}>
+              {location && (
+                <InfoRow icon={MapPin}>
+                  {location}
+                  {shop.mapUrl && (
+                    <a href={shop.mapUrl} target="_blank" rel="noopener" className="ml-2 inline-flex items-center gap-0.5 text-xs font-semibold no-underline" style={{ color: primaryColor }}>
+                      Газрын зураг <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </InfoRow>
+              )}
+              {phone && <InfoRow icon={Phone}><a href={`tel:${phone}`} className="no-underline" style={{ color: 'var(--esl-text-primary)' }}>{phone}</a></InfoRow>}
+              {contactInfo.email && <InfoRow icon={Mail}>{contactInfo.email}</InfoRow>}
+              {workingHours.length > 0 ? (
+                <InfoRow icon={Clock}>
+                  <ul className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-1 p-0">
+                    {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+                      const h = workingHours.find((w) => w.dayOfWeek === d);
+                      if (!h) return null;
+                      return (
+                        <li key={d} className="flex justify-between gap-3 text-xs">
+                          <span>{DAY_NAMES[d]}</span>
+                          <span style={{ color: 'var(--esl-text-primary)' }}>{h.isClosed ? 'Амарна' : `${h.openTime}–${h.closeTime}`}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </InfoRow>
+              ) : contactInfo.workingHours ? (
+                <InfoRow icon={Clock}>{contactInfo.workingHours}</InfoRow>
+              ) : null}
+              {shop.joinedAt && <InfoRow icon={CalendarDays}>eseller.mn-д {joinedLabel(shop.joinedAt)} худалдаалж байна</InfoRow>}
+              <SocialLinks links={socialLinks} />
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Худалдан авалтын нөхцөл</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {guarantees.map(({ icon: Icon, title, text }) => (
+                <div key={title} className="rounded-2xl border p-4" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
+                  <Icon className="mb-2 h-5 w-5" style={{ color: primaryColor }} />
+                  <p className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
+                  <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--esl-text-muted)' }}>{text}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs" style={{ color: 'var(--esl-text-muted)' }}>
+              Дэлгэрэнгүйг <Link href="/terms" className="underline" style={{ color: 'var(--esl-text-secondary)' }}>үйлчилгээний нөхцөл</Link>,{' '}
+              <Link href="/help" className="underline" style={{ color: 'var(--esl-text-secondary)' }}>тусламж</Link>-аас үзнэ үү.
             </p>
-            <a href="https://eseller.mn" target="_blank" rel="noopener" className="text-[11px] no-underline flex items-center gap-1" style={{ color: 'var(--esl-text-muted)' }}>
-              Powered by <span className="font-bold" style={{ color: '#E8242C' }}>eseller.mn</span>
-            </a>
           </div>
         </div>
-      </footer>
+      </section>
 
       <MobileNav />
       <Toast />
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={`${shop.name} — eseller.mn дэлгүүр`} />
-      {/* Chat widgets mount once in root layout — avoid duplicate FABs */}
+    </div>
+  );
+}
+
+function Stat({ icon: Icon, label, value }: { icon: typeof Package; label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--esl-bg-section)', color: 'var(--esl-text-secondary)' }}>
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>{label}</p>
+        <p className="truncate text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function Pill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-full border px-3 py-1" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)', color: 'var(--esl-text-secondary)' }}>
+      {children}
+    </span>
+  );
+}
+
+function InfoRow({ icon: Icon, children }: { icon: typeof Package; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--esl-text-muted)' }} />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function SocialLinks({ links }: { links: Record<string, string> }) {
+  const items = [
+    { key: 'facebook', label: 'Facebook' },
+    { key: 'instagram', label: 'Instagram' },
+    { key: 'tiktok', label: 'TikTok' },
+    { key: 'youtube', label: 'YouTube' },
+  ].filter((i) => typeof links[i.key] === 'string' && /^https?:\/\//i.test(links[i.key]));
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2 pt-1">
+      {items.map((i) => (
+        <a
+          key={i.key}
+          href={links[i.key]}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold no-underline"
+          style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+        >
+          {i.label} <ExternalLink className="h-3 w-3" />
+        </a>
+      ))}
     </div>
   );
 }
@@ -418,7 +545,7 @@ function BannerSlider({ banners, primaryColor }: { banners: StorefrontBannerData
 
   useEffect(() => {
     if (banners.length <= 1) return;
-    const timer = setInterval(() => setActive(i => (i + 1) % banners.length), 5000);
+    const timer = setInterval(() => setActive((i) => (i + 1) % banners.length), 5000);
     return () => clearInterval(timer);
   }, [banners.length]);
 
@@ -426,27 +553,29 @@ function BannerSlider({ banners, primaryColor }: { banners: StorefrontBannerData
   if (!b) return null;
 
   return (
-    <section className="relative overflow-hidden" style={{ height: 320 }}>
-      {b.imageUrl && (
-        <SafeImage src={b.imageUrl} alt={b.title || ''} className="absolute inset-0 w-full h-full object-cover" />
-      )}
+    <section className="relative overflow-hidden rounded-2xl" style={{ height: 260 }}>
+      {b.imageUrl && <SafeImage src={b.imageUrl} alt={b.title || ''} className="absolute inset-0 h-full w-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-      <div className="absolute bottom-0 left-0 right-0 p-8 max-w-6xl mx-auto">
-        {b.title && <h2 className="text-2xl md:text-4xl font-black text-white mb-2">{b.title}</h2>}
-        {b.subtitle && <p className="text-white/80 text-sm mb-4 max-w-lg">{b.subtitle}</p>}
+      <div className="absolute bottom-0 left-0 right-0 p-6">
+        {b.title && <h2 className="mb-2 text-2xl font-black text-white md:text-3xl">{b.title}</h2>}
+        {b.subtitle && <p className="mb-4 max-w-lg text-sm text-white/80">{b.subtitle}</p>}
         {b.ctaText && (
-          <a href={b.ctaHref || '#products'} className="inline-block px-6 py-3 rounded-xl text-sm font-bold text-white no-underline" style={{ background: primaryColor }}>
+          <a href={b.ctaHref || '#products'} className="inline-block rounded-xl px-6 py-3 text-sm font-bold text-white no-underline" style={{ background: primaryColor }}>
             {b.ctaText}
           </a>
         )}
       </div>
-      {/* Dots */}
       {banners.length > 1 && (
         <div className="absolute bottom-3 right-6 flex gap-1.5">
           {banners.map((_, i) => (
-            <button key={i} onClick={() => setActive(i)}
-              className="w-2 h-2 rounded-full border-none cursor-pointer transition-all"
-              style={{ background: i === active ? '#fff' : 'rgba(255,255,255,0.4)' }} />
+            <button
+              key={i}
+              type="button"
+              aria-label={`Баннер ${i + 1}`}
+              onClick={() => setActive(i)}
+              className="h-2 w-2 cursor-pointer rounded-full border-none transition-all"
+              style={{ background: i === active ? '#fff' : 'rgba(255,255,255,0.4)' }}
+            />
           ))}
         </div>
       )}

@@ -29,9 +29,12 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
 
   const productWhere = await shopProductWhere(shop);
   const [products, totalProducts] = await Promise.all([
-    prisma.product.findMany({ where: productWhere, take: 24, orderBy: { createdAt: 'desc' } }),
+    prisma.product.findMany({ where: productWhere, take: 60, orderBy: { createdAt: 'desc' } }),
     prisma.product.count({ where: productWhere }),
   ]);
+  const workingHours = await prisma.workingHours
+    .findMany({ where: { shopId: shop.id }, select: { dayOfWeek: true, openTime: true, closeTime: true, isClosed: true }, orderBy: { dayOfWeek: 'asc' } })
+    .catch(() => []);
 
   // Map Prisma `id` to `_id` for client compatibility
   const clientProducts = products.map(p => ({ ...p, _id: p.id }));
@@ -42,7 +45,8 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
       products={JSON.parse(JSON.stringify(clientProducts))}
       totalProducts={totalProducts}
       payment={storefrontPaymentFacts(shop)}
-      coverImage={storefrontCover(shop, products)}
+      coverImage={storefrontCover(shop)}
+      workingHours={workingHours}
     />
   );
 }
