@@ -5,7 +5,6 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { Product } from '@/lib/api';
 import { useCartStore } from '@/lib/cart';
-import { cn } from '@/lib/utils';
 import { useAuth, roleHome } from '@/lib/auth';
 import { useHydrated } from '@/lib/hooks/useHydrated';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
@@ -23,16 +22,7 @@ import SaleSlider from '@/components/store/SaleSlider';
 import BannerSlot from '@/components/store/BannerSlot';
 import ErrorBoundary from '@/components/shared/ErrorBoundary';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import {
-  Search, ShoppingCart, User, ChevronRight,
-  Truck, Lock,
-  Armchair, Baby, BookOpen, BriefcaseBusiness, Building2, Car, Camera, Construction, Cpu, Dog,
-  Dumbbell, Factory, Gamepad2, Gem, Gift, GraduationCap, HeartPulse, Home, Laptop,
-  Mars, Monitor, Palette, Plane, Plug, Printer, Scissors, Shield, Shirt, Sparkles,
-  Smartphone, TentTree, UtensilsCrossed, Venus, Wrench,
-  Store, Newspaper,
-  type LucideIcon,
-} from 'lucide-react';
+import { Search, ShoppingCart, User, Store, Newspaper, Lock } from 'lucide-react';
 import {
   categoryDescendantValues,
   categoryPathInfo,
@@ -48,42 +38,6 @@ const MegaMenu = dynamic(() => import('@/components/store/MegaMenu'), { ssr: fal
 const ProductModal = dynamic(() => import('@/components/store/ProductModal'), { ssr: false });
 
 /* ─── Constants ─── */
-const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
-  Armchair,
-  Baby,
-  BookOpen,
-  BriefcaseBusiness,
-  Building2,
-  Car,
-  Camera,
-  Construction,
-  Cpu,
-  Dog,
-  Dumbbell,
-  Factory,
-  Gamepad2,
-  Gem,
-  Gift,
-  GraduationCap,
-  HeartPulse,
-  Home,
-  Laptop,
-  Mars,
-  Monitor,
-  Palette,
-  Plane,
-  Plug,
-  Printer,
-  Scissors,
-  Shield,
-  Shirt,
-  Smartphone,
-  Sparkles,
-  TentTree,
-  UtensilsCrossed,
-  Venus,
-  Wrench,
-};
 
 // 18+ ангиллыг үндсэн цэс, нүүрний дүрс бүхий жагсаалтад гаргахгүй (зөвхөн "Ангилал" цэсэнд).
 const PUBLIC_NAV_CATEGORIES = MARKETPLACE_CATEGORIES.filter((category) => category.key !== 'adult');
@@ -93,19 +47,6 @@ const NAV_CATS = PUBLIC_NAV_CATEGORIES.map((category) => ({
   label: category.shortLabel || category.label,
 }));
 
-const CATEGORY_ICONS = PUBLIC_NAV_CATEGORIES.map((category) => ({
-  key: category.key,
-  label: category.shortLabel || category.label,
-  icon: CATEGORY_ICON_MAP[category.icon] || Store,
-  color: category.color,
-}));
-
-// Зөвхөн бодитоор ажиллаж буй зүйлс. Хүргэлт/буцаалтын нийтлэг бодлого батлагдаагүй тул амлахгүй.
-const TRUST_ITEMS = [
-  { icon: Lock, label: 'Аюулгүй төлбөр', sub: 'Дэлгүүрт шууд төлнө', color: '#7C3AED' },
-  { icon: Store, label: 'Олон дэлгүүр', sub: 'Нэг дороос харьцуулна', color: '#059669' },
-  { icon: Truck, label: 'Захиалга хянах', sub: 'Төлөв нь шууд харагдана', color: '#0891B2' },
-];
 
 const MARQUEE_ITEMS = [
   'Төлбөрөө дэлгүүрт шууд төлнө',
@@ -491,6 +432,15 @@ export default function StoreClient({
   const showSaleSlider = saleProducts.length > 0 && activeCat === 'all' && activeType === 'all' && !dealOnly && !debSearch.trim();
   const activeCategoryPath = categoryPathInfo(activeCat);
   const activeRootCategory = activeCategoryPath?.rootKey || activeCat;
+  const availableCategoryKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const item of [...products, ...services.map(serviceToProduct)]) {
+      const cat = normalizeProductCategory(item.category);
+      const root = categoryPathInfo(cat)?.rootKey || cat;
+      if (root) keys.add(root);
+    }
+    return [...keys];
+  }, [products, services]);
   const quickAdd = useCallback((p: Product) => { cart.add(p, 1); toast.show(`${p.name} нэмэгдлээ`, 'ok'); }, [cart, toast]);
   const toggleWL = useCallback((id: string) => {
     setWishlist(prev => {
@@ -619,18 +569,6 @@ export default function StoreClient({
         {/* ━━━ Announcement marquee ━━━ */}
         <AnnouncementMarquee />
 
-        {/* ━━━ Compact trust strip ━━━ */}
-        <div style={{ background: 'var(--esl-bg-section)', borderBottom: '1px solid var(--esl-border)' }}>
-          <div className="max-w-[1320px] mx-auto px-4 py-2 flex items-center justify-center gap-6 md:gap-10 overflow-x-auto scrollbar-none">
-            {TRUST_ITEMS.map(item => (
-              <div key={item.label} className="flex items-center gap-1.5 shrink-0">
-                <item.icon className="w-3.5 h-3.5" style={{ color: item.color }} strokeWidth={2} />
-                <span className="text-xs font-medium" style={{ color: 'var(--esl-text-secondary)' }}>{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* ━━━ Sale slider ━━━ */}
         {showSaleSlider && (
           <SaleSlider
@@ -643,59 +581,6 @@ export default function StoreClient({
             onViewDeals={() => handleDealChange(true)}
           />
         )}
-
-        {/* ━━━ Category bar with icons ━━━ */}
-        <section className="py-6" style={{ background: 'var(--esl-bg-page)' }}>
-          <div className="max-w-[1320px] mx-auto px-4">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold m-0" style={{ color: 'var(--esl-text-primary)' }}>Ангилалаар хайх</h2>
-              <button
-                onClick={() => handleCategoryChange('all')}
-                className="text-xs font-semibold border-none bg-transparent cursor-pointer flex items-center gap-1 transition-colors"
-                style={{ color: '#E8242C' }}
-              >
-                Бүгдийг харах <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
-              {CATEGORY_ICONS.map(cat => {
-                const isRootActive = activeRootCategory === cat.key;
-                const isExactActive = activeCat === cat.key;
-                return (
-                  <button
-                    key={cat.key}
-                    aria-pressed={isRootActive}
-                    onClick={() => handleCategoryChange(isExactActive ? 'all' : cat.key)}
-                    className="flex flex-col items-center gap-2 py-3 px-2 rounded-xl border-none cursor-pointer transition-all group"
-                    style={{
-                      background: isRootActive ? cat.color + '14' : 'var(--esl-bg-card)',
-                      border: isRootActive ? `1.5px solid ${cat.color}40` : '1.5px solid var(--esl-border)',
-                    }}
-                  >
-                    <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
-                      style={{
-                        background: isRootActive ? cat.color + '22' : cat.color + '10',
-                        color: cat.color,
-                      }}
-                    >
-                      <cat.icon className="w-5 h-5" strokeWidth={2} />
-                    </div>
-                    <span
-                      className="text-xs font-semibold text-center leading-tight"
-                      style={{ color: isRootActive ? cat.color : 'var(--esl-text-primary)' }}
-                    >
-                      {cat.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ━━━ Mid-page banner (slot: MID_PAGE) ━━━ */}
-        <BannerSlot slot="MID_PAGE" className="max-w-[1320px] mx-auto px-4 py-4" />
 
         {/* ━━━ Product grid + Sidebar ━━━ */}
         <div className="max-w-[1320px] mx-auto px-4 flex gap-6">
@@ -719,6 +604,8 @@ export default function StoreClient({
               dealOnly={dealOnly}
               searchQuery={search}
               catalogEmpty={!loading && products.length === 0 && services.length === 0}
+              availableCategoryKeys={availableCategoryKeys}
+              onOpenAllCategories={() => { setMegaOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
             />
           </div>
 
@@ -726,6 +613,9 @@ export default function StoreClient({
               Бодит баннер байхгүй үед 300px хоосон багана үлдээхгүй. */}
           <BannerSlot slot="SIDEBAR_RIGHT" className="hidden lg:block w-[300px] shrink-0 self-start sticky top-[140px]" />
         </div>
+
+        {/* ━━━ Mid-page banner (slot: MID_PAGE) — барааны дараа ━━━ */}
+        <BannerSlot slot="MID_PAGE" className="max-w-[1320px] mx-auto px-4 py-4" />
 
         {/* ━━━ Section separator banner ━━━ */}
         <BannerSlot slot="SECTION_SEPARATOR" className="max-w-[1320px] mx-auto px-4 py-4" />

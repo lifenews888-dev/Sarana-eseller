@@ -2,15 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Search, ChevronRight, ChevronLeft, Shield, Sparkles, Store, Megaphone } from 'lucide-react';
+import { Search, ChevronRight, ChevronLeft } from 'lucide-react';
 
-// Зөвхөн бодитоор ажилладаг зүйлс (хүргэлтийн хугацаа/үнэгүй хүргэлтийг дэлгүүр тус бүр тогтооно).
-const FEATURES = [
-  { icon: Shield, title: 'Аюулгүй төлбөр', sub: 'Төлбөр дэлгүүрт шууд', color: '#0891B2' },
-  { icon: Store, title: 'Олон дэлгүүр', sub: 'Нэг дороос харьцуулна', color: '#059669' },
-  { icon: Megaphone, title: 'Үнэгүй зар', sub: 'Зарын буланд', color: '#D97706' },
-  { icon: Sparkles, title: 'Шинэ ирэлтүүд', sub: 'Дэлгүүрүүдээс', color: '#7C3AED' },
-];
 
 // Админаас баннер ороогүй үед харагдах үндсэн баннерууд.
 // Анхаар: тодорхой хувь, барааны тоо, хугацаатай урамшуулал энд бичихгүй —
@@ -99,7 +92,8 @@ export default function HeroBanner({ onSearch, initialBanners = null }: { onSear
       {/* Hero Carousel */}
       {current.imageUrl ? (
         // Админаас оруулсан бэлэн постер (1600×500, гар утсанд 800×600) — текст нь зурагтаа байгаа
-        <section className="relative overflow-hidden bg-[#0d1b2e]">
+        <section className="max-w-[1320px] mx-auto px-0 md:px-4 md:pt-4">
+         <div className="relative overflow-hidden md:rounded-2xl bg-[#0d1b2e]">
           <a
             href={current.linkUrl}
             className="block"
@@ -133,6 +127,7 @@ export default function HeroBanner({ onSearch, initialBanners = null }: { onSear
               </div>
             </>
           )}
+         </div>
         </section>
       ) : (
       <section className="relative overflow-hidden" style={{ minHeight: 'clamp(280px, 40vw, 420px)' }}>
@@ -216,24 +211,6 @@ export default function HeroBanner({ onSearch, initialBanners = null }: { onSear
       </section>
       )}
 
-      {/* Feature bar */}
-      <section style={{ background: 'var(--esl-bg-card)', borderBottom: '1px solid var(--esl-border)' }}>
-        <div className="max-w-[1320px] mx-auto px-4 py-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="flex items-center gap-3 py-1">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: f.color + '12', color: f.color }}>
-                  <f.icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{f.title}</div>
-                  <div className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>{f.sub}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
     </>
   );

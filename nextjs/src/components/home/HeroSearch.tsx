@@ -11,10 +11,14 @@ const CATEGORIES = [
   })),
 ];
 
-export default function HeroSearch() {
+export default function HeroSearch({ activeKeys = [] }: { activeKeys?: string[] }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
+  const quickCats = activeKeys
+    .map((key) => CATEGORIES.find((c) => c.slug === key))
+    .filter((c): c is { slug: string; name: string } => Boolean(c))
+    .slice(0, 6);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +43,7 @@ export default function HeroSearch() {
           <span style={{ color: '#E8242C' }}> цахим зах</span>
         </h1>
         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, marginBottom: 32 }}>
-          Бараа · Үйлчилгээ · Зарын булан · Хурдан хүргэлт
+          Бараа · Үйлчилгээ · Зарын булан · Олон дэлгүүр нэг дор
         </p>
 
         <form onSubmit={handleSearch} style={{
@@ -74,17 +78,20 @@ export default function HeroSearch() {
           </button>
         </form>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          {['iPhone', 'Nike', 'Samsung', 'Хувцас', 'Зурагт'].map((term) => (
-            <button key={term} onClick={() => router.push(`/search?q=${term}`)} style={{
-              background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.7)',
-              border: '1px solid rgba(255,255,255,0.15)', borderRadius: 20,
-              padding: '6px 14px', fontSize: 13, cursor: 'pointer',
-            }}>
-              {term}
-            </button>
-          ))}
-        </div>
+        {/* Бодит бараа/зартай ангиллууд (байхгүй бараа санал болгохгүй) */}
+        {quickCats.length > 0 && (
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+            {quickCats.map((c) => (
+              <button key={c.slug} onClick={() => router.push(`/store?category=${encodeURIComponent(c.slug)}`)} style={{
+                background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.75)',
+                border: '1px solid rgba(255,255,255,0.15)', borderRadius: 20,
+                padding: '6px 14px', fontSize: 13, cursor: 'pointer',
+              }}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
 
       </div>
     </section>

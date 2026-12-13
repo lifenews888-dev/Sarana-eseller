@@ -338,6 +338,8 @@ export default function ShopsPageClient() {
                   const Icon = option.icon;
                   const selected = activeType === option.key;
                   const count = facets.types[option.key] || 0;
+                  // 0-тэй төрлийг нуух (Бүгд ба сонгогдсоныг үлдээнэ)
+                  if (count === 0 && option.key !== 'all' && !selected) return null;
 
                   return (
                     <button
@@ -581,6 +583,7 @@ function ShopCard({ item }: { item: StoreDirectoryItem }) {
           <SafeImage
             src={mediaSrc}
             alt={item.name}
+            displayWidth={420}
             className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:scale-[1.03]"
             fallbackClassName="opacity-100"
           />
@@ -632,16 +635,6 @@ function ShopCard({ item }: { item: StoreDirectoryItem }) {
           {item.description || item.address || ''}
         </p>
 
-        {hasPreviewRail && (
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[.035] px-3 py-2">
-            <span className="min-w-0 truncate text-xs font-black text-white/70">
-              {previewImages.length.toLocaleString('mn-MN')} зурагтай preview
-            </span>
-            <span className="shrink-0 text-xs font-black text-[#ff5159]">
-              {countLabel(item)}
-            </span>
-          </div>
-        )}
 
         <div className="mb-3 flex flex-wrap gap-2 text-xs font-bold text-white/[.58]">
           {item.district && (

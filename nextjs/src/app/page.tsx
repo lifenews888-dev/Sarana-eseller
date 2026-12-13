@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { isPublicShopName, isSellableProduct, normalizePublicPricing, publicProductWhere } from '@/lib/product-visibility';
 import { getEffectiveUnitPrice } from '@/lib/utils';
-import { categoryLabel } from '@/lib/marketplaceCategories';
+import { categoryLabel, categoryPathInfo, normalizeMarketplaceCategory } from '@/lib/marketplaceCategories';
 
 // Нүүр хуудсыг build үед нэг удаа үүсгээд орхихгүй — 60 секунд тутамд шинэ бараа/зарыг татна.
 export const revalidate = 60;
@@ -84,6 +84,21 @@ async function getHomeData() {
       }),
       prisma.homepageConfig.findMany(),
     ]);
+
+    // Бараа/зартай үндсэн ангиллууд — нүүрний ангилал, хайлтын товчинд зөвхөн эдгээрийг онцолно
+    const [productCats, feedCats] = await Promise.all([
+      prisma.product.groupBy({ by: ['category'], where: publicProductWhere(), _count: { _all: true } }).catch(() => []),
+      prisma.feedItem.groupBy({ by: ['category'], where: { status: 'active' }, _count: { _all: true } }).catch(() => []),
+    ]);
+    const activeCategoryCounts = new Map<string, number>();
+    for (const row of [...productCats, ...feedCats]) {
+      const raw = row.category;
+      if (!raw) continue;
+      const root = categoryPathInfo(raw)?.rootKey || normalizeMarketplaceCategory(raw);
+      if (!root || root === 'adult') continue;
+      activeCategoryCounts.set(root, (activeCategoryCounts.get(root) || 0) + row._count._all);
+    }
+    const activeCategoryKeys = [...activeCategoryCounts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
 
     // Map feedItems
     const mappedPosts = feedPosts.map((p) => ({
@@ -212,6 +227,7 @@ async function getHomeData() {
       entities: mappedShops,
       products: mappedProducts,
       heroBanners,
+      activeCategoryKeys,
       sections: sections.filter((s) => s.isActive).sort((a, b) => a.order - b.order),
       sectionMap,
       featuredProducts,
@@ -221,7 +237,7 @@ async function getHomeData() {
   } catch {
     return {
       feedPosts: [], entities: [], products: [],
-      heroBanners: [], sections: [], sectionMap: new Map(),
+      heroBanners: [], activeCategoryKeys: [] as string[], sections: [], sectionMap: new Map(),
       featuredProducts: [], featuredShopsMapped: [], stats: null,
     };
   }
@@ -230,7 +246,7 @@ async function getHomeData() {
 export default async function HomePage() {
   const {
     feedPosts, entities, products,
-    heroBanners, sections, sectionMap,
+    heroBanners, activeCategoryKeys, sections, sectionMap,
     featuredProducts, featuredShopsMapped, stats,
   } = await getHomeData();
   const hasDatabaseConfig = Boolean(process.env.DATABASE_URL);
@@ -248,7 +264,7 @@ export default async function HomePage() {
       case 'hero':
         return <HeroVideoSlider key="hero" banners={heroBanners} />;
       case 'categories':
-        return <CategoryIcons key="categories" />;
+        return <CategoryIcons key="categories" activeKeys={activeCategoryKeys} />;
       case 'featured_products':
         return featuredProducts.length > 0
           ? <PromoSection key="featured_products" products={featuredProducts} title="Онцлох бараа" />
@@ -279,7 +295,7 @@ export default async function HomePage() {
           <>
             {/* Hero → хайлт → итгэлийн тэмдэг → бусад хэсэг (хайлт хамгийн дээр байх ёстой) */}
             {sections.filter((s) => s.key === 'hero').map((s) => renderSection(s.key))}
-            <HeroSearch />
+            <HeroSearch activeKeys={activeCategoryKeys} />
             <TrustBadges />
             {sections.filter((s) => s.key !== 'hero').map((s) => renderSection(s.key))}
             {/* Feed is always shown */}
@@ -289,10 +305,10 @@ export default async function HomePage() {
           <>
             {/* Fallback: original static order */}
             <HeroVideoSlider banners={heroBanners} />
-            <HeroSearch />
+            <HeroSearch activeKeys={activeCategoryKeys} />
             <TrustBadges />
             {hasDatabaseConfig ? <LiveSection /> : null}
-            <CategoryIcons />
+            <CategoryIcons activeKeys={activeCategoryKeys} />
             <SocialFeedSection />
             <FeedPreview posts={feedPosts} />
             <HerderSection />

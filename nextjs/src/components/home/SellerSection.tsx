@@ -10,7 +10,7 @@ export default function SellerSection() {
             Борлуулагч болж орлого олоорой
           </h2>
           <p className="text-[var(--esl-text-secondary)] text-sm mb-6">
-            Бараа share хийж 10-20% комисс аваарай. Бараа нөөц, хүргэлт шаардлагагүй.
+            Бараа хуваалцаж, зарсан бүрээсээ шимтгэл аваарай. Бараа нөөц, хүргэлт шаардлагагүй.
           </p>
           <div className="flex gap-3 justify-center flex-wrap">
             <Link href="/become-affiliate" className="bg-[#E8242C] text-white px-6 py-3 rounded-xl no-underline font-bold text-sm hover:bg-[#c91f26] transition-colors">
