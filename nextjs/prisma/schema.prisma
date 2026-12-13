@@ -55,6 +55,7 @@ model User {
   role      String    @default("buyer") // buyer | seller | affiliate | delivery | admin
   username  String?
   phone      String?
+  phoneVerifiedAt DateTime? // Verify.MN-ээр (хэрэглэгч 144773 руу SMS илгээж) баталгаажсан огноо
   avatar     String?
   otpCode    String?
   otpExpires DateTime?
@@ -2899,6 +2900,27 @@ model PhoneOtp {
 
   @@index([phone, purpose])
   @@map("phone_otps")
+}
+
+// Verify.MN утас баталгаажуулалт — хэрэглэгч өгсөн текстийг 144773 руу SMS-ээр илгээнэ.
+// ref нь callback URL-д орох санамсаргүй таних тэмдэг (Verify.MN callback-д sessionId дамжуулдаггүй).
+model PhoneVerification {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  ref        String    @unique
+  sessionId  String    @unique
+  phone      String
+  purpose    String // register | link
+  userId     String?   @db.ObjectId
+  text       String
+  shortcode  String
+  status     String    @default("PENDING") // PENDING | VERIFIED | EXPIRED | USED
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, purpose])
+  @@map("phone_verifications")
 }
 
 // Хадгалсан хайлт — тохирох шинэ зар гарвал хэрэглэгчид мэдэгдэнэ

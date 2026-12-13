@@ -1,5 +1,6 @@
 'use client';
 
+import PhoneSmsVerify from '@/components/auth/PhoneSmsVerify';
 import { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -49,6 +50,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [otpCode, setOtpCode] = useState('');
+  // Verify.MN: утсаар бүртгүүлэхэд хэрэглэгч 144773 руу SMS илгээж баталгаажуулна.
+  const [verifyPhone, setVerifyPhone] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [role, setRole] = useState('buyer');
   const [loading, setLoading] = useState(false);
@@ -168,7 +171,7 @@ export default function LoginPage() {
     }
   };
 
-  const doRegister = async () => {
+  const doRegister = async (phoneVerificationId?: string) => {
     if (!name || !email || !password) { setError('Нэр, имэйл/утас, нууц үг бөглөнө үү'); return; }
     if (password.length < 6) { setError('Нууц үг дор хаяж 6 тэмдэгт'); return; }
     setLoading(true); setError(''); setSuccess('');
@@ -180,7 +183,7 @@ export default function LoginPage() {
       // Shop wizard path: always register as buyer then complete /become-seller
       const registerRole =
         (redirectTarget || readRedirectTargetFromLocation()) === '/become-seller' ? 'buyer' : role;
-      const data = await AuthAPI.register(name, emailValue, password, registerRole, phone, otpStep ? otpCode.trim() : undefined);
+      const data = await AuthAPI.register(name, emailValue, password, registerRole, phone, otpStep ? otpCode.trim() : undefined, phoneVerificationId);
       if (data.token && data.user) {
         login(data.token, data.user);
         setSuccess('Бүртгэл амжилттай!');
@@ -190,7 +193,13 @@ export default function LoginPage() {
         setLoading(false);
       }
     } catch (e: unknown) {
-      const apiErr = e as { message?: string; status?: number };
+      const apiErr = e as { message?: string; status?: number; data?: Record<string, unknown> };
+      // Утсаар бүртгүүлэхэд Verify.MN баталгаажуулалт шаардлагатай — SMS илгээх заавар гаргана
+      if (apiErr?.status === 428 && apiErr.data?.code === 'PHONE_VERIFY_REQUIRED') {
+        setVerifyPhone(String(apiErr.data.phone || email.trim()));
+        setLoading(false);
+        return;
+      }
       // Утсаар бүртгүүлэхэд SMS код шаардлагатай — код илгээгээд оруулах талбар гаргана
       if (apiErr?.status === 428) {
         const trimmed = email.trim().replace(/[\s-]/g, '').replace(/^\+976/, '');
@@ -210,6 +219,8 @@ export default function LoginPage() {
         return;
       }
       setError(apiErr?.message || (e instanceof Error ? e.message : 'Бүртгэхэд алдаа гарлаа'));
+      // Баталгаажуулалт нэг удаагийнх — алдаа гарвал дахин баталгаажуулах боломж нээнэ.
+      if (phoneVerificationId) setVerifyPhone(null);
       setLoading(false);
     }
   };
@@ -516,7 +527,7 @@ export default function LoginPage() {
                       placeholder="Дор хаяж 6 тэмдэгт"
                       className="w-full rounded-xl px-4 py-3 text-sm outline-none focus:border-brand focus:shadow-[0_0_0_3px_rgba(204,0,0,.12)] transition pr-12"
                       style={{ border: '1.5px solid var(--esl-border)', background: 'var(--esl-bg-card)', color: 'var(--esl-text-primary)' }}
-                      onKeyDown={(e) => e.key === 'Enter' && doRegister()}
+                      onKeyDown={(e) => e.key === 'Enter' && !verifyPhone && doRegister()}
                     />
                     <button
                       type="button"
@@ -551,14 +562,23 @@ export default function LoginPage() {
                       placeholder="6 оронтой код"
                       className="w-full rounded-xl px-4 py-3 text-sm tracking-[0.4em] outline-none"
                       style={{ border: '1.5px solid var(--esl-border)', background: 'var(--esl-bg-card)', color: 'var(--esl-text-primary)' }}
-                      onKeyDown={(e) => e.key === 'Enter' && doRegister()}
+                      onKeyDown={(e) => e.key === 'Enter' && !verifyPhone && doRegister()}
                     />
                   </div>
                 )}
 
+                {verifyPhone && (
+                  <PhoneSmsVerify
+                    phone={verifyPhone}
+                    purpose="register"
+                    onVerified={(id) => { void doRegister(id); }}
+                    onCancel={() => setVerifyPhone(null)}
+                  />
+                )}
+
                 <button
-                  onClick={doRegister}
-                  disabled={loading}
+                  onClick={() => doRegister()}
+                  disabled={loading || Boolean(verifyPhone)}
                   className="w-full bg-brand text-white py-3.5 rounded-xl font-bold text-base border-none cursor-pointer shadow-[0_2px_8px_rgba(204,0,0,.25)] hover:bg-brand-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? 'Бүртгүүлж байна...' : 'Бүртгүүлэх →'}
