@@ -23,5 +23,7 @@ export async function GET(req: NextRequest) {
     createdAt: o.createdAt,
     escrowStatus: o.escrowStatus,
     confirmedByBuyer: !!o.confirmedByBuyer,
+    paymentMethod: o.paymentMethod,
+    buyerPaidAt: o.buyerPaidAt,
   })));
 }

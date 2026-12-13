@@ -232,6 +232,10 @@ export interface Order {
     address?: { district?: string; street?: string; building?: string };
   };
   commissions?: { affiliate?: number };
+  /** 'direct' — худалдан авагч дэлгүүрийн данс/QR руу шууд төлнө */
+  paymentMethod?: string | null;
+  buyerPaidAt?: string | null;
+  paymentConfirmedAt?: string | null;
   createdAt: string;
 }
 

@@ -31,6 +31,8 @@ interface Order {
   createdAt: string;
   escrowStatus?: string | null;
   confirmedByBuyer?: boolean;
+  paymentMethod?: string | null;
+  buyerPaidAt?: string | null;
 }
 
 const ESCROW_LABEL: Record<string, string> = {
@@ -245,6 +247,16 @@ export default function BuyerOrdersPage() {
                         {(o.total || 0).toLocaleString()}₮
                       </span>
                     </div>
+
+                    {o.paymentMethod === 'direct' && o.status === 'pending' && (
+                      <Link
+                        href={`/orders/${o._id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E8242C] py-2.5 text-sm font-semibold text-white no-underline"
+                      >
+                        {o.buyerPaidAt ? '⏳ Дэлгүүр төлбөрийг шалгаж байна' : '💳 Дэлгүүрт төлбөр төлөх'}
+                      </Link>
+                    )}
 
                     {o.escrowStatus && ESCROW_LABEL[o.escrowStatus] && (
                       <p className="mt-3 rounded-xl bg-[var(--esl-bg-section)] p-3 text-xs text-[var(--esl-text-muted)]">

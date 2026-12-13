@@ -45,6 +45,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       return errorJson(`"${order.status}" → "${status}" шилжих боломжгүй`);
     }
 
+    // Шууд төлбөрийн захиалгыг зөвхөн төлбөр баталгаажуулалтаар (/payment confirm_received) баталгаажуулна —
+    // ингэснээр купон, оноо, борлуулагчийн комисс зөв бүртгэгдэнэ
+    if (order.paymentMethod === 'direct' && order.status === 'pending' && status === 'confirmed' && !order.paymentConfirmedAt) {
+      return errorJson('Эхлээд "Төлбөр хүлээн авлаа" гэж баталгаажуулна уу', 409);
+    }
+
     const historyEntry = { status, timestamp: new Date().toISOString(), note: note || undefined };
     const currentHistory = (order.statusHistory as Prisma.JsonArray | null) || [];
 
@@ -75,7 +81,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   try {
     const order = await prisma.order.findUnique({
       where: { id },
-      select: { id: true, orderNumber: true, status: true, statusHistory: true, estimatedMinutes: true, total: true, createdAt: true, items: true },
+      select: { id: true, orderNumber: true, status: true, statusHistory: true, estimatedMinutes: true, total: true, createdAt: true, items: true, paymentMethod: true },
     });
     if (!order) return errorJson('Захиалга олдсонгүй', 404);
     return json(order);

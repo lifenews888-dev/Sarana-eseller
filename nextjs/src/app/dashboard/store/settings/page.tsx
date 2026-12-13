@@ -2,18 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/shared/Toast';
-import { Store, Phone, MapPin, Users, Percent, Building2, CreditCard, Save, Loader2 } from 'lucide-react';
+import ShopPaymentSettings from '@/components/store/ShopPaymentSettings';
+import { Store, Phone, MapPin, Users, Percent, Save, Loader2 } from 'lucide-react';
 
 const API = process.env.NEXT_PUBLIC_API_URL || '';
-
-const BANKS = [
-  { value: 'khan', label: 'Хаан банк' },
-  { value: 'golomt', label: 'Голомт банк' },
-  { value: 'tdb', label: 'ХХБ' },
-  { value: 'state', label: 'Төрийн банк' },
-  { value: 'xac', label: 'Хас банк' },
-  { value: 'bogd', label: 'Богд банк' },
-];
 
 interface Settings {
   name: string;
@@ -193,39 +185,6 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Section 3: Bank Info */}
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
-          <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-4 flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-[#E8242C]" />
-            Банкны мэдээлэл
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-1">Банк</label>
-              <select
-                value={s.bankInfo.bank}
-                onChange={(e) => setS((p) => ({ ...p, bankInfo: { ...p.bankInfo, bank: e.target.value } }))}
-                className={inputCls}
-              >
-                {BANKS.map((b) => (
-                  <option key={b.value} value={b.value}>{b.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-1 flex items-center gap-1">
-                <CreditCard className="w-3.5 h-3.5" /> Дансны дугаар
-              </label>
-              <input
-                value={s.bankInfo.accountNumber}
-                onChange={(e) => setS((p) => ({ ...p, bankInfo: { ...p.bankInfo, accountNumber: e.target.value } }))}
-                placeholder="1234567890"
-                className={inputCls}
-              />
-            </div>
-          </div>
-        </div>
-
         {/* Save */}
         <button
           onClick={handleSave}
@@ -235,6 +194,9 @@ export default function SettingsPage() {
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? 'Хадгалж байна...' : 'Хадгалах'}
         </button>
+
+        {/* Худалдан авагчаас шууд төлбөр авах — тусдаа хадгалагдана */}
+        <ShopPaymentSettings />
       </div>
     </div>
   );

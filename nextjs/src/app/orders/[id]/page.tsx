@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { cn, formatPrice } from '@/lib/utils';
 import EsellerLogo from '@/components/shared/EsellerLogo';
 import { Package, Check, Clock, Truck, ChefHat, ShoppingBag, X, RefreshCw } from 'lucide-react';
+import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
 
 const STEPS = [
   { key: 'pending', label: 'Захиалга өгсөн', icon: ShoppingBag },
@@ -23,6 +24,7 @@ interface OrderData {
   statusHistory?: { status: string; timestamp: string; note?: string }[];
   estimatedMinutes?: number;
   total?: number;
+  paymentMethod?: string | null;
   items?: { name?: string; price?: number; quantity?: number; image?: string }[];
   createdAt: string;
 }
@@ -89,6 +91,9 @@ export default function OrderTrackingPage() {
           <div className="text-center py-20 text-sm text-[var(--esl-text-muted)]">Ачааллаж байна...</div>
         ) : order ? (
           <div className="space-y-6">
+            {/* Шууд төлбөр хүлээгдэж буй бол дэлгүүрийн данс, QR */}
+            {order.status === 'pending' && order.paymentMethod === 'direct' && <DirectPaymentPanel orderId={order.id} />}
+
             {/* Header */}
             <div className="text-center">
               <h1 className="text-xl font-black text-[var(--esl-text-primary)]">Захиалгын явц</h1>
