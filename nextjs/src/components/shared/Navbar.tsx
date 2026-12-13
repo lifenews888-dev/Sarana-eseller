@@ -15,7 +15,7 @@ const NAV_LINKS = [
   { href: '/store', label: 'Дэлгүүр', show: 'hidden sm:inline-flex' },
   { href: '/shops', label: 'Дэлгүүрүүд', show: 'hidden md:inline-flex' },
   { href: '/feed', label: 'Зарын булан', show: 'hidden sm:inline-flex' },
-  { href: '/open-shop', label: 'Дэлгүүр нээх', show: 'hidden lg:inline-flex' },
+  { href: '/open-shop', label: 'Дэлгүүр нээх', show: 'hidden xl:inline-flex' },
 ] as const;
 
 function isActivePath(pathname: string, href: string) {
@@ -59,8 +59,8 @@ export default function Navbar() {
   }
 
   const linkBase = overlay
-    ? 'text-white/70 no-underline text-sm font-semibold px-4 py-2 rounded-lg hover:text-white hover:bg-white/[.07] transition-all'
-    : 'text-[var(--esl-text-secondary)] no-underline text-sm font-semibold px-4 py-2 rounded-lg hover:text-[var(--esl-text-primary)] hover:bg-[var(--esl-bg-hover)] transition-all';
+    ? 'text-white/70 no-underline text-sm font-semibold px-4 py-2 rounded-lg hover:text-white hover:bg-white/[.07] transition-all whitespace-nowrap'
+    : 'text-[var(--esl-text-secondary)] no-underline text-sm font-semibold px-4 py-2 rounded-lg hover:text-[var(--esl-text-primary)] hover:bg-[var(--esl-bg-hover)] transition-all whitespace-nowrap';
 
   const authLink = overlay
     ? 'relative z-10 hidden sm:inline-flex cursor-pointer items-center text-white/85 no-underline text-sm font-semibold px-4 py-2 rounded-lg hover:text-white hover:bg-white/[.07] transition-all'
