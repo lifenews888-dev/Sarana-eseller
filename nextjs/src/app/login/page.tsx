@@ -7,9 +7,9 @@ import { useRouter } from 'next/navigation';
 import { useAuth, roleHome } from '@/lib/auth';
 import { AuthAPI } from '@/lib/api';
 import { safeRelativeRedirect } from '@/lib/safe-redirect';
-import EsellerLogo from '@/components/shared/EsellerLogo';
 import MobileNav from '@/components/shared/MobileNav';
 import { Store, Megaphone, ShoppingBag, Truck, AlertTriangle, CheckCircle, Hand, Rocket, Eye, EyeOff } from 'lucide-react';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 const ROLES = [
   { value: 'seller', icon: Store, label: 'Дэлгүүр эзэн', desc: 'Бараагаа байршуулж зарлуул', badge: '70–85%', color: 'border-green-500/20' },
@@ -246,8 +246,7 @@ export default function LoginPage() {
 
         <div className="relative z-10">
           <Link href="/" className="flex items-center gap-2 no-underline mb-12">
-            <EsellerLogo size={26} />
-            <span className="text-xl font-black" style={{ color: 'var(--esl-text-primary)' }}>eseller<em className="text-brand not-italic">.mn</em></span>
+            <EsellerWordmark size={30} />
           </Link>
 
           <h2 className="text-4xl font-black leading-[1.1] mb-4">
@@ -286,8 +285,7 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <Link href="/" className="flex items-center gap-2 no-underline mb-8 lg:hidden justify-center">
-            <EsellerLogo size={24} />
-            <span className="text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>eseller<em className="text-brand not-italic">.mn</em></span>
+            <EsellerWordmark size={26} />
           </Link>
 
           {/* Tabs */}

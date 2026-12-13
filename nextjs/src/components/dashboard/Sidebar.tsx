@@ -11,13 +11,14 @@ import {
   BarChart3, Users, Gift, CreditCard, Star, PenSquare,
   Megaphone, Palette, Sparkles, Brain, Bot, Wallet,
   Globe, Building2, UserCog, Settings, Bell, ScrollText,
-  ChevronDown, ExternalLink, LogOut, Crown, Zap,
+  ChevronDown, ExternalLink, LogOut, Crown,
   CalendarDays, Clock, Scissors, Shield, Link2, Layers,
   MapPin, BookOpen, PlusCircle, Map, MailOpen, User,
   Construction, Image, FileText, Folder, Download, KeyRound,
   Heart, Home, Car, MessageSquare, Truck, ClipboardList,
 } from 'lucide-react';
 import { ThemeSelector } from '@/components/ui/ThemeToggle';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 // ═══ Icon Map ═══
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -99,14 +100,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
       {/* ═══ Logo ═══ */}
       <div className={`flex items-center h-[56px] border-b border-[var(--esl-border)] shrink-0 ${collapsed ? 'justify-center px-3' : 'px-5'}`}>
         <Link href="/" className="flex items-center gap-2.5 no-underline">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#E8242C] to-[#C41E25] flex items-center justify-center shrink-0">
-            <Zap className="w-4 h-4 text-white" />
-          </div>
-          {!collapsed && (
-            <span className="text-[15px] font-bold tracking-tight text-[var(--esl-text-primary)]">
-              eseller<span className="text-[#E8242C]">.mn</span>
-            </span>
-          )}
+          <EsellerWordmark size={26} showText={!collapsed} />
         </Link>
       </div>
 

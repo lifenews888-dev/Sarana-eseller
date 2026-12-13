@@ -9,10 +9,10 @@ import { useCartStore } from '@/lib/cart';
 import { formatPrice } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import Toast, { useToast } from '@/components/shared/Toast';
-import EsellerLogo from '@/components/shared/EsellerLogo';
 import CouponInput from '@/components/checkout/CouponInput';
 import SafeImage from '@/components/ui/SafeImage';
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
+import EsellerWordmark from '@/components/shared/EsellerWordmark';
 
 /* ═══════════ Constants ═══════════ */
 const DISTRICTS = [
@@ -906,8 +906,7 @@ function Header() {
     <header className="bg-[var(--esl-bg-navbar)] border-b border-[var(--esl-border)] sticky top-0 z-30 backdrop-blur-sm">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
         <Link href="/store" className="flex items-center gap-2">
-          <EsellerLogo size={24} />
-          <span className="font-bold text-[var(--esl-text-primary)] text-sm">eseller.mn</span>
+          <EsellerWordmark size={24} />
         </Link>
         <Link
           href="/store"
