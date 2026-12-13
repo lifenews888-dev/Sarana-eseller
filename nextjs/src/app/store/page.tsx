@@ -232,24 +232,65 @@ function productMatchesStoreCategory(product: Product, activeCategory: string): 
 }
 
 /* ─── Marquee component ─── */
+type MarqueeItem = { id: string; text: string; href?: string; kind?: 'product' | 'shop' | 'listing' };
+
+const KIND_DOT: Record<string, string> = { product: '#059669', shop: '#7C3AED', listing: '#D97706' };
+
+// Сүүлийн шинэ бараа, дэлгүүр, зарыг автоматаар урсгана; үйл явдал байхгүй үед суурь мэдээлэл.
 function AnnouncementMarquee() {
-  const doubled = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
+  const [live, setLive] = useState<MarqueeItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      fetch('/api/activity/recent', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !Array.isArray(j?.items)) return;
+          setLive(j.items as MarqueeItem[]);
+        })
+        .catch(() => {});
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
+
+  const items: MarqueeItem[] = live.length > 0
+    ? [...live, ...MARQUEE_ITEMS.map((text, i) => ({ id: `static-${i}`, text }))]
+    : MARQUEE_ITEMS.map((text, i) => ({ id: `static-${i}`, text }));
+  // Нэг эгнээ ~ 6 сек/зүйл — урт жагсаалт ч ижил хурдтай урсана
+  const duration = Math.max(30, items.length * 6);
+
+  const track = (copy: number) => (
+    <div className="flex shrink-0 min-w-full items-center justify-around" aria-hidden={copy === 1}>
+      {items.map((item) => {
+        const content = (
+          <>
+            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: (item.kind && KIND_DOT[item.kind]) || '#E8242C' }} />
+            {item.text}
+          </>
+        );
+        const cls = 'inline-flex items-center gap-2.5 px-6 text-xs font-medium whitespace-nowrap no-underline';
+        return item.href ? (
+          <Link key={`${copy}-${item.id}`} href={item.href} tabIndex={copy === 1 ? -1 : undefined} className={`${cls} hover:text-[#E8242C]`} style={{ color: 'var(--esl-text-secondary)' }}>{content}</Link>
+        ) : (
+          <span key={`${copy}-${item.id}`} className={cls} style={{ color: 'var(--esl-text-secondary)' }}>{content}</span>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div style={{ background: 'var(--esl-bg-card)', borderBottom: '1px solid var(--esl-border)' }} className="overflow-hidden">
-      <div className="max-w-full py-2.5 relative">
-        <div className="flex animate-marquee whitespace-nowrap">
-          {doubled.map((item, i) => (
-            <span key={i} className="inline-flex items-center gap-3 mx-6 text-xs font-medium" style={{ color: 'var(--esl-text-secondary)' }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E8242C] shrink-0" />
-              {item}
-            </span>
-          ))}
-        </div>
+    <div style={{ background: 'var(--esl-bg-card)', borderBottom: '1px solid var(--esl-border)' }} className="overflow-hidden" aria-label="Сүүлийн шинэчлэлүүд">
+      <div className="py-2.5 flex w-max min-w-full esl-marquee" style={{ animationDuration: `${duration}s` }}>
+        {track(0)}
+        {track(1)}
       </div>
       <style>{`
-        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-        .animate-marquee { animation: marquee 35s linear infinite; }
-        .animate-marquee:hover { animation-play-state: paused; }
+        @keyframes esl-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .esl-marquee { animation: esl-marquee linear infinite; will-change: transform; }
+        .esl-marquee:hover { animation-play-state: paused; }
+        @media (prefers-reduced-motion: reduce) { .esl-marquee { animation: none; } }
       `}</style>
     </div>
   );
