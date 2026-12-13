@@ -348,7 +348,7 @@ export default function ProductModal({ product, onClose, isAffiliate, onShare, o
                   className="w-full h-full object-contain bg-black"
                 />
               ) : (
-                <SafeImage
+                <SafeImage displayWidth={640}
                   src={media[activeImg]?.url || images[0]}
                   alt={product.name}
                   className="w-full h-full object-cover transition-opacity duration-300 cursor-zoom-in"
@@ -428,7 +428,7 @@ export default function ProductModal({ product, onClose, isAffiliate, onShare, o
                       <Play className="w-5 h-5 text-white" fill="white" />
                     </div>
                   ) : (
-                    <SafeImage src={m.url} alt="" className="w-full h-full object-cover" />
+                    <SafeImage displayWidth={640} src={m.url} alt="" className="w-full h-full object-cover" />
                   )}
                 </button>
               ))}
