@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { formatPrice, discountPercent } from '@/lib/utils';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
-import { Heart, ShoppingCart } from 'lucide-react';
+import { Heart, ShoppingCart, Truck } from 'lucide-react';
+import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
 import SafeImage from '@/components/ui/SafeImage';
 
 interface ProductCardProps {
@@ -15,6 +16,8 @@ interface ProductCardProps {
   onClick?: (id: string) => void;
   isWished?: boolean;
   onToggleWish?: (id: string) => void;
+  /** Нэрийн дээрх жижиг мөр — өгөөгүй бол дэлгүүрийн нэр (дэлгүүрийн хуудсанд ангилал) */
+  subtitle?: string;
 }
 
 export default function ProductCard({
@@ -23,6 +26,7 @@ export default function ProductCard({
   onClick,
   isWished,
   onToggleWish,
+  subtitle,
 }: ProductCardProps) {
   const router = useRouter();
   const productId = p._id || p.id || '';
@@ -71,6 +75,7 @@ export default function ProductCard({
     router.push(productHref);
   }, [onClick, productHref, productId, router]);
 
+  const soldOut = typeof p.stock === 'number' && p.stock <= 0;
   const stockInfo = (() => {
     if (!p.stock && p.stock !== 0) return null;
     if (p.stock <= 3) return { text: `Үлдсэн: ${p.stock}`, urgent: true };
@@ -208,9 +213,9 @@ export default function ProductCard({
           aria-label={`${p.name} дэлгэрэнгүй харах`}
           className="mb-2 block w-full flex-1 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-left [font:inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C]/70"
         >
-          {p.store?.name && (
+          {(subtitle || p.store?.name) && (
             <div className="mb-0.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
-              {p.store.name}
+              {subtitle || p.store?.name}
             </div>
           )}
 
@@ -257,6 +262,12 @@ export default function ProductCard({
             </div>
           )}
 
+          {px >= FREE_DELIVERY_THRESHOLD && !soldOut && (
+            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-500 sm:text-[11px]">
+              <Truck className="h-3 w-3" /> Үнэгүй хүргэлт
+            </div>
+          )}
+
           {stockInfo && (
             <div
               className={`mt-0.5 text-[10px] sm:text-[11px] ${stockInfo.urgent ? 'font-semibold text-[#E24B4A]' : ''}`}
@@ -267,25 +278,29 @@ export default function ProductCard({
           )}
         </button>
 
-        {/* Single-row actions — compact, always visible */}
-        <div className="mt-auto flex items-stretch gap-1.5">
-          <button
-            type="button"
-            onClick={handleOpen}
-            aria-label={`${p.name} дэлгэрэнгүй харах`}
-            className="min-w-0 flex-1 cursor-pointer rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-1.5 py-2 text-center text-[10px] font-semibold leading-tight transition hover:border-[#E8242C]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C]/70 sm:text-[11px]"
-            style={{ color: 'var(--esl-text-muted)' }}
-          >
-            Дэлгэрэнгүй
-          </button>
-          {onQuickAdd && (
+        {/* Үйлдэл — бараа дээр дарвал дэлгэрэнгүй нээгдэнэ; товч нь шууд сагсанд нэмнэ */}
+        <div className="mt-auto">
+          {soldOut ? (
+            <div className="rounded-lg border border-[var(--esl-border)] py-2 text-center text-[11px] font-semibold" style={{ color: 'var(--esl-text-muted)' }}>
+              Дууссан
+            </div>
+          ) : onQuickAdd ? (
             <button
               type="button"
               aria-label={`${p.name} сагсанд нэмэх`}
               onClick={() => onQuickAdd(p)}
-              className="flex h-auto w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#E8242C] text-white transition hover:bg-[#D31E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C] active:scale-95 sm:w-11"
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-[#E8242C] py-2 text-[11px] font-bold text-white transition hover:bg-[#D31E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C] active:scale-[.98] sm:text-xs"
             >
-              <ShoppingCart className="h-4 w-4" strokeWidth={2.2} />
+              <ShoppingCart className="h-3.5 w-3.5" strokeWidth={2.2} /> Сагсанд нэмэх
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleOpen}
+              className="w-full cursor-pointer rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] py-2 text-[11px] font-semibold transition hover:border-[#E8242C]/50 sm:text-xs"
+              style={{ color: 'var(--esl-text-secondary)' }}
+            >
+              Дэлгэрэнгүй
             </button>
           )}
         </div>

@@ -24,6 +24,20 @@ import SafeImage from '@/components/ui/SafeImage';
 import { useToast } from '@/components/shared/Toast';
 import { useCartStore } from '@/lib/cart';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
+import { categoryPathInfo, categoryLabel } from '@/lib/marketplaceCategories';
+import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+
+/** Ангиллын түлхүүрийг ойлгомжтой нэр болгоно: "beauty-health-арьс-арчилгаа" → "Гоо сайхан › Арьс арчилгаа" */
+function readableCategory(product: { categoryRef?: { name: string } | null; category?: string | null }): string {
+  if (product.categoryRef?.name) return product.categoryRef.name;
+  const v = product.category;
+  if (!v) return '';
+  const path = categoryPathInfo(v);
+  const segs = (path?.segments || []) as { label?: string }[];
+  if (segs.length > 0) return segs.map((s) => s.label).filter(Boolean).join(' › ');
+  const label = categoryLabel(v);
+  return label === 'Ангилалгүй' ? '' : label;
+}
 
 export type DetailProduct = Product & {
   media?: MediaItem[];
@@ -38,6 +52,8 @@ export type DetailProduct = Product & {
     phone?: string | null;
     shops?: { id: string; name?: string }[];
   } | null;
+  sellerShop?: { slug: string; name: string; logo: string | null; productCount: number; joinedAt: string; verified: boolean } | null;
+  purchase?: { escrow: boolean; direct: boolean };
 };
 
 interface ProductDetailClientProps {
@@ -209,10 +225,10 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
           <Link href="/" className="no-underline hover:text-[var(--esl-text-primary)]">Нүүр</Link>
           <span>›</span>
           <Link href="/store" className="no-underline hover:text-[var(--esl-text-primary)]">Дэлгүүр</Link>
-          {product.categoryRef?.name && (
+          {readableCategory(product) && (
             <>
               <span>›</span>
-              <span className="truncate">{product.categoryRef.name}</span>
+              <span className="truncate">{readableCategory(product)}</span>
             </>
           )}
           <span>›</span>
@@ -493,14 +509,40 @@ function SellerCard({
   contactHref: string | null;
   accent: string;
 }) {
+  const shop = product.sellerShop;
+  if (shop) {
+    const year = new Date(shop.joinedAt).getFullYear();
+    return (
+      <Link
+        href={`/s/${shop.slug}`}
+        className="group flex items-center gap-3 rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-3.5 no-underline transition hover:border-[#E8242C]/50 sm:p-4"
+      >
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--esl-border)] bg-white">
+          {shop.logo ? (
+            <SafeImage src={shop.logo} alt={shop.name} className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-lg font-black" style={{ color: accent }}>{shop.name[0]?.toUpperCase()}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-[var(--esl-text-primary)]">
+            {shop.name}
+            {shop.verified && <ShieldCheck size={14} className="shrink-0 text-emerald-500" aria-label="Баталгаажсан" />}
+          </p>
+          <p className="text-xs text-[var(--esl-text-muted)]">
+            {shop.productCount} бараа{Number.isFinite(year) ? ` · ${year} оноос` : ''}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-lg border border-[var(--esl-border)] px-3 py-1.5 text-xs font-semibold text-[var(--esl-text-primary)] group-hover:border-[#E8242C]/50">
+          Дэлгүүр үзэх
+        </span>
+      </Link>
+    );
+  }
+
   const name = product.shop?.name || product.user?.name || product.store?.name;
   if (!name && !product.user) return null;
   const display = name || 'Борлуулагч';
-  const sub = product.user?.phone
-    ? product.user.phone
-    : product.shop?.name
-      ? 'Дэлгүүр'
-      : 'Борлуулагч';
 
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-3.5 sm:p-4">
@@ -512,7 +554,7 @@ function SellerCard({
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[var(--esl-text-primary)]">{display}</p>
-        <p className="text-xs text-[var(--esl-text-muted)]">{sub}</p>
+        <p className="text-xs text-[var(--esl-text-muted)]">{product.shop?.name ? 'Дэлгүүр' : 'Борлуулагч'}</p>
       </div>
       {contactHref ? (
         <a
@@ -577,14 +619,17 @@ function InfoStrip({
   );
 }
 
-function TrustBadges({ accent }: { accent: string }) {
+function TrustBadges({ accent, purchase }: { accent: string; purchase?: { escrow: boolean; direct: boolean } }) {
+  // Зөвхөн бодитоор ажиллаж буй баталгааг харуулна
+  const badges = [
+    purchase?.escrow ? { icon: <ShieldCheck size={14} />, text: 'QPay · дундын данс' } : null,
+    purchase?.escrow ? { icon: <Package size={14} />, text: '72 цагт буцаалт хүсэх' } : null,
+    !purchase?.escrow && purchase?.direct ? { icon: <ShieldCheck size={14} />, text: 'Дэлгүүрт шууд төлнө' } : null,
+    { icon: <Truck size={14} />, text: 'Хүргэлттэй' },
+  ].filter(Boolean) as { icon: React.ReactNode; text: string }[];
   return (
     <div className="flex flex-wrap gap-2">
-      {[
-        { icon: <ShieldCheck size={14} />, text: 'QPay аюулгүй' },
-        { icon: <Truck size={14} />, text: 'Хүргэлттэй' },
-        { icon: <Package size={14} />, text: 'Баталгаа' },
-      ].map((b) => (
+      {badges.map((b) => (
         <span
           key={b.text}
           className="inline-flex items-center gap-1.5 rounded-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-2.5 py-1 text-[11px] font-semibold text-[var(--esl-text-secondary)]"
@@ -609,18 +654,19 @@ function StoreLayout({ product, price, hasDiscount, discount, config }: {
 }) {
   const chips = [
     { label: config.badge, color: config.color },
-    ...(product.categoryRef?.name || product.category
-      ? [{ label: product.categoryRef?.name || product.category || '', outline: true }]
+    ...(readableCategory(product)
+      ? [{ label: readableCategory(product), outline: true }]
       : []),
   ];
 
   const info: { icon: React.ReactNode; label: string; value: string }[] = [];
+  // Захиалгын үнэд бодогдох бодит дүрэм (order-pricing) — "Үнэгүй" гэж худал бичихгүй
   info.push({
     icon: <Truck size={16} />,
     label: 'Хүргэлт',
-    value: product.deliveryFee
-      ? formatPrice(product.deliveryFee)
-      : 'Үнэгүй',
+    value: price >= FREE_DELIVERY_THRESHOLD
+      ? 'Үнэгүй'
+      : `${formatPrice(DELIVERY_FEE)} · ${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш үнэгүй`,
   });
   if (product.estimatedMins) {
     info.push({
@@ -658,7 +704,7 @@ function StoreLayout({ product, price, hasDiscount, discount, config }: {
       />
       <InfoStrip items={info} />
       <DescriptionCard text={product.description} accent={config.color} />
-      <TrustBadges accent={config.color} />
+      <TrustBadges accent={config.color} purchase={product.purchase} />
       <div className="hidden sm:block">
         <AddToCartButton product={product} label="Сагсанд нэмэх" buyNow />
       </div>
@@ -958,7 +1004,7 @@ function DigitalLayout({ product, price, config }: {
       <PriceBlock price={price} accent={config.color} subtitle="Дижитал бүтээгдэхүүн · шууд татах" />
       <InfoStrip items={info} />
       <DescriptionCard text={product.description} accent={config.color} />
-      <TrustBadges accent={config.color} />
+      <TrustBadges accent={config.color} purchase={product.purchase} />
       <div className="hidden sm:block">
         <AddToCartButton product={product} label={config.primaryCta} />
       </div>

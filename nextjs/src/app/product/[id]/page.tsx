@@ -5,8 +5,11 @@ import ProductDetailClient, { type DetailProduct } from '@/components/product/Pr
 import type { Product } from '@/lib/api';
 import type { Metadata } from 'next';
 import { DEMO_PRODUCTS } from '@/lib/utils';
-import { getSafeImageList, getSafeImageUrl } from '@/lib/image-url';
+import { getSafeImageList, getSafeImageUrl, publicImageOrNull } from '@/lib/image-url';
 import { filterPublicLaunchProducts, isPublicLaunchProduct, publicProductWhere } from '@/lib/product-visibility';
+import { shopProductWhere } from '@/lib/shop-products';
+import { storefrontPaymentFacts } from '@/lib/storefront-public';
+import { isDemoMode } from '@/lib/payment/qpay';
 
 type DemoProduct = (typeof DEMO_PRODUCTS)[number] & { images?: string[] };
 
@@ -181,8 +184,27 @@ export default async function ProductPage({ params }: Props) {
     product.user?.shops?.[0]?.id ||
     null;
 
+  // Худалдагч дэлгүүрийн нийтийн мэдээлэл (лого, холбоос, барааны тоо) — итгэл төрүүлэх карт
+  const sellerShopRecord = resolvedShopId
+    ? await prisma.shop.findUnique({ where: { id: resolvedShopId } }).catch(() => null)
+    : null;
+  const sellerShop = sellerShopRecord && !sellerShopRecord.isBlocked
+    ? {
+        slug: sellerShopRecord.storefrontSlug || sellerShopRecord.slug,
+        name: sellerShopRecord.name,
+        logo: publicImageOrNull((sellerShopRecord.storefrontConfig as Record<string, unknown> | null)?.logoUrl) || publicImageOrNull(sellerShopRecord.logo),
+        productCount: await prisma.product.count({ where: await shopProductWhere(sellerShopRecord) }).catch(() => 0),
+        joinedAt: sellerShopRecord.createdAt.toISOString(),
+        verified: sellerShopRecord.locationStatus === 'verified',
+      }
+    : null;
+  const facts = sellerShopRecord ? storefrontPaymentFacts(sellerShopRecord) : { escrow: !isDemoMode(), bank: false, qpayQr: false, ebarimt: false };
+  const purchase = { escrow: facts.escrow, direct: facts.bank || facts.qpayQr };
+
   const safeImages = getSafeImageList(product.images);
   const clientProduct = {
+    sellerShop,
+    purchase,
     ...product,
     _id: product.id,
     affiliateCommission: undefined,
