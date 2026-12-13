@@ -384,20 +384,44 @@ export default function StorePage() {
 
   useEffect(() => {
     cart.load(); setWishlist(loadWL());
-    (async () => {
+    let cancelled = false;
+
+    // Хүсэлт бүр хугацаатай: нэг API удаан/гацсан ч бүхэл каталог skeleton дээр гацахгүй.
+    const getJson = async (url: string, ms = 12_000) => {
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), ms);
       try {
-        const [pr, sv] = await Promise.allSettled([
-          // Try Next.js marketplace API first (DB direct), then backend API
-          fetch('/api/marketplace').then(r => r.json()).then(d => d.data?.items?.length ? { products: d.data.items } : null)
-            .then(r => r || fetch('/api/products?limit=60').then(res => res.json()).then(d => ({ products: d.data?.products || d.products || [] }))),
-          fetch('/api/services?shopId=all').then(r => r.json()).catch(() => ({ data: [] })),
-        ]);
-        // Зохиомол (demo) бараа харуулахгүй — бодит бараа байхгүй бол хоосон төлөв гарна.
-        setProducts(normalizeProducts(pr.status === 'fulfilled' && pr.value.products?.length ? pr.value.products : []));
-        setServices(sv.status === 'fulfilled' && Array.isArray(sv.value?.data) ? sv.value.data : []);
-      } catch { setProducts([]); setServices([]); }
-      finally { setLoading(false); }
-    })();
+        const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+
+    const loadProducts = async (): Promise<unknown[]> => {
+      try {
+        const d = await getJson('/api/marketplace');
+        if (Array.isArray(d?.data?.items) && d.data.items.length) return d.data.items;
+      } catch { /* дараагийн эх сурвалж руу */ }
+      try {
+        const d = await getJson('/api/products?limit=60');
+        return d?.data?.products || d?.products || [];
+      } catch { return []; }
+    };
+
+    // Зохиомол (demo) бараа харуулахгүй — бодит бараа байхгүй бол хоосон төлөв гарна.
+    // Бараа ирмэгц шууд харуулна; үйлчилгээ тусдаа ачаалагдаж, барааг хүлээлгэхгүй.
+    loadProducts().then((rows) => {
+      if (cancelled) return;
+      setProducts(normalizeProducts(rows as Parameters<typeof normalizeProducts>[0]));
+      setLoading(false);
+    });
+    getJson('/api/services?shopId=all')
+      .then((d) => { if (!cancelled) setServices(Array.isArray(d?.data) ? d.data : []); })
+      .catch(() => { if (!cancelled) setServices([]); });
+
+    return () => { cancelled = true; };
   }, []); // eslint-disable-line
 
   useEffect(() => {
