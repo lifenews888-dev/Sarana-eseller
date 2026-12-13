@@ -24,7 +24,7 @@ interface BannerData {
 const FALLBACK_SLIDES: BannerData[] = [
   {
     id: 'f1', badge: 'eseller.mn', title: 'Монголын дэлгүүрүүд нэг дор',
-    subtitle: 'Бараа хайж, харьцуулж, QPay-ээр аюулгүй төлөөрэй',
+    subtitle: 'Бараа хайж, харьцуулж, дэлгүүрээс шууд захиалаарай',
     buttonText: 'Бараа үзэх', buttonLink: '/store',
     color: '#E8242C', gradient: 'from-[#0d1b2e] to-[#1a3a5c]',
   },
@@ -36,8 +36,8 @@ const FALLBACK_SLIDES: BannerData[] = [
   },
   {
     id: 'f4', badge: 'Борлуулагч', title: 'Share хийж орлого ол',
-    subtitle: '10-20% комисс · QR код + богино линк',
-    buttonText: 'Эхлэх', buttonLink: '/become-seller',
+    subtitle: 'Бараа хуваалцаж, зарсан бүрээсээ шимтгэл ав',
+    buttonText: 'Эхлэх', buttonLink: '/become-affiliate',
     color: '#534AB7', gradient: 'from-[#1a0d2e] to-[#2d1a5c]',
   },
 ];

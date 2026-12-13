@@ -312,7 +312,7 @@ export default async function HomePage() {
 function TrustBadges() {
   // Зөвхөн бодитоор ажиллаж буй зүйлсийг амлана (хүргэлт/буцаалтын бодлого батлагдаагүй).
   const badges = [
-    { icon: <Lock className="w-5 h-5 text-[var(--esl-accent,#E8242C)]" />, text: 'QPay аюулгүй төлбөр' },
+    { icon: <Lock className="w-5 h-5 text-[var(--esl-accent,#E8242C)]" />, text: 'Дэлгүүрт шууд төлбөр' },
     { icon: <Megaphone className="w-5 h-5 text-[var(--esl-accent,#E8242C)]" />, text: 'Үнэгүй зар байршуулах' },
     { icon: <Store className="w-5 h-5 text-[var(--esl-accent,#E8242C)]" />, text: 'Олон дэлгүүр нэг дор' },
   ];

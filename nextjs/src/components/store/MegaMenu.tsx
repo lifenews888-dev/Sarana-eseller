@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -61,15 +61,26 @@ const UNIFIED_CATEGORIES = MARKETPLACE_CATEGORIES.map((category) => ({
   Icon: ICON_MAP[category.icon] || Package,
 }));
 
-const FEATURED_SHOPS = [
-  { name: 'FashionMN', emoji: '👗', slug: 'fashionmn', type: 'product' },
-  { name: 'TechUB', emoji: '📱', slug: 'techub', type: 'product' },
-  { name: 'Sarana Salon', emoji: '💇', slug: 'demo-salon', type: 'service' },
-  { name: 'BeautyMN', emoji: '💄', slug: 'beautymn', type: 'product' },
-];
+// Онцлох дэлгүүрүүдийг бодит өгөгдлөөс авна (өмнө нь байхгүй демо дэлгүүрүүд хатуу бичигдсэн байв).
+type FeaturedShop = { name: string; href: string; logo?: string | null; type?: string };
 
 export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType }: MegaMenuProps) {
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
+  const [featuredShops, setFeaturedShops] = useState<FeaturedShop[]>([]);
+
+  useEffect(() => {
+    if (!open || featuredShops.length > 0) return;
+    let cancelled = false;
+    fetch('/api/stores?page=1&limit=4', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const rows = (j?.data?.stores ?? j?.stores ?? []) as Array<{ name?: string; href?: string; logo?: string | null; type?: string }>;
+        if (cancelled || !Array.isArray(rows)) return;
+        setFeaturedShops(rows.filter((r) => r.name && r.href).slice(0, 4).map((r) => ({ name: r.name!, href: r.href!, logo: r.logo, type: r.type })));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [open, featuredShops.length]);
 
   const handleCategory = (key: string) => {
     onSelectCategory(key);
@@ -137,7 +148,6 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
                             {subcategoryPreview(cat, 3)}
                           </div>
                         </div>
-                        {cat.count ? <span className="text-[10px] text-[var(--esl-text-muted)] font-medium">{cat.count}+</span> : null}
                         <ChevronRight className="w-3.5 h-3.5 text-[var(--esl-text-muted)] group-hover:text-[#E8242C] transition-colors" />
                       </button>
                     ))}
@@ -152,51 +162,58 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
 
                 {/* ═══ RIGHT COLUMN — Featured + Promo ═══ */}
                 <div className="col-span-4 space-y-5">
-                  {/* Promo banner */}
+                  {/* Дэлгүүр нээх урилга (бодит санал; хатуу хямдралын хувь амлахгүй) */}
                   <div className="bg-gradient-to-br from-[#E8242C] to-[#8B0000] rounded-2xl p-5 text-white relative overflow-hidden">
                     <div className="absolute top-[-20px] right-[-20px] w-24 h-24 rounded-full bg-white/10" />
                     <div className="relative z-10">
                       <div className="flex items-center gap-1.5 mb-2">
                         <Zap className="w-4 h-4 text-yellow-300" />
-                        <span className="text-xs font-bold text-yellow-300 uppercase tracking-wider">Онцлох</span>
+                        <span className="text-xs font-bold text-yellow-300 uppercase tracking-wider">Дэлгүүр эзэдэд</span>
                       </div>
-                      <h4 className="text-base font-black mb-1">Шинэ хямдрал!</h4>
-                      <p className="text-xs text-white/70 mb-3">50% хүртэл хямдрал бүх ангилалд</p>
-                      <button
-                        onClick={() => { onSelectCategory('all'); onClose(); }}
-                        className="bg-[var(--esl-bg-card)] text-[#E8242C] text-xs font-bold px-4 py-2 rounded-lg border-none cursor-pointer hover:bg-white/90 transition"
+                      <h4 className="text-base font-black mb-1">Дэлгүүрээ онлайн нээ</h4>
+                      <p className="text-xs text-white/70 mb-3">Үнэгүй багцаар эхэлж, төлбөрөө өөрийн дансаар шууд ав.</p>
+                      <Link
+                        href="/become-seller"
+                        onClick={onClose}
+                        className="inline-block bg-white text-[#E8242C] text-xs font-bold px-4 py-2 rounded-lg no-underline hover:bg-white/90 transition"
                       >
-                        Үзэх →
-                      </button>
+                        Дэлгүүр нээх →
+                      </Link>
                     </div>
                   </div>
 
-                  {/* Featured shops */}
+                  {/* Featured shops — бодит дэлгүүрүүд */}
+                  {featuredShops.length > 0 && (
                   <div>
                     <div className="flex items-center gap-2 mb-3">
                       <Star className="w-4 h-4 text-amber-500" />
-                      <h3 className="text-sm font-bold text-[var(--esl-text-primary)] uppercase tracking-wider">Онцлох дэлгүүрүүд</h3>
+                      <h3 className="text-sm font-bold text-[var(--esl-text-primary)] uppercase tracking-wider">Дэлгүүрүүд</h3>
                     </div>
                     <div className="space-y-2">
-                      {FEATURED_SHOPS.map((shop) => (
+                      {featuredShops.map((shop) => (
                         <Link
-                          key={shop.slug}
-                          href={shop.type === 'service' ? `/s/${shop.slug}` : `/u/${shop.slug}`}
+                          key={shop.href}
+                          href={shop.href}
                           onClick={onClose}
                           className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--esl-bg-section)] transition no-underline group"
                         >
-                          <div className="w-9 h-9 rounded-lg bg-[var(--esl-bg-section)] flex items-center justify-center text-lg group-hover:scale-105 transition-transform">
-                            {shop.emoji}
+                          <div className="w-9 h-9 rounded-lg bg-[var(--esl-bg-section)] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform">
+                            {shop.logo ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={shop.logo} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <Package className="w-4 h-4 text-[var(--esl-text-muted)]" />
+                            )}
                           </div>
-                          <div className="flex-1">
-                            <div className="text-sm font-semibold text-[var(--esl-text-primary)]">{shop.name}</div>
-                            <div className="text-[10px] text-[var(--esl-text-muted)]">{shop.type === 'service' ? 'Үйлчилгээ' : 'Дэлгүүр'}</div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-semibold text-[var(--esl-text-primary)] truncate">{shop.name}</div>
                           </div>
                           <ChevronRight className="w-3.5 h-3.5 text-[var(--esl-text-muted)]" />
                         </Link>
                       ))}
                     </div>
                   </div>
+                  )}
 
                   {/* All shops link */}
                   <Link href="/shops" onClick={onClose}
