@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
       ...(body.isActive !== undefined && { isActive: body.isActive }),
     },
   });
+  revalidatePath('/');
   return NextResponse.json(banner);
 }
 
@@ -46,6 +48,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
 
   const { id } = await ctx.params;
   await prisma.heroBanner.delete({ where: { id } });
+  revalidatePath('/');
   return NextResponse.json({ success: true });
 }
 
@@ -63,5 +66,6 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       ...(body.isActive !== undefined && { isActive: body.isActive }),
     },
   });
+  revalidatePath('/');
   return NextResponse.json(banner);
 }

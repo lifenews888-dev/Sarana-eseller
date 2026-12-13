@@ -32,7 +32,7 @@ export default function BannerSlot({ slot, className }: { slot: string; classNam
   const [banners, setBanners] = useState<BannerData[]>(DEMO_BANNERS[slot] || []);
 
   useEffect(() => {
-    fetch(`/api/banners/slot/${slot}`)
+    fetch(`/api/banners/slot/${slot}`, { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         const rows = Array.isArray(data) ? data : data?.data;

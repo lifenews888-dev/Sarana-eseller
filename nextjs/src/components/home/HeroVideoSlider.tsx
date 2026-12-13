@@ -45,8 +45,24 @@ const FALLBACK_SLIDES: BannerData[] = [
 const DURATION = 5000;
 
 export default function HeroVideoSlider({ banners }: { banners?: BannerData[] }) {
-  const slides = banners && banners.length > 0 ? banners : FALLBACK_SLIDES;
+  // Серверээс ирсэн (ISR/router cache-д хадгалагдсан байж болох) баннерыг эхэлж харуулаад,
+  // клиент дээр шинэчилсэн жагсаалтыг no-store-оор уншиж солино. Ингэснээр нэвтэрсний
+  // дараах soft navigation эсвэл хуучирсан ISR хуудсанд зураггүй слайд үлдэхгүй.
+  const [liveBanners, setLiveBanners] = useState<BannerData[] | undefined>(banners);
   const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/homepage/hero', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (cancelled || !Array.isArray(rows)) return;
+        setLiveBanners(rows as BannerData[]);
+        setCurrent((c) => (c < Math.max(rows.length, 1) ? c : 0));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  const slides = liveBanners && liveBanners.length > 0 ? liveBanners : FALLBACK_SLIDES;
   const [progress, setProgress] = useState(0);
   const [videoPaused, setVideoPaused] = useState(false);
   const [videoError, setVideoError] = useState<Record<number, boolean>>({});
@@ -96,7 +112,8 @@ export default function HeroVideoSlider({ banners }: { banners?: BannerData[] })
 
   const togglePlay = () => setVideoPaused((p) => !p);
 
-  const slide = slides[current];
+  // Баннерын тоо клиент талд өөрчлөгдсөн ч индекс хэтрэхгүй
+  const slide = slides[current] ?? slides[0];
   const slideColor = slide.color || '#E8242C';
 
   return (
@@ -127,7 +144,7 @@ export default function HeroVideoSlider({ banners }: { banners?: BannerData[] })
 
           {/* Image fallback (when no video or video error) */}
           {(!s.videoUrl || videoError[i]) && s.imageUrl && (
-            <SafeImage src={s.imageUrl} alt={s.title} className="absolute inset-0 w-full h-full object-cover" />
+            <SafeImage src={s.imageUrl} alt={s.title} loading="eager" className="absolute inset-0 w-full h-full object-cover" />
           )}
 
           {/* Dark overlay */}

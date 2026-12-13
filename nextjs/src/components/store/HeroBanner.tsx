@@ -54,7 +54,7 @@ export default function HeroBanner({ onSearch }: { onSearch: () => void }) {
 
   // Try fetch from API, fallback to demo
   useEffect(() => {
-    fetch('/api/banners/slot/HERO')
+    fetch('/api/banners/slot/HERO', { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         const rows = Array.isArray(data) ? data : data?.data;

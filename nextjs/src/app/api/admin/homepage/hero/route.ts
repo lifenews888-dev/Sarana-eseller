@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
@@ -44,5 +45,6 @@ export async function POST(req: NextRequest) {
       isActive: body.isActive ?? true,
     },
   });
+  revalidatePath('/');
   return NextResponse.json(banner, { status: 201 });
 }
