@@ -296,7 +296,7 @@ export default function StorefrontClient({ shop, products, totalProducts, paymen
       {show('about') && (
         <section className="max-w-6xl mx-auto px-6 py-12 border-t" style={{ borderColor: 'var(--esl-border)' }}>
           <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--esl-text-primary)' }}>Худалдан авалтын баталгаа</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
             {guarantees.map(({ icon: Icon, title, text }) => (
               <div key={title} className="rounded-xl p-5 border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
                 <Icon className="w-5 h-5 mb-3" style={{ color: primaryColor }} />
