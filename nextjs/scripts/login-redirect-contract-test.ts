@@ -159,7 +159,7 @@ function main() {
     },
     {
       label: 'dan callback issues session',
-      ok: danCallbackSource.includes('jwt.sign(') &&
+      ok: danCallbackSource.includes('signToken(') &&
         danCallbackSource.includes("redirectUrl.hash = `google_auth=") &&
         danCallbackSource.includes("response.cookies.set('auth-token', token"),
       detail: 'DAN callback hands a JWT to the client and middleware',
@@ -182,10 +182,10 @@ function main() {
       detail: 'dashboard auth redirects keep tabs and filters after login',
     },
     {
-      label: 'start selling preserves product',
-      ok: startSellingSource.includes('const returnTo = `/product/${productId}`') &&
-        startSellingSource.includes('router.push(`/login?redirect=${encodeURIComponent(returnTo)}`)'),
-      detail: 'affiliate start login returns to the product detail page',
+      label: 'start selling affiliate only',
+      ok: startSellingSource.includes('canSeeAffiliateSalesTools(user?.role)') &&
+        startSellingSource.includes('if (!canStartSelling) return null;'),
+      detail: 'start selling is shown only to logged-in affiliate roles',
     },
     {
       label: 'checkout login preserves checkout',
