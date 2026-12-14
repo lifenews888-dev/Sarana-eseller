@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     if (new Date() > resetToken.expiresAt) return fail('Линкийн хугацаа дууссан', 400);
 
     // Линкийг нэг л удаа ашиглана (зэрэг хүсэлтэд давхар хэрэглэгдэхгүй)
-    const claimed = await prisma.passwordResetToken.updateMany({ where: { token, usedAt: null }, data: { usedAt: new Date() } });
+    const claimed = await prisma.passwordResetToken.updateMany({ where: { token, OR: [{ usedAt: null }, { usedAt: { isSet: false } }] }, data: { usedAt: new Date() } });
     if (claimed.count === 0) return fail('Энэ линк аль хэдийн ашиглагдсан', 400);
 
     // Hash new password

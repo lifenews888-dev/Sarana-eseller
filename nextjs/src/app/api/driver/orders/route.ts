@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (type === 'available') {
     // Orders ready for driver pickup
     const orders = await prisma.order.findMany({
-      where: { status: 'ready', driverId: null },
+      where: { status: 'ready', OR: [{ driverId: null }, { driverId: { isSet: false } }] },
       orderBy: { createdAt: 'asc' },
       take: 20,
     });

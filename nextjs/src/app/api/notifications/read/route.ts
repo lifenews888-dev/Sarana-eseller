@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     : null;
 
   const result = await prisma.userNotification.updateMany({
-    where: { userId: auth.id, readAt: null, ...(ids ? { id: { in: ids } } : {}) },
+    where: { userId: auth.id, OR: [{ readAt: null }, { readAt: { isSet: false } }], ...(ids ? { id: { in: ids } } : {}) },
     data: { readAt: new Date() },
   });
   return json({ updated: result.count });

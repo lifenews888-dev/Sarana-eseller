@@ -48,7 +48,7 @@ export async function consumeMobileAuthCode(code: string): Promise<string | null
   const row = await prisma.authHandoff.findUnique({ where: { codeHash: hash(code) } });
   if (!row || row.usedAt || row.expiresAt < new Date()) return null;
   const updated = await prisma.authHandoff.updateMany({
-    where: { id: row.id, usedAt: null },
+    where: { id: row.id, OR: [{ usedAt: null }, { usedAt: { isSet: false } }] },
     data: { usedAt: new Date() },
   });
   return updated.count === 1 ? row.userId : null;
