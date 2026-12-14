@@ -6,7 +6,7 @@ import { useToast } from '@/components/shared/Toast';
 import ImageUpload from '@/components/shared/ImageUpload';
 import SafeImage from '@/components/ui/SafeImage';
 import {
-  Palette, Store, Smartphone, Search, Image as ImageIcon, Megaphone,
+  Palette, Store, Smartphone, Search, Image as ImageIcon, Megaphone, HelpCircle, Sparkles,
   Phone, Save,
 } from 'lucide-react';
 
@@ -33,6 +33,10 @@ interface StoreConfig {
   metaDescription: string;
   siteTheme: 'light' | 'brand';
   heroMode: 'auto' | 'products' | 'cover';
+  policyDelivery: string;
+  policyPayment: string;
+  policyService: string;
+  faqs: { q: string; a: string }[];
 }
 
 type ServerConfig = Record<string, unknown> & {
@@ -70,6 +74,10 @@ const DEFAULT_CONFIG: StoreConfig = {
   metaDescription: '',
   siteTheme: 'light',
   heroMode: 'auto',
+  policyDelivery: '',
+  policyPayment: '',
+  policyService: '',
+  faqs: [],
 };
 
 
@@ -79,7 +87,7 @@ export default function StoreSettingsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [config, setConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
-  const [activeTab, setActiveTab] = useState<'general' | 'storefront' | 'social' | 'seo'>('storefront');
+  const [activeTab, setActiveTab] = useState<'general' | 'storefront' | 'terms' | 'social' | 'seo'>('storefront');
 
   const [slug, setSlug] = useState('');
   const [saving, setSaving] = useState(false);
@@ -122,6 +130,10 @@ export default function StoreSettingsPage() {
           metaDescription: str(c.metaDescription),
           siteTheme: c.siteTheme === 'brand' ? 'brand' : 'light',
           heroMode: c.heroMode === 'products' || c.heroMode === 'cover' ? c.heroMode : 'auto',
+          policyDelivery: str((c.policies as Record<string, unknown> | undefined)?.delivery),
+          policyPayment: str((c.policies as Record<string, unknown> | undefined)?.payment),
+          policyService: str((c.policies as Record<string, unknown> | undefined)?.service),
+          faqs: Array.isArray(c.faqs) ? (c.faqs as { q?: unknown; a?: unknown }[]).map((f) => ({ q: str(f?.q), a: str(f?.a) })) : [],
         });
         setLoaded(true);
       })
@@ -154,6 +166,8 @@ export default function StoreSettingsPage() {
             metaDescription: config.metaDescription,
             siteTheme: config.siteTheme,
             heroMode: config.heroMode === 'auto' ? null : config.heroMode,
+            policies: { delivery: config.policyDelivery.trim(), payment: config.policyPayment.trim(), service: config.policyService.trim() },
+            faqs: config.faqs.map((f) => ({ q: f.q.trim(), a: f.a.trim() })).filter((f) => f.q && f.a).slice(0, 12),
           },
         }),
       });
@@ -171,9 +185,47 @@ export default function StoreSettingsPage() {
     setConfig((prev) => ({ ...prev, [key]: value }));
   };
 
+  // ── AI-аар сайтын дизайн санал болгох ──
+  type Suggestion = { heroTitle: string; heroSubtitle: string; description: string; announcement: string; ctaText: string; primaryColor: string | null; faqs: { q: string; a: string }[] };
+  const [aiBrief, setAiBrief] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiSug, setAiSug] = useState<Suggestion | null>(null);
+  const [aiPick, setAiPick] = useState<Record<string, boolean>>({});
+  const runAiDesign = async () => {
+    setAiBusy(true);
+    try {
+      const r = await fetch('/api/ai/site-design', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ brief: aiBrief }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.suggestion) throw new Error(d.error || 'AI санал гаргаж чадсангүй');
+      const sug = d.suggestion as Suggestion;
+      setAiSug(sug);
+      setAiPick({ heroTitle: !!sug.heroTitle, heroSubtitle: !!sug.heroSubtitle, description: !!sug.description, announcement: !!sug.announcement, ctaText: !!sug.ctaText, primaryColor: !!sug.primaryColor, faqs: sug.faqs.length > 0 });
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'AI алдаа', 'error');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+  const applyAi = () => {
+    if (!aiSug) return;
+    setConfig((prev) => ({
+      ...prev,
+      ...(aiPick.heroTitle ? { heroTitle: aiSug.heroTitle } : {}),
+      ...(aiPick.heroSubtitle ? { heroSubtitle: aiSug.heroSubtitle } : {}),
+      ...(aiPick.description ? { storeDescription: aiSug.description } : {}),
+      ...(aiPick.announcement ? { announcement: aiSug.announcement, showAnnouncement: true } : {}),
+      ...(aiPick.ctaText ? { heroCTA: aiSug.ctaText } : {}),
+      ...(aiPick.primaryColor && aiSug.primaryColor ? { primaryColor: aiSug.primaryColor } : {}),
+      ...(aiPick.faqs ? { faqs: aiSug.faqs } : {}),
+    }));
+    setAiSug(null);
+    toast.show('Хэрэгжүүллээ — урьдчилан харалтыг шалгаад «Хадгалах» дарна уу', 'ok');
+  };
+
   const tabs = [
     { id: 'storefront' as const, label: 'Сайтын нүүр', icon: <Palette className="w-4 h-4 inline" /> },
     { id: 'general' as const, label: 'Мэдээлэл', icon: <Store className="w-4 h-4 inline" /> },
+    { id: 'terms' as const, label: 'Нөхцөл & Асуулт', icon: <HelpCircle className="w-4 h-4 inline" /> },
     { id: 'social' as const, label: 'Сошиал & Холбоо', icon: <Smartphone className="w-4 h-4 inline" /> },
     { id: 'seo' as const, label: 'SEO', icon: <Search className="w-4 h-4 inline" /> },
   ];
@@ -223,6 +275,56 @@ export default function StoreSettingsPage() {
         {/* ═══ САЙТЫН НҮҮР ═══ — талбар бүр сайт дээр хаана гарахыг тайлбартай */}
         {activeTab === 'storefront' && (
           <div className="space-y-6">
+            <div className="rounded-2xl border border-[var(--esl-border)] p-5 sm:p-6" style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${config.primaryColor} 10%, var(--esl-bg-card)), var(--esl-bg-card))` }}>
+              <h3 className="m-0 mb-1 flex items-center gap-2 text-base font-bold text-[var(--esl-text-primary)]"><Sparkles className="w-4 h-4 text-brand" /> AI-аар сайтаа тохируулах</h3>
+              <p className="m-0 mb-3 text-xs text-[var(--esl-text-muted)]">Дэлгүүрээ товч тайлбарлавал AI таны бодит бараанд тулгуурлан гарчиг, танилцуулга, «Бидний тухай», зарлал, өнгө, түгээмэл асуулт санал болгоно. Та шалгаад сонгосноо хэрэгжүүлнэ.</p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <textarea value={aiBrief} onChange={(e) => setAiBrief(e.target.value)} rows={2} maxLength={500}
+                  placeholder="Жишээ: Солонгосоос шууд оруулж ирдэг гоо сайхны дэлгүүр, залуу эмэгтэйчүүдэд зориулсан"
+                  className="min-w-0 flex-1 resize-none rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3.5 py-2.5 text-sm text-[var(--esl-text-primary)] outline-none focus:border-brand" />
+                <button type="button" onClick={() => void runAiDesign()} disabled={aiBusy}
+                  className="shrink-0 cursor-pointer rounded-xl border-0 bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+                  {aiBusy ? 'Бодож байна…' : 'Санал гаргах'}
+                </button>
+              </div>
+              {aiSug && (
+                <div className="mt-4 space-y-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-3.5">
+                  <p className="m-0 mb-1 text-xs font-bold text-[var(--esl-text-secondary)]">Хэрэгжүүлэхээ сонгоно уу</p>
+                  {([
+                    ['heroTitle', 'Том гарчиг', aiSug.heroTitle],
+                    ['heroSubtitle', 'Товч танилцуулга', aiSug.heroSubtitle],
+                    ['ctaText', 'Гол товч', aiSug.ctaText],
+                    ['announcement', 'Зарлал', aiSug.announcement],
+                    ['description', 'Бидний тухай', aiSug.description],
+                  ] as const).filter(([, , v]) => v).map(([k, label, v]) => (
+                    <label key={k} className="flex cursor-pointer gap-2.5 rounded-lg p-2 hover:bg-[var(--esl-bg-section)]">
+                      <input type="checkbox" checked={!!aiPick[k]} onChange={(e) => setAiPick((p) => ({ ...p, [k]: e.target.checked }))} className="mt-1 h-4 w-4 accent-brand" />
+                      <span className="min-w-0"><span className="block text-[11px] font-bold text-[var(--esl-text-muted)]">{label}</span><span className="block whitespace-pre-line text-sm text-[var(--esl-text-primary)]">{v}</span></span>
+                    </label>
+                  ))}
+                  {aiSug.primaryColor && (
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg p-2 hover:bg-[var(--esl-bg-section)]">
+                      <input type="checkbox" checked={!!aiPick.primaryColor} onChange={(e) => setAiPick((p) => ({ ...p, primaryColor: e.target.checked }))} className="h-4 w-4 accent-brand" />
+                      <span className="h-6 w-6 rounded-md" style={{ background: aiSug.primaryColor }} />
+                      <span className="text-sm text-[var(--esl-text-primary)]">Брэндийн өнгө {aiSug.primaryColor}</span>
+                    </label>
+                  )}
+                  {aiSug.faqs.length > 0 && (
+                    <label className="flex cursor-pointer gap-2.5 rounded-lg p-2 hover:bg-[var(--esl-bg-section)]">
+                      <input type="checkbox" checked={!!aiPick.faqs} onChange={(e) => setAiPick((p) => ({ ...p, faqs: e.target.checked }))} className="mt-1 h-4 w-4 accent-brand" />
+                      <span className="min-w-0"><span className="block text-[11px] font-bold text-[var(--esl-text-muted)]">Түгээмэл асуулт ({aiSug.faqs.length}) — одоогийнхыг солино</span>
+                        {aiSug.faqs.map((f, i) => <span key={i} className="block text-sm text-[var(--esl-text-primary)]">• {f.q}</span>)}
+                      </span>
+                    </label>
+                  )}
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setAiSug(null)} className="cursor-pointer rounded-xl border border-[var(--esl-border)] bg-transparent px-4 py-2 text-sm font-semibold text-[var(--esl-text-secondary)]">Болих</button>
+                    <button type="button" onClick={applyAi} className="cursor-pointer rounded-xl border-0 bg-brand px-4 py-2 text-sm font-bold text-white">Сонгосныг хэрэгжүүлэх</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Бодит сайтын нүүртэй ижил урьдчилан харах */}
             <div className="overflow-hidden rounded-2xl border border-[var(--esl-border)]">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-4 py-2.5">
@@ -364,6 +466,53 @@ export default function StoreSettingsPage() {
                   <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын хамгийн доод хэсэгт, дэлгүүрийн нэрийн доор</p>
                   <textarea value={config.footerText} onChange={(e) => update('footerText', e.target.value)} rows={2} maxLength={300} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none" placeholder="Жишээ: Даваа–Баасан 10:00–19:00 ажиллана" />
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ═══ НӨХЦӨЛ & АСУУЛТ ═══ */}
+        {activeTab === 'terms' && (
+          <div className="space-y-6">
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-1 text-base font-bold text-[var(--esl-text-primary)]">Нөхцөлүүд</h3>
+              <p className="m-0 mb-4 text-[11px] text-[var(--esl-text-muted)]">Сайтын доод хэсэгт 3 баганаар гарна. Хоосон үлдээвэл системийн бодит дүрэм (хүргэлтийн үнэ, төлбөрийн арга, буцаалт) автоматаар харагдана.</p>
+              <div className="space-y-4">
+                {([
+                  ['policyDelivery', 'Хүргэлтийн нөхцөл', 'Жишээ: Захиалга баталгаажснаас хойш 24–48 цагт хүргэнэ. Хотын төвд 3,000₮, алслагдсан бүсэд 6,000₮.'],
+                  ['policyPayment', 'Төлбөрийн мэдээлэл', 'Жишээ: QPay болон дансаар төлнө. Төлбөр баталгаажсаны дараа захиалга хүргэлтэд гарна.'],
+                  ['policyService', 'Үйлчилгээний нөхцөл', 'Жишээ: Хүргэгдсэн бараа гэмтэлтэй бол 72 цагт солино. Хэрэглэсэн барааг буцаахгүй.'],
+                ] as const).map(([k, label, ph]) => (
+                  <div key={k}>
+                    <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">{label}</label>
+                    <textarea value={config[k]} onChange={(e) => update(k, e.target.value)} rows={3} maxLength={1200} placeholder={ph}
+                      className="w-full resize-y rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-4 py-2.5 text-sm text-[var(--esl-text-primary)] outline-none focus:border-brand" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-1 text-base font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><HelpCircle className="w-4 h-4" /> Түгээмэл асуулт</h3>
+              <p className="m-0 mb-4 text-[11px] text-[var(--esl-text-muted)]">Худалдан авагчдын байнга асуудаг асуултууд — сайт дээр нээгддэг жагсаалтаар гарна (12 хүртэл).</p>
+              <div className="space-y-3">
+                {config.faqs.map((f, i) => (
+                  <div key={i} className="space-y-2 rounded-xl border border-[var(--esl-border)] p-3">
+                    <div className="flex gap-2">
+                      <input value={f.q} maxLength={200} placeholder="Асуулт" onChange={(e) => update('faqs', config.faqs.map((x, j) => j === i ? { ...x, q: e.target.value } : x))}
+                        className="min-w-0 flex-1 rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3 py-2 text-sm font-semibold text-[var(--esl-text-primary)] outline-none" />
+                      <button type="button" aria-label="Хасах" onClick={() => update('faqs', config.faqs.filter((_, j) => j !== i))} className="cursor-pointer border-0 bg-transparent px-2 text-red-400">✕</button>
+                    </div>
+                    <textarea value={f.a} maxLength={1500} rows={2} placeholder="Хариулт" onChange={(e) => update('faqs', config.faqs.map((x, j) => j === i ? { ...x, a: e.target.value } : x))}
+                      className="w-full resize-y rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3 py-2 text-sm text-[var(--esl-text-primary)] outline-none" />
+                  </div>
+                ))}
+                {config.faqs.length < 12 && (
+                  <button type="button" onClick={() => update('faqs', [...config.faqs, { q: '', a: '' }])}
+                    className="cursor-pointer rounded-xl border border-dashed border-[var(--esl-border)] bg-transparent px-4 py-2.5 text-sm font-semibold text-brand">
+                    + Асуулт нэмэх
+                  </button>
+                )}
               </div>
             </div>
           </div>

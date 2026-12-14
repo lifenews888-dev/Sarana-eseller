@@ -19,6 +19,9 @@ export type ShopSite = {
   theme: ShopTheme;
   announcement: string;
   hasBlog: boolean;
+  about: string;
+  socials: { key: string; label: string; url: string }[];
+  hasFaq: boolean;
 };
 
 const ShopSiteContext = createContext<ShopSite | null>(null);
@@ -53,7 +56,8 @@ export function ShopSiteShell({ site, children }: { site: ShopSite; children: Re
       <div className="flex min-h-screen flex-col" style={shopThemeStyle(site.primaryColor, site.theme)}>
         <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} announcement={site.announcement} hasBlog={site.hasBlog} />
         <div className="flex-1">{children}</div>
-        <ShopSiteFooter name={site.name} phone={site.phone} email={site.email} location={site.location} footerText={site.footerText} primaryColor={site.primaryColor} />
+        <ShopSiteFooter name={site.name} phone={site.phone} email={site.email} location={site.location} footerText={site.footerText} primaryColor={site.primaryColor}
+          base={site.base} about={site.about} socials={site.socials} hasBlog={site.hasBlog} hasFaq={site.hasFaq} />
       </div>
     </ShopSiteContext.Provider>
   );

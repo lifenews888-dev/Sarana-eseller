@@ -11,6 +11,7 @@ import { ShareModal } from '@/components/shared/ShareModal';
 import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
 import ProductSpotlight from './ProductSpotlight';
 import { readShopTheme, shopThemeStyle } from '@/lib/shop-theme';
+import { readFaqs, readPolicies, readSocials } from '@/lib/shop-content';
 import Toast, { useToast } from '@/components/shared/Toast';
 import ProductCard from '@/components/store/ProductCard';
 import SafeImage from '@/components/ui/SafeImage';
@@ -97,6 +98,8 @@ export default function StorefrontClient({
   const [chatLoading, setChatLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [activeCat, setActiveCat] = useState('all');
+  // Бараа 12-оор харуулж "Үргэлжлүүлэх"-ээр нэмнэ
+  const [shown, setShown] = useState(12);
   // Толгойн "Хямдрал" (?tab=sale) холбоосоор ирвэл тэр табаар эхэлнэ
   const [tab, setTab] = useState<TabKey>(() => {
     if (typeof window === 'undefined') return 'all';
@@ -205,6 +208,15 @@ export default function StorefrontClient({
 
   const todayHours = hydrated ? workingHours.find((h) => h.dayOfWeek === new Date().getDay()) : undefined;
 
+  // Дэлгүүрийн өөрөө бичсэн нөхцөл (хоосон бол системийн бодит дүрэм), түгээмэл асуулт
+  const policies = readPolicies(cfg);
+  const faqs = readFaqs(cfg);
+  const terms = [
+    { icon: Truck, title: 'Хүргэлтийн нөхцөл', text: policies.delivery || `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад хүргэлт үнэгүй, бусад тохиолдолд ${DELIVERY_FEE.toLocaleString()}₮.` },
+    { icon: CreditCard, title: 'Төлбөрийн мэдээлэл', text: policies.payment || (payMethods.length ? `Төлбөрийн арга: ${payMethods.join(', ')}.${payment?.ebarimt ? ' еБаримт олгоно.' : ''}` : 'Захиалга өгөхөд төлбөрийн заавар харагдана.') },
+    { icon: RotateCcw, title: 'Үйлчилгээний нөхцөл', text: policies.service || (payment?.escrow ? 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана. Хүргэгдсэнээс хойш 72 цагийн дотор буцаалт хүсэх боломжтой.' : 'Буцаалт, солилтыг дэлгүүртэй шууд тохиролцоно.') },
+  ];
+
   // Нүүрний төрөл: "products" = онцлох барааны слайдер (zerofit маягийн), "cover" = нүүр зураг + дэлгүүрийн гарчиг.
   // Тохируулаагүй бол: нүүр зураг байвал cover, үгүй бол бараа.
   const spotlight = [...products]
@@ -226,6 +238,7 @@ export default function StorefrontClient({
     : `linear-gradient(135deg, color-mix(in srgb, ${primaryColor} 88%, #000) 0%, color-mix(in srgb, ${primaryColor} 45%, #000) 55%, #0b0b0f 100%)`;
   const pickCategory = (key: string) => {
     setActiveCat(key);
+    setShown(12);
     document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const fallbackText = `${shop.name} — ${typeLabel.toLowerCase()}. Бараагаа онлайнаар захиалж, гэрээрээ хүлээн аваарай.`;
@@ -367,7 +380,7 @@ export default function StorefrontClient({
               ] as { key: TabKey; label: string; show: boolean }[]).filter((t) => t.show).map((t) => {
                 const active = tab === t.key;
                 return (
-                  <button key={t.key} type="button" onClick={() => setTab(t.key)}
+                  <button key={t.key} type="button" onClick={() => { setTab(t.key); setShown(12); }}
                     className="shrink-0 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition"
                     style={active
                       ? { borderColor: primaryColor, color: 'var(--esl-text-primary)', background: `color-mix(in srgb, ${primaryColor} 22%, transparent)` }
@@ -388,7 +401,7 @@ export default function StorefrontClient({
               <input
                 id="shop-search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setShown(12); }}
                 placeholder="Бараа хайх"
                 aria-label="Дэлгүүрээс бараа хайх"
                 className="h-10 w-full rounded-full border pl-9 pr-8 text-sm outline-none"
@@ -413,7 +426,7 @@ export default function StorefrontClient({
           <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Тохирох бараа олдсонгүй</p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {visibleProducts.map((p) => {
+            {visibleProducts.slice(0, shown).map((p) => {
               const id = p._id || p.id || '';
               return (
                 <ProductCard
@@ -430,7 +443,16 @@ export default function StorefrontClient({
             })}
           </div>
         )}
-        {productTotal > products.length && (
+        {visibleProducts.length > shown && (
+          <div className="mt-8 text-center">
+            <button type="button" onClick={() => setShown((n) => n + 12)}
+              className="cursor-pointer rounded-full border bg-transparent px-6 py-2.5 text-sm font-semibold"
+              style={{ borderColor: 'var(--esl-border-strong)', color: 'var(--esl-text-primary)' }}>
+              Үргэлжлүүлэх ({visibleProducts.length - shown})
+            </button>
+          </div>
+        )}
+        {productTotal > products.length && visibleProducts.length <= shown && (
           <p className="mt-6 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>
             Сүүлийн {products.length} бараа харагдаж байна · нийт {productTotal}
           </p>
@@ -457,6 +479,39 @@ export default function StorefrontClient({
           </div>
         </section>
       )}
+
+      {/* ═══ ТҮГЭЭМЭЛ АСУУЛТ ═══ */}
+      {faqs.length > 0 && (
+        <section id="faq" className="scroll-mt-20 mx-auto max-w-3xl px-4 pb-14 sm:px-6">
+          <h2 className="m-0 mb-5 text-center text-2xl font-black tracking-tight sm:text-3xl" style={{ color: 'var(--esl-text-primary)' }}>Түгээмэл асуулт</h2>
+          <div className="rounded-3xl border px-5 sm:px-7" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-card)' }}>
+            {faqs.map((f, i) => (
+              <details key={i} className="group border-b last:border-b-0" style={{ borderColor: 'var(--esl-border)' }}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[15px] font-bold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--esl-text-primary)' }}>
+                  {f.q}
+                  <span className="text-xl leading-none transition group-open:rotate-45" style={{ color: 'var(--esl-text-muted)' }}>+</span>
+                </summary>
+                <p className="m-0 whitespace-pre-line pb-5 text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ═══ НӨХЦӨЛ ═══ */}
+      <section id="terms" className="scroll-mt-20 border-t" style={{ borderColor: 'var(--esl-border)' }}>
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-[var(--esl-border)]">
+          {terms.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex gap-4 md:px-6" style={{ borderColor: 'var(--esl-border)' }}>
+              <Icon className="mt-0.5 h-7 w-7 shrink-0" style={{ color: primaryColor }} />
+              <div>
+                <p className="m-0 text-sm font-black uppercase tracking-wide" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
+                <p className="m-0 mt-1.5 whitespace-pre-line text-[13px] leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* ═══ БИДНИЙ ТУХАЙ · ХОЛБОО БАРИХ ═══ */}
       <section id="about" className="scroll-mt-16 border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
@@ -536,7 +591,8 @@ export default function StorefrontClient({
         </div>
       </section>
 
-      <ShopSiteFooter name={shop.name} phone={phone} email={contactInfo.email} location={location} footerText={footerText} primaryColor={primaryColor} />
+      <ShopSiteFooter name={shop.name} phone={phone} email={contactInfo.email} location={location} footerText={footerText} primaryColor={primaryColor}
+        base={siteBase} onHome about={heroText} socials={readSocials(cfg)} hasBlog={posts.length > 0} hasFaq={faqs.length > 0} />
 
       <Toast />
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={heroText} />

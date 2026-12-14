@@ -89,24 +89,63 @@ export function ShopSiteHeader({
 }
 
 export function ShopSiteFooter({
-  name, phone, email, location, footerText, primaryColor,
-}: { name: string; phone?: string; email?: string; location?: string; footerText?: string; primaryColor: string }) {
+  name, phone, email, location, footerText, primaryColor, base = '', onHome = false, about, socials = [], hasBlog = false, hasFaq = false,
+}: {
+  name: string; phone?: string; email?: string; location?: string; footerText?: string; primaryColor: string;
+  base?: string; onHome?: boolean;
+  /** Дэлгүүрийн товч танилцуулга */
+  about?: string;
+  socials?: { key: string; label: string; url: string }[];
+  hasBlog?: boolean;
+  hasFaq?: boolean;
+}) {
   const year = new Date().getFullYear();
+  const home = base || '/';
+  const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
+  const menu = [
+    { href: anchor('products'), label: 'Бүтээгдэхүүн' },
+    ...(hasBlog ? [{ href: `${base}/blog`, label: 'Нийтлэл' }] : []),
+    ...(hasFaq ? [{ href: anchor('faq'), label: 'Түгээмэл асуулт' }] : []),
+    { href: anchor('terms'), label: 'Хүргэлт, төлбөрийн нөхцөл' },
+    { href: anchor('about'), label: 'Бидний тухай' },
+  ];
+  const head = 'm-0 mb-3 text-sm font-black';
   return (
-    <footer className="mt-4 border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-card)' }}>
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-2 sm:px-6">
+    <footer className="border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1.2fr]">
         <div>
-          <p className="m-0 text-base font-black" style={{ color: 'var(--esl-text-primary)' }}>{name}</p>
-          {footerText && <p className="m-0 mt-2 whitespace-pre-line text-sm" style={{ color: 'var(--esl-text-muted)' }}>{footerText}</p>}
+          <p className="m-0 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>{name}</p>
+          {about && <p className="m-0 mt-3 line-clamp-4 text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{about}</p>}
+          {socials.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {socials.map((s) => (
+                <a key={s.key} href={s.url} target="_blank" rel="noopener noreferrer"
+                  className="rounded-full border px-3 py-1.5 text-xs font-semibold no-underline"
+                  style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>{s.label}</a>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="space-y-1.5 text-sm sm:text-right" style={{ color: 'var(--esl-text-secondary)' }}>
-          {phone && <p className="m-0"><a href={`tel:${phone}`} className="no-underline" style={{ color: primaryColor }}>{phone}</a></p>}
-          {email && <p className="m-0">{email}</p>}
-          {location && <p className="m-0">{location}</p>}
+        <div>
+          <p className={head} style={{ color: 'var(--esl-text-primary)' }}>Туслах цэс</p>
+          <ul className="m-0 list-none space-y-2.5 p-0 text-sm">
+            {menu.map((m) => (
+              <li key={m.label}><a href={m.href} className="no-underline" style={{ color: 'var(--esl-text-secondary)' }}>{m.label}</a></li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className={head} style={{ color: 'var(--esl-text-primary)' }}>Холбоо барих</p>
+          <ul className="m-0 list-none space-y-2.5 p-0 text-sm" style={{ color: 'var(--esl-text-secondary)' }}>
+            {location && <li>Хаяг: {location}</li>}
+            {phone && <li>Утас: <a href={`tel:${phone}`} className="font-semibold no-underline" style={{ color: primaryColor }}>{phone}</a></li>}
+            {email && <li>И-мэйл: <a href={`mailto:${email}`} className="no-underline" style={{ color: 'var(--esl-text-secondary)' }}>{email}</a></li>}
+            {footerText && <li className="whitespace-pre-line">{footerText}</li>}
+          </ul>
         </div>
       </div>
-      <div className="border-t py-4 text-center text-xs" style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-muted)' }}>
-        © {year} {name} · <a href="https://eseller.mn/terms" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>Үйлчилгээний нөхцөл</a> · <a href="https://eseller.mn" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>eseller.mn</a> дээр бүтээв
+      <div className="mx-auto max-w-6xl border-t px-4 py-5 text-xs sm:px-6" style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-muted)' }}>
+        © {year} {name} · <a href="https://eseller.mn/terms" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>Үйлчилгээний нөхцөл</a> · <a href="https://eseller.mn" className="font-semibold no-underline" style={{ color: 'var(--esl-text-muted)' }}>eseller.mn</a> платформ дээр ажилладаг
       </div>
     </footer>
   );
