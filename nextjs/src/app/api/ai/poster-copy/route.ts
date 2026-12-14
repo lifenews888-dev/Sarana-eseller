@@ -5,7 +5,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { aiErrorReason } from '@/lib/ai/error-reason';
 
 const client = new Anthropic();
-const SELLER_ROLES = ['seller', 'agent', 'company', 'auto_dealer', 'service', 'admin', 'superadmin'];
+const SELLER_ROLES = ['affiliate', 'seller', 'agent', 'company', 'auto_dealer', 'service', 'admin', 'superadmin'];
 
 type CopyOption = { headline: string; sub: string; cta: string };
 
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const user = getAuthUser(req);
   if (!user) return NextResponse.json({ success: false, error: 'Нэвтрэх шаардлагатай' }, { status: 401 });
   if (!SELLER_ROLES.includes(user.role)) {
-    return NextResponse.json({ success: false, error: 'Зөвхөн дэлгүүр эзэмшигч ашиглана' }, { status: 403 });
+    return NextResponse.json({ success: false, error: 'Зөвхөн дэлгүүр эзэмшигч, борлуулагч ашиглана' }, { status: 403 });
   }
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ success: false, error: 'AI тохируулагдаагүй байна' }, { status: 503 });

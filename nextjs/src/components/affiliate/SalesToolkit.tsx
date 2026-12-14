@@ -31,30 +31,24 @@ const SHARE_CHANNELS: { name: string; icon: LucideIcon; color: string; url: stri
   { name: 'Twitter/X', icon: Bird, color: '#1DA1F2', url: 'https://twitter.com/intent/tweet?url=' },
 ];
 
-const CREATIVE_POSTERS = [
-  { id: 1, title: 'Хямдрал зар', emoji: '🔥', bg: 'from-red-500 to-orange-500', desc: 'Хямдралтай бараа сурталчлах' },
-  { id: 2, title: 'Шинэ бараа', emoji: '✨', bg: 'from-[#E8242C] to-purple-600', desc: 'Шинэ ирэлт танилцуулах' },
-  { id: 3, title: 'Flash Sale', emoji: '⚡', bg: 'from-amber-500 to-red-500', desc: 'Цаг хугацаатай хямдрал' },
-  { id: 4, title: 'Бүтээгдэхүүн', emoji: '📦', bg: 'from-emerald-500 to-teal-600', desc: 'Бүтээгдэхүүний танилцуулга' },
-  { id: 5, title: 'Ам сайн хүн', emoji: '💬', bg: 'from-blue-500 to-cyan-500', desc: 'Сэтгэгдэл харуулах' },
-  { id: 6, title: 'Үнэгүй хүргэлт', emoji: '🚚', bg: 'from-violet-500 to-fuchsia-500', desc: 'Хүргэлтийн урамшуулал' },
-];
 
+// Бэлэн текстүүд — худал үнэлгээ, сэтгэгдэл, "үнэгүй хүргэлт", хиймэл яаруулга (3 цагт дуусна) хассан.
+// Хямдрал, хүргэлтийн нөхцөлийг бараа бүрийн хуудаснаас шалгаж бичнэ үү.
 const COPY_TEMPLATES = {
   story: [
-    { title: 'Хямдралын Story', text: '⚡ ЗӨВХӨН ӨНӨӨДӨР!\n\nЭнэ бүтээгдэхүүн {discount}% хямдарлаа 🔥\n\nSwipe up 👆 эсвэл линк bio-д\n{link}' },
-    { title: 'Шинэ бараа Story', text: '✨ ШИНЭ ИРЭЛТ!\n\nМиний санал болгож буй бүтээгдэхүүн 💯\nЧанар, үнэ хоёулаа 👌\n\n{link}' },
-    { title: 'Countdown Story', text: '⏰ 3 цагийн дотор дуусна!\n\n🔥 Энэ үнээр авах сүүлийн боломж\n📦 Үнэгүй хүргэлт\n\nОдоо захиал 👇\n{link}' },
+    { title: 'Санал болгох Story', text: 'Миний сонгосон бараа 👇\n\nҮнэ, хүргэлтийн нөхцөлийг холбоосоор орж харна уу.\n{link}' },
+    { title: 'Шинэ бараа Story', text: '✨ Шинэ бараа\n\nСонирхвол дэлгэрэнгүйг эндээс:\n{link}' },
+    { title: 'Хямдралын Story', text: '🔥 Хямдралтай байна\n\nХямдрал дуусахаас өмнө харна уу:\n{link}' },
   ],
   post: [
-    { title: 'Бараа танилцуулга', text: '🔥 Та энэ бүтээгдэхүүнийг шалгаж үзсэн үү?\n\n✅ Чанарын баталгаатай\n✅ Хурдан хүргэлт\n✅ QPay аюулгүй төлбөр\n\nМиний линкээр орж үзээрэй 👇\n{link}\n\n#eseller #shopping #хямдрал #онлайндэлгүүр' },
-    { title: 'Хэрэглэгчийн сэтгэгдэл', text: '⭐⭐⭐⭐⭐\n\n"Маш сэтгэл хангалуун! Чанар маш сайн, хүргэлт хурдан байсан."\n— Баталгаажсан хэрэглэгч\n\nТа ч гэсэн туршаад үзээрэй 👇\n{link}' },
-    { title: 'Хямдралын мэдэгдэл', text: '🚨 АНХААРУУЛГА: ХЯМДРАЛ!\n\nЭнэ долоо хоногт л энэ үнээр авах боломжтой 💰\n\n📦 Үнэгүй хүргэлт\n🔒 QPay аюулгүй төлбөр\n⭐ 4.8/5 үнэлгээтэй\n\nЗахиалах 👇\n{link}' },
+    { title: 'Бараа танилцуулга', text: 'Та энэ барааг харсан уу? 👀\n\nДэлгэрэнгүй мэдээлэл, үнэ, хүргэлтийн нөхцөл холбоосонд бий 👇\n{link}\n\n#eseller #онлайндэлгүүр' },
+    { title: 'Өөрийн туршлага', text: '[Энд барааны талаарх өөрийн бодит сэтгэгдлээ бичнэ үү]\n\nСонирхвол эндээс захиалж болно 👇\n{link}' },
+    { title: 'Хямдралын мэдэгдэл', text: '🔥 Энэ бараа хямдарсан байна.\n\nХямдралын үнэ, хугацааг холбоосоор орж шалгаарай 👇\n{link}' },
   ],
   message: [
-    { title: 'Найзад санал болгох', text: 'Сайн уу! 😊 Чамд энэ бараа таарна гэж бодоод л. Чанартай, үнэ зохистой. Энд харна уу: {link}' },
-    { title: 'Буцаж холбогдох', text: 'Сайн байна уу! Өмнө нь бараанд сонирхол татсан байсан. Одоо хямдарсан байна 🔥 дахиад харна уу? {link}' },
-    { title: 'Шинэ хэрэглэгчид', text: 'Сайн байна уу! eseller.mn дээр маш сайн бараанууд байгаа. Та ч нэг шалгаад үзээрэй? 😊 {link}' },
+    { title: 'Найзад санал болгох', text: 'Сайн уу! 😊 Чамд таарч магадгүй бараа олсон. Энд харна уу: {link}' },
+    { title: 'Буцаж холбогдох', text: 'Сайн байна уу! Өмнө нь сонирхож байсан бараа чинь энд байна: {link}' },
+    { title: 'Шинэ хэрэглэгчид', text: 'Сайн байна уу! eseller.mn дээр олон дэлгүүрийн бараа нэг дор байдаг. Энд харна уу: {link}' },
   ],
 };
 
@@ -186,36 +180,15 @@ export default function SalesToolkit({ refLink, username, onCopy, copiedId }: Sa
                 </div>
               </div>
 
-              {/* Poster Grid */}
-              <div>
-                <h4 className="text-sm font-bold text-[var(--esl-text-primary)] mb-3 flex items-center gap-2">
-                  <Image className="w-4 h-4 text-[#6366F1]" />
-                  Бэлэн постерууд
-                  <span className="text-[10px] text-[var(--esl-text-muted)] font-medium">QR код автоматаар нэмэгдсэн</span>
+              {/* Постер — бараа бүрээс жинхэнэ PNG хийдэг болсон */}
+              <div className="rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] p-4">
+                <h4 className="m-0 mb-1 text-sm font-bold text-[var(--esl-text-primary)] flex items-center gap-2">
+                  <Image className="w-4 h-4 text-[#6366F1]" /> Барааны постер
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {CREATIVE_POSTERS.map((p) => (
-                    <div key={p.id} className="group relative rounded-xl overflow-hidden cursor-pointer hover:shadow-lg transition-all">
-                      <div className={`bg-gradient-to-br ${p.bg} aspect-[4/5] flex flex-col items-center justify-center text-white p-4 relative`}>
-                        <div className="absolute top-3 right-3 w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
-                          <QrCode className="w-5 h-5 text-white/80" />
-                        </div>
-                        <span className="text-4xl mb-2">{p.emoji}</span>
-                        <span className="text-sm font-bold text-center">{p.title}</span>
-                        <span className="text-[10px] text-white/70 mt-0.5">{p.desc}</span>
-                        <span className="absolute bottom-2 text-[8px] text-white/40 font-mono">@{username}</span>
-                      </div>
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <button className="bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] px-4 py-2 rounded-lg text-xs font-bold border-none cursor-pointer flex items-center gap-1 hover:bg-[var(--esl-bg-section)] transition">
-                          <Download className="w-3 h-3" /> Татах
-                        </button>
-                        <button className="bg-white/20 text-white px-4 py-2 rounded-lg text-xs font-bold border-none cursor-pointer backdrop-blur-sm flex items-center gap-1 hover:bg-white/30 transition">
-                          <ExternalLink className="w-3 h-3" /> Засах
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <p className="m-0 text-xs text-[var(--esl-text-muted)] leading-relaxed">
+                  «Бараа сонгох» хэсэгт бараа бүрийн <b>Постер</b> товчийг дарвал барааны зураг, үнэ, таны холбоосын QR кодтой
+                  4 хэмжээний (пост, портрет, story, FB зар) постер PNG-ээр татагдана.
+                </p>
               </div>
             </div>
           )}
