@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { json, errorJson, requireAuth } from '@/lib/api-auth';
+import { json, errorJson, requireAuth, getAuthUser } from '@/lib/api-auth';
 import { ensureEscrow, markDelivered, refundEscrow } from '@/lib/escrow';
 import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
 
@@ -85,16 +85,33 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 // GET /api/orders/[id]/status — public order tracking
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
 
   try {
     const order = await prisma.order.findUnique({
       where: { id },
-      select: { id: true, orderNumber: true, status: true, statusHistory: true, estimatedMinutes: true, total: true, createdAt: true, items: true, paymentMethod: true },
+      select: {
+        id: true, orderNumber: true, status: true, statusHistory: true, estimatedMinutes: true,
+        total: true, createdAt: true, items: true, paymentMethod: true, userId: true, shopId: true,
+      },
     });
     if (!order) return errorJson('Захиалга олдсонгүй', 404);
-    return json(order);
+
+    // Захиалгын дугаартай хэн ч явцыг харж болно, харин бараа, дүнг зөвхөн захиалагч, дэлгүүр, админ харна
+    // (өмнө нь id мэдсэн хэн ч бараа, нийт дүнг харж байв).
+    const viewer = getAuthUser(req);
+    let full = false;
+    if (viewer) {
+      if (viewer.id === order.userId || ADMIN_ROLES.includes(viewer.role)) full = true;
+      else if (order.shopId) {
+        const shop = await prisma.shop.findFirst({ where: { id: order.shopId, userId: viewer.id }, select: { id: true } });
+        full = Boolean(shop);
+      }
+    }
+    const { userId: _u, shopId: _s, items, total, paymentMethod, ...pub } = order;
+    void _u; void _s;
+    return json(full ? { ...pub, items, total, paymentMethod } : pub);
   } catch {
     return errorJson('Алдаа');
   }

@@ -4,6 +4,7 @@ import { requireAdminDB as requireAdmin, json, errorJson } from '@/lib/api-auth'
 import { sendEmail, buildEmailTemplate } from '@/lib/marketing/EmailService';
 import { sendSMS } from '@/lib/marketing/SMSService';
 import { refundEscrow, releaseEscrow } from '@/lib/escrow';
+import { voidAffiliateCommission } from '@/lib/affiliate-attribution';
 
 // PUT /api/admin/returns/[id] — approve or reject return
 export async function PUT(
@@ -39,6 +40,8 @@ export async function PUT(
     if (!refunded) {
       await prisma.order.update({ where: { id: ret.orderId }, data: { status: 'cancelled' } });
     }
+    // Буцаасан захиалгаас борлуулагч комисс авахгүй (төлөгдөөгүй бол цуцална)
+    await voidAffiliateCommission(ret.orderId).catch(() => null);
 
     // Notify buyer
     if (buyer?.email) {
