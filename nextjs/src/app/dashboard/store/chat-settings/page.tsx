@@ -1,236 +1,106 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Loader2, MessageCircle, Save } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
-import { Settings, Palette, MessageCircle, Zap, Plus, X, Save, Send, Loader2 } from 'lucide-react';
+import { DashboardPage, DashboardHeader } from '@/components/dashboard/DashboardShell';
 
-const PRESET_COLORS = ['#E8242C', '#2563EB', '#16A34A', '#7C3AED', '#F59E0B', '#0F172A'];
-
+/*
+ * Чат тохиргоо — худалдан авагч дэлгүүрт анх бичихэд автоматаар илгээгдэх мэндчилгээ.
+ * Өмнөх хуудас: хадгалсан тохиргоогоо уншдаггүй (хадгалах бүрт анхны утгаар дарж бичдэг),
+ * өнгө / шуурхай хариу / AI туслах тохиргоо нь сайтын хаана ч хэрэглэгддэггүй,
+ * утсан дээр 380px тогтмол өргөнтэй тул эвдэрдэг байв.
+ */
 export default function ChatSettingsPage() {
   const { user } = useAuth();
   const toast = useToast();
-
-  const [color, setColor] = useState('#E8242C');
-  const [welcomeText, setWelcomeText] = useState('Яаж тусалж болох вэ?');
-  const [botName, setBotName] = useState(user?.store?.name || 'Миний дэлгүүр');
-  const [aiEnabled, setAiEnabled] = useState(true);
-  const [quickReplies, setQuickReplies] = useState(['Үнэ хэд вэ?', 'Хэзээ хүргэх вэ?', 'Захиалах']);
-  const [newReply, setNewReply] = useState('');
+  const [welcome, setWelcome] = useState('');
+  const [enabled, setEnabled] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const shopKey = user?.store?.slug || 'me';
+  const shopName = user?.store?.name || 'Дэлгүүр';
 
-  // Preview messages
-  const [previewMsgs] = useState([
-    { role: 'bot', text: '' },
-    { role: 'user', text: '42 дугаар гутал байна уу?' },
-    { role: 'bot', text: 'Тийм! Sporty Air 42 дугаар одоо бэлэн байна. Захиалах уу? 🎉' },
-  ]);
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    fetch(`/api/chat/widget/${encodeURIComponent(shopKey)}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!alive) return;
+        const text = typeof j?.welcomeText === 'string' ? j.welcomeText : '';
+        setWelcome(j?.welcomeEnabled ? text : (text && !text.endsWith('-д тавтай морилно уу!') ? text : `Сайн байна уу! ${shopName}-д хандсанд баярлалаа. Удахгүй хариулна.`));
+        setEnabled(j?.welcomeEnabled !== false);
+      })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [user, shopKey, shopName]);
 
-  const initials = botName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-
-  const addReply = () => {
-    if (newReply.trim() && quickReplies.length < 5) {
-      setQuickReplies([...quickReplies, newReply.trim()]);
-      setNewReply('');
-    }
-  };
-
-  const removeReply = (i: number) => {
-    setQuickReplies(quickReplies.filter((_, idx) => idx !== i));
-  };
-
-  const handleSave = async () => {
+  async function save() {
     setSaving(true);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const shopKey =
-        (user as { store?: { id?: string; _id?: string }; shopId?: string })?.store?.id ||
-        (user as { store?: { _id?: string } })?.store?._id ||
-        (user as { shopId?: string })?.shopId ||
-        'me';
-      const res = await fetch(`/api/chat/widget/${shopKey}`, {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/chat/widget/${encodeURIComponent(shopKey)}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          primaryColor: color,
-          welcomeText,
-          botName,
-          aiEnabled,
-          quickReplies,
-        }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ welcomeText: welcome, welcomeEnabled: enabled }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Хадгалж чадсангүй');
-      toast.show('Хадгалагдлаа!', 'ok');
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Хадгалж чадсангүй');
+      toast.show('Хадгалагдлаа', 'ok');
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Алдаа', 'error');
     } finally {
       setSaving(false);
     }
-  };
+  }
 
   return (
-    <div className="flex gap-6 -m-6 lg:-m-8 h-[calc(100vh-2rem)]">
-      {/* ═══ LEFT: Config ═══ */}
-      <div className="w-[380px] shrink-0 overflow-y-auto border-r p-6" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Settings className="w-5 h-5 text-[#E8242C]" />
-          <h1 className="text-lg font-bold" style={{ color: 'var(--esl-text-primary)' }}>Чатын тохиргоо</h1>
-        </div>
-        <p className="text-xs mb-6" style={{ color: 'var(--esl-text-muted)' }}>Дэлгүүрийн чат widget тохируулах</p>
+    <DashboardPage>
+      <DashboardHeader badge="Дэлгүүрийн тохиргоо" title="Чат тохиргоо" subtitle="Худалдан авагч танд анх бичихэд автоматаар илгээгдэх мэндчилгээ." />
 
-        {/* Color */}
-        <label className="text-[10px] font-bold uppercase tracking-wider block mb-2" style={{ color: 'var(--esl-text-muted)' }}>
-          <Palette className="w-3 h-3 inline mr-1" /> Дэлгүүрийн өнгө
-        </label>
-        <div className="flex gap-2 mb-2">
-          {PRESET_COLORS.map(c => (
-            <button key={c} onClick={() => setColor(c)}
-              className={`w-8 h-8 rounded-full cursor-pointer border-2 transition-all ${color === c ? 'scale-110 border-white' : 'border-transparent'}`}
-              style={{ background: c }} />
-          ))}
-        </div>
-        <div className="flex gap-2 mb-5">
-          <input type="color" value={color} onChange={e => setColor(e.target.value)} className="w-10 h-8 rounded cursor-pointer border-none" />
-          <input type="text" value={color} onChange={e => setColor(e.target.value)}
-            className="flex-1 h-8 px-3 rounded-lg border text-xs font-mono outline-none"
-            style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
-        </div>
-
-        {/* Bot name */}
-        <label className="text-[10px] font-bold uppercase tracking-wider block mb-2" style={{ color: 'var(--esl-text-muted)' }}>Дэлгүүрийн нэр</label>
-        <input type="text" value={botName} onChange={e => setBotName(e.target.value)}
-          className="w-full h-9 px-3 rounded-lg border text-sm outline-none mb-5 focus:border-[#E8242C]"
-          style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
-
-        {/* Welcome text */}
-        <label className="text-[10px] font-bold uppercase tracking-wider block mb-2" style={{ color: 'var(--esl-text-muted)' }}>Мэндчилгэний текст</label>
-        <input type="text" value={welcomeText} onChange={e => setWelcomeText(e.target.value)}
-          className="w-full h-9 px-3 rounded-lg border text-sm outline-none mb-5 focus:border-[#E8242C]"
-          style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
-
-        {/* AI toggle */}
-        <div className="flex items-center justify-between mb-5 py-3 border-b" style={{ borderColor: 'var(--esl-border)' }}>
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-[#7C3AED]" />
-            <span className="text-sm font-medium" style={{ color: 'var(--esl-text-primary)' }}>AI автомат хариу</span>
-          </div>
-          <button onClick={() => setAiEnabled(!aiEnabled)}
-            className={`w-10 h-6 rounded-full flex items-center px-0.5 transition-colors cursor-pointer border-none ${aiEnabled ? 'bg-[#E8242C]' : 'bg-[var(--esl-border)]'}`}>
-            <div className={`w-5 h-5 rounded-full bg-[var(--esl-bg-card)] transition-transform ${aiEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
-          </button>
-        </div>
-
-        {/* Quick replies */}
-        <label className="text-[10px] font-bold uppercase tracking-wider block mb-2" style={{ color: 'var(--esl-text-muted)' }}>
-          <MessageCircle className="w-3 h-3 inline mr-1" /> Хурдан хариу товчнууд
-        </label>
-        <div className="space-y-1.5 mb-2">
-          {quickReplies.map((qr, i) => (
-            <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg border" style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)' }}>
-              <span className="flex-1 text-xs" style={{ color: 'var(--esl-text-primary)' }}>{qr}</span>
-              <button onClick={() => removeReply(i)} className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer border-none" style={{ background: 'var(--esl-bg-card-hover)', color: 'var(--esl-text-muted)' }}>
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-        {quickReplies.length < 5 && (
-          <div className="flex gap-2 mb-5">
-            <input type="text" value={newReply} onChange={e => setNewReply(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && addReply()}
-              placeholder="Шинэ товч нэмэх..."
-              className="flex-1 h-8 px-3 rounded-lg border text-xs outline-none"
-              style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
-            <button onClick={addReply} className="h-8 px-3 rounded-lg text-xs font-bold bg-[#E8242C] text-white border-none cursor-pointer">
-              <Plus className="w-3 h-3" />
+      {loading ? (
+        <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-[var(--esl-text-muted)]" /></div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span>
+                <span className="block text-sm font-bold text-[var(--esl-text-primary)]">Автомат мэндчилгээ</span>
+                <span className="block text-xs text-[var(--esl-text-muted)]">Шинэ яриа эхлэхэд таны нэрээр илгээгдэнэ</span>
+              </span>
+              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-5 w-5 accent-[#E8242C]" />
+            </label>
+            <textarea value={welcome} onChange={(e) => setWelcome(e.target.value.slice(0, 500))} rows={4} disabled={!enabled}
+              placeholder="Жишээ: Сайн байна уу! Ажлын цагаар 10 минутад хариулна. Хүргэлт өдөр бүр 14:00 цагт гардаг."
+              className="mt-4 w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] p-3 text-sm text-[var(--esl-text-primary)] outline-none disabled:opacity-50" />
+            <div className="mt-1 text-right text-[11px] text-[var(--esl-text-muted)]">{welcome.length}/500</div>
+            <button type="button" onClick={() => void save()} disabled={saving}
+              className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-none bg-[#E8242C] py-3 text-sm font-bold text-white disabled:opacity-60">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Хадгалах
             </button>
-          </div>
-        )}
+          </section>
 
-        {/* Save */}
-        <button onClick={handleSave} disabled={saving}
-          className="w-full py-3 rounded-xl text-sm font-bold bg-[#E8242C] text-white border-none cursor-pointer hover:bg-[#C41E25] transition flex items-center justify-center gap-2">
-          <Save className="w-4 h-4" /> {saving ? 'Хадгалж байна...' : 'Хадгалах'}
-        </button>
-      </div>
-
-      {/* ═══ RIGHT: Live Preview ═══ */}
-      <div className="flex-1 flex items-center justify-center" style={{ background: 'var(--esl-bg-section)' }}>
-        <div style={{ width: 340 }}>
-          <p className="text-xs font-bold text-center mb-3 uppercase tracking-wider" style={{ color: 'var(--esl-text-muted)' }}>Урьдчилсан харагдац</p>
-
-          {/* Preview widget */}
-          <div className="rounded-2xl overflow-hidden border shadow-xl" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-            {/* Header */}
-            <div className="p-3 flex items-center gap-2.5" style={{ background: color }}>
-              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold text-white">{initials}</div>
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-white">{botName}</p>
-                <p className="text-[10px] text-white/80 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-300" />
-                  {aiEnabled ? 'AI туслах бэлэн' : 'Онлайн'}
-                </p>
-              </div>
-            </div>
-
-            {/* Messages */}
-            <div className="p-3 space-y-2 min-h-[200px]" style={{ background: 'var(--esl-bg-section)' }}>
-              {/* Welcome */}
-              <div className="flex gap-1.5 items-end">
-                <div className="w-5 h-5 rounded-full flex items-center justify-center text-[7px] font-bold text-white" style={{ background: color }}>{initials}</div>
-                <div className="px-3 py-2 rounded-xl rounded-bl-sm text-xs border max-w-[200px]" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
-                  {welcomeText || 'Сайн байна уу!'}
+          <section className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-5">
+            <p className="m-0 mb-3 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">Худалдан авагчид харагдах нь</p>
+            <div className="space-y-2 rounded-xl bg-[var(--esl-bg-section)] p-4">
+              {enabled && welcome.trim() && (
+                <div className="w-fit max-w-[80%] rounded-2xl rounded-bl-md bg-[var(--esl-bg-card)] px-3 py-2 text-sm text-[var(--esl-text-primary)]">
+                  <span className="mb-0.5 block text-[10px] font-bold text-[var(--esl-text-muted)]">{shopName}</span>
+                  {welcome}
                 </div>
-              </div>
-              {/* User */}
-              <div className="flex gap-1.5 items-end flex-row-reverse">
-                <div className="px-3 py-2 rounded-xl rounded-br-sm text-xs text-white max-w-[200px]" style={{ background: color }}>
-                  42 дугаар гутал байна уу?
-                </div>
-              </div>
-              {/* Bot reply */}
-              <div className="flex gap-1.5 items-end">
-                <div className="w-5 h-5 rounded-full flex items-center justify-center text-[7px] font-bold text-white" style={{ background: color }}>{initials}</div>
-                <div className="px-3 py-2 rounded-xl rounded-bl-sm text-xs border max-w-[220px]" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
-                  Тийм! Sporty Air 42 дугаар одоо бэлэн байна. Захиалах уу? 🎉
-                </div>
-              </div>
+              )}
+              <div className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-[#E8242C] px-3 py-2 text-sm text-white">Сайн байна уу, энэ бараа байгаа юу?</div>
             </div>
-
-            {/* Quick replies preview */}
-            {quickReplies.length > 0 && (
-              <div className="px-3 py-2 flex gap-1.5 flex-wrap border-t" style={{ borderColor: 'var(--esl-border)' }}>
-                {quickReplies.map((qr, i) => (
-                  <span key={i} className="px-2.5 py-1 rounded-full text-[10px] border" style={{ borderColor: color, color }}>
-                    {qr}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Input preview */}
-            <div className="px-3 py-2 flex gap-2 border-t" style={{ borderColor: 'var(--esl-border)' }}>
-              <div className="flex-1 h-8 rounded-full border px-3 flex items-center text-xs" style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-muted)' }}>
-                Мессеж бичих...
-              </div>
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-white" style={{ background: color }}>
-                <Send className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </div>
-
-          {/* Trigger preview */}
-          <div className="flex justify-end mt-3">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-lg" style={{ background: color }}>
-              <MessageCircle className="w-5 h-5" />
-            </div>
-          </div>
+            <Link href="/dashboard/store/chat" className="mt-4 flex items-center gap-2 text-sm font-bold text-[#E8242C] no-underline">
+              <MessageCircle className="h-4 w-4" /> Ирсэн чатууд руу очих →
+            </Link>
+          </section>
         </div>
-      </div>
-    </div>
+      )}
+    </DashboardPage>
   );
 }

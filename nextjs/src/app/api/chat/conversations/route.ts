@@ -144,6 +144,21 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Дэлгүүрийн "Чат тохиргоо"-ны автомат мэндчилгээ — шинэ яриа эхлэхэд дэлгүүрийн нэрээр илгээгдэнэ
+    try {
+      const shop = await prisma.shop.findUnique({ where: { id: shopId }, select: { userId: true, storefrontConfig: true } });
+      const cfg = (shop?.storefrontConfig || {}) as Record<string, unknown>;
+      const welcome = typeof cfg.chatWelcome === 'string' ? cfg.chatWelcome.trim().slice(0, 500) : '';
+      if (shop?.userId && welcome && cfg.chatWelcomeEnabled !== false) {
+        await prisma.message.create({
+          data: { conversationId: conversation.id, senderId: shop.userId, senderRole: 'seller', text: welcome },
+        });
+        await prisma.conversation.update({ where: { id: conversation.id }, data: { lastMessage: welcome, lastAt: new Date() } });
+      }
+    } catch (err) {
+      console.error('[chat] welcome message', (err as Error).message);
+    }
+
     return NextResponse.json(conversation, { status: 201 });
   } catch (e: unknown) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

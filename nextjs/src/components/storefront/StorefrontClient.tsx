@@ -103,6 +103,9 @@ export default function StorefrontClient({
   const socialLinks = (cfg.socialLinks as Record<string, string>) || {};
   const contactInfo = (cfg.contactInfo as Record<string, string>) || {};
   const logoUrl = (typeof cfg.logoUrl === 'string' && cfg.logoUrl) || shop.logo;
+  // Тохиргооны "Зарлал" ба "Хөлийн текст" өмнө нь хадгалагддаг ч хаана ч харагддаггүй байв
+  const announcement = cfg.showAnnouncement === true && typeof cfg.announcement === 'string' ? cfg.announcement.trim() : '';
+  const footerText = typeof cfg.footerText === 'string' ? cfg.footerText.trim() : '';
   const preorder = (cfg.preorder ?? null) as
     | { sourceCountry?: string | null; deliveryDays?: number | null; minimumOrderQty?: number | null; advancePaymentPct?: number | null }
     | null;
@@ -204,6 +207,11 @@ export default function StorefrontClient({
     <div className="min-h-screen pb-20 md:pb-0" style={{ background: 'var(--esl-bg-page)' }}>
       <Navbar />
       <div className="h-16" aria-hidden />
+      {announcement && (
+        <div className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm" style={{ background: primaryColor }}>
+          {announcement}
+        </div>
+      )}
 
       {/* ═══ COVER ═══ */}
       <div className="relative h-36 overflow-hidden sm:h-52 lg:h-60" style={{ background: `linear-gradient(120deg, #111 0%, #1c1c24 45%, ${primaryColor} 140%)` }}>
@@ -474,6 +482,12 @@ export default function StorefrontClient({
           </div>
         </div>
       </section>
+
+      {footerText && (
+        <p className="mx-auto max-w-6xl whitespace-pre-line px-4 pb-8 text-center text-xs" style={{ color: 'var(--esl-text-muted)' }}>
+          {footerText}
+        </p>
+      )}
 
       <MobileNav />
       <Toast />

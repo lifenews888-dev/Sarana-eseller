@@ -55,33 +55,15 @@ const PLATFORM_CATEGORIES = [
 // ═══════════════════════════════════════════════════════
 
 export default function IntegrationsPage() {
-  const [mainTab, setMainTab] = useState<'import' | 'platforms'>('import')
-
+  // "Платформ холболт" таб (Facebook Shop, TikTok, GA4 …) хуурамч байсан — "Холбох" дарахад 1.5 сек хүлээгээд
+  // юу ч холбогдоогүй ч "Холбогдсон" гэж харуулдаг, GA4-ийг үргэлж холбогдсон гэж харуулдаг байв. Хассан.
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
-        <h1 className="text-2xl font-extrabold text-[var(--esl-text-primary)]">Интеграцууд</h1>
-        <p className="text-sm text-[var(--esl-text-secondary)]">Гадаад платформуудтай холбогдож, бараа импортлох</p>
+        <h1 className="text-2xl font-extrabold text-[var(--esl-text-primary)]">Интеграц — бараа импорт</h1>
+        <p className="text-sm text-[var(--esl-text-secondary)]">Өөр сайт, систем дээрх бараагаа API, холбоос эсвэл feed-ээр eseller руу оруулах</p>
       </div>
-
-      {/* Main tabs */}
-      <div className="flex gap-2 border-b border-[var(--esl-border)] pb-0">
-        {([
-          { key: 'import', label: 'Бараа импорт', icon: <Upload className="w-4 h-4" /> },
-          { key: 'platforms', label: 'Платформ холболт', icon: <Link2 className="w-4 h-4" /> },
-        ] as const).map(t => (
-          <button key={t.key} onClick={() => setMainTab(t.key)}
-            className={cn('flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition cursor-pointer bg-transparent border-x-0 border-t-0',
-              mainTab === t.key
-                ? 'border-b-[#E8242C] text-[#E8242C]'
-                : 'border-b-transparent text-[var(--esl-text-muted)] hover:text-[var(--esl-text-secondary)]')}>
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </div>
-
-      {mainTab === 'import' ? <ImportSection /> : <PlatformsSection />}
+      <ImportSection />
     </div>
   )
 }
@@ -404,120 +386,3 @@ function ImportSection() {
   )
 }
 
-// ═══════════════════════════════════════════════════════
-// Platforms Section (existing UI preserved)
-// ═══════════════════════════════════════════════════════
-
-function PlatformsSection() {
-  const [integrations, setIntegrations] = useState(PLATFORM_INTEGRATIONS)
-  const [catFilter, setCatFilter] = useState('all')
-  const [connectingId, setConnectingId] = useState<string | null>(null)
-
-  const filtered = catFilter === 'all' ? integrations : integrations.filter(i => i.category === catFilter)
-  const connectedCount = integrations.filter(i => i.connected).length
-
-  const handleConnect = (id: string) => {
-    setConnectingId(id)
-    setTimeout(() => {
-      setIntegrations(prev => prev.map(i => i.id === id ? { ...i, connected: true, status: 'active' as const, lastSync: 'Дөнгөж сая' } : i))
-      setConnectingId(null)
-    }, 1500)
-  }
-
-  const handleDisconnect = (id: string) => {
-    setIntegrations(prev => prev.map(i => i.id === id ? { ...i, connected: false, status: undefined, lastSync: undefined } : i))
-  }
-
-  return (
-    <div className="space-y-5">
-      {/* Stats + filter */}
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1.5">
-          {PLATFORM_CATEGORIES.map(c => (
-            <button key={c.key} onClick={() => setCatFilter(c.key)}
-              className={cn('px-3.5 py-2 rounded-xl text-xs font-semibold border-none cursor-pointer transition',
-                catFilter === c.key ? 'bg-[#E8242C] text-white' : 'bg-[var(--esl-bg-card)] text-[var(--esl-text-secondary)] border border-[var(--esl-border)] hover:bg-[var(--esl-bg-section)]')}>
-              {'icon' in c && c.icon} {c.label}
-            </button>
-          ))}
-        </div>
-        <div className="text-sm text-[var(--esl-text-secondary)] bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-xl px-4 py-2">
-          <Link2 className="w-4 h-4 inline mr-1.5 text-[#E8242C]" />
-          <span className="font-bold text-[var(--esl-text-primary)]">{connectedCount}</span>/{integrations.length} холбогдсон
-        </div>
-      </div>
-
-      {/* Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filtered.map(intg => (
-          <div key={intg.id} className={cn('bg-[var(--esl-bg-card)] rounded-2xl border p-5 transition-all hover:shadow-sm',
-            intg.connected ? 'border-green-200' : 'border-[var(--esl-border)]')}>
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <span className="text-[var(--esl-text-secondary)]">{intg.icon}</span>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-bold text-[var(--esl-text-primary)]">{intg.name}</h3>
-                    {intg.tier === 'pro' && (
-                      <span className="text-[9px] font-bold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                        <Crown className="w-2.5 h-2.5" /> PRO
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[var(--esl-text-secondary)] mt-0.5 leading-relaxed">{intg.desc}</p>
-                </div>
-              </div>
-            </div>
-
-            {intg.connected && (
-              <div className="flex items-center gap-3 mb-3 px-3 py-2 bg-green-50 rounded-lg">
-                <div className="flex items-center gap-1.5 text-xs text-green-700 font-semibold">
-                  <Check className="w-3.5 h-3.5" /> Холбогдсон
-                </div>
-                {intg.lastSync && (
-                  <div className="flex items-center gap-1 text-[10px] text-green-600">
-                    <Clock className="w-3 h-3" /> {intg.lastSync}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              {intg.connected ? (
-                <>
-                  <button className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] hover:bg-[var(--esl-bg-section)] cursor-pointer border-none transition">
-                    <Settings className="w-3.5 h-3.5" /> Тохиргоо
-                  </button>
-                  <button onClick={() => handleDisconnect(intg.id)}
-                    className="px-3 py-2 rounded-lg text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer border-none transition">
-                    Салгах
-                  </button>
-                </>
-              ) : (
-                <button onClick={() => handleConnect(intg.id)} disabled={connectingId === intg.id}
-                  className={cn('flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold border-none cursor-pointer transition',
-                    connectingId === intg.id ? 'bg-[var(--esl-bg-section)] text-[var(--esl-text-muted)]' :
-                    intg.tier === 'pro' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' :
-                    'bg-[#E8242C] text-white hover:bg-[#C41E25]')}>
-                  {connectingId === intg.id
-                    ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Холбогдож байна...</>
-                    : intg.tier === 'pro'
-                    ? <><Crown className="w-3.5 h-3.5" /> Pro шаардлагатай</>
-                    : <><Link2 className="w-3.5 h-3.5" /> Холбох</>}
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-[var(--esl-brand-bg)] border border-[var(--esl-brand-border)] rounded-xl p-4 flex items-start gap-3">
-        <Shield className="w-5 h-5 text-[#E8242C] shrink-0 mt-0.5" />
-        <div>
-          <h4 className="text-sm font-bold text-[var(--esl-text-primary)]">Аюулгүй холболт</h4>
-          <p className="text-xs text-[var(--esl-text-secondary)] mt-0.5">Бүх холболт OAuth 2.0 стандартаар хийгдэнэ. Таны нууц үг хадгалагдахгүй.</p>
-        </div>
-      </div>
-    </div>
-  )
-}
