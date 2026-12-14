@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 import { REF_COOKIE, REF_MAX_AGE, isValidRefCode } from '@/lib/affiliate-attribution';
 
 // GET /r/:code — борлуулагчийн богино холбоос.
@@ -23,9 +24,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
     } else {
       const profile = await prisma.sellerProfile.findUnique({
         where: { username: code.toLowerCase() },
-        select: { username: true, isActive: true },
+        select: { username: true, isActive: true, kycStatus: true },
       });
-      if (profile?.isActive) {
+      if (profile && isApprovedAffiliate(profile)) {
         matched = true;
         target = `${origin}/seller/${profile.username}`;
       }

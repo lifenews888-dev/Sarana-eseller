@@ -1521,6 +1521,15 @@ model SellerProfile {
   influencerNote      String?
   // Дэлгүүрүүд комиссыг шилжүүлэх данс (борлуулагч өөрөө оруулна)
   payoutInfo          ShopPaymentInfo?
+  // Борлуулагчийн баталгаажуулалт: утас (Verify.MN) + овог нэр + регистр + данс → админ батална.
+  // null = өргөдөл өгөөгүй (хуучин бүртгэл) | pending | approved | rejected. Зөвхөн approved үед холбоос, шимтгэл.
+  kycStatus           String?
+  legalName           String?
+  registerNumber      String?
+  kycSubmittedAt      DateTime?
+  kycReviewedAt       DateTime?
+  kycReviewedById     String?  @db.ObjectId
+  kycNote             String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
