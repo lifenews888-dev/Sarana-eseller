@@ -1517,6 +1517,8 @@ model SellerProfile {
   influencerVerified  Boolean  @default(false)
   influencerAppliedAt DateTime?
   influencerNote      String?
+  // Дэлгүүрүүд комиссыг шилжүүлэх данс (борлуулагч өөрөө оруулна)
+  payoutInfo          ShopPaymentInfo?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

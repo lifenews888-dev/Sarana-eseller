@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { AffiliateAPI, WalletAPI, ProductsAPI, Product } from '@/lib/api';
+import { AffiliateAPI, Product } from '@/lib/api';
 import { formatPrice, cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import StatCard from '@/components/dashboard/StatCard';
@@ -17,11 +17,12 @@ import {
 } from '@/components/dashboard/DashboardShell';
 import {
   Copy, Check, Share2, DollarSign,
-  Search, Wallet, ArrowUpRight,
+  Search, Wallet,
   Zap, Users, BarChart3, Megaphone, Gift, Star, ChevronRight, TrendingUp, QrCode,
   ShoppingBag, Coins, Target, MousePointerClick, Clock,
 } from 'lucide-react';
 import TierProgress from '@/components/affiliate/TierProgress';
+import AffiliatePayoutPanel from '@/components/affiliate/AffiliatePayoutPanel';
 import ConversionFunnel from '@/components/affiliate/ConversionFunnel';
 import SalesToolkit from '@/components/affiliate/SalesToolkit';
 import AIProductMentor from '@/components/affiliate/AIProductMentor';
@@ -42,11 +43,6 @@ interface Earning {
   createdAt?: string;
 }
 
-interface WalletData {
-  balance?: number;
-  pending?: number;
-  history?: { _id?: string; amount?: number; method?: string; status?: string; createdAt?: string }[];
-}
 
 interface EarningsData {
   earnings?: Earning[];
@@ -65,11 +61,10 @@ const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: 'products', label: 'Бараа сонгох', icon: Gift },
   { key: 'commissions', label: 'Комиссын тайлан', icon: DollarSign },
   { key: 'earnings', label: 'Орлого', icon: TrendingUp },
-  { key: 'wallet', label: 'Хэтэвч', icon: Wallet },
+  { key: 'wallet', label: 'Шимтгэл авах', icon: Wallet },
   { key: 'toolkit', label: 'Маркетинг', icon: Megaphone },
 ];
 
-const BANKS = ['Хаан банк', 'Голомт банк', 'Худалдаа хөгжлийн банк', 'Төрийн банк', 'Хас банк', 'Богд банк'];
 
 const QUICK_ACTIONS = [
   { icon: Share2, label: 'Линк хуваалцах', desc: 'Реферал линк', color: '#E8242C' },
@@ -186,10 +181,6 @@ export default function AffiliateDashboard() {
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
   const [earnings, setEarnings] = useState<EarningsData>({});
-  const [wallet, setWallet] = useState<WalletData>({});
-  const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawMethod, setWithdrawMethod] = useState(BANKS[0]);
-  const [withdrawing, setWithdrawing] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [mentorProduct, setMentorProduct] = useState<Product | null>(null);
@@ -204,15 +195,16 @@ export default function AffiliateDashboard() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [prodRes, earningsRes, walletRes] = await Promise.allSettled([
-        ProductsAPI.list(), AffiliateAPI.getEarnings(), WalletAPI.get(),
+      const token = localStorage.getItem('token');
+      const [prodRes, earningsRes] = await Promise.allSettled([
+        // Зөвхөн дэлгүүрүүдийн борлуулагчид нээсэн, комисс тохируулсан бараа
+        fetch('/api/affiliate/catalog', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then((r) => r.json()),
+        AffiliateAPI.getEarnings(),
       ]);
-      if (prodRes.status === 'fulfilled' && prodRes.value.products?.length) setProducts(prodRes.value.products.filter((p: Product & { allowAffiliate?: boolean }) => p.allowAffiliate !== false));
+      if (prodRes.status === 'fulfilled' && Array.isArray(prodRes.value?.data?.products)) setProducts(prodRes.value.data.products as Product[]);
       else setProducts([] as Product[]);
       if (earningsRes.status === 'fulfilled') { setEarnings(earningsRes.value as EarningsData); const un = (earningsRes.value as EarningsData).username; if (un) setProfileUsername(un); }
       else setEarnings({ totalEarnings: 0, monthlyEarnings: 0, totalClicks: 0, conversionRate: 0, sparkData: [0, 0, 0, 0, 0, 0, 0], earnings: [] });
-      if (walletRes.status === 'fulfilled') setWallet(walletRes.value as WalletData);
-      else setWallet({ balance: 0, pending: 0 });
     } catch { setProducts([] as Product[]); }
     finally { setLoading(false); }
   }, []);
@@ -235,16 +227,6 @@ export default function AffiliateDashboard() {
     } catch {
       toast.show('Энэ барааны холбоос үүсгэж чадсангүй', 'error');
     }
-  };
-
-  const handleWithdraw = async () => {
-    const amt = Number(withdrawAmount);
-    if (!amt || amt <= 0) { toast.show('Дүнгээ оруулна уу', 'warn'); return; }
-    if (amt > (wallet.balance || 0)) { toast.show('Үлдэгдэл хүрэлцэхгүй', 'error'); return; }
-    setWithdrawing(true);
-    try { await WalletAPI.withdraw(amt, withdrawMethod); toast.show('Амжилттай!', 'ok'); setWithdrawAmount(''); loadData(); }
-    catch { toast.show('Амжилтгүй', 'error'); }
-    finally { setWithdrawing(false); }
   };
 
   const filteredProducts = products.filter((p) => p.name.toLowerCase().includes(productSearch.toLowerCase()));
@@ -637,50 +619,7 @@ export default function AffiliateDashboard() {
           )}
 
           {/* ══════════════ WALLET TAB ══════════════ */}
-          {tab === 'wallet' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-gradient-to-br from-[#E8242C] to-[#C41E25] rounded-2xl p-6 text-white relative overflow-hidden">
-                  <div className="absolute top-[-20px] right-[-20px] w-20 h-20 rounded-full bg-white/[.08]" />
-                  <Wallet className="w-5 h-5 text-white/60 mb-2" />
-                  <div className="text-sm text-white/60 mb-1">Боломжит үлдэгдэл</div>
-                  <div className="text-3xl font-black">{formatPrice(wallet.balance || 0)}</div>
-                </div>
-                <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-6">
-                  <ArrowUpRight className="w-5 h-5 text-amber-500 mb-2" />
-                  <div className="text-sm text-[var(--esl-text-muted)] mb-1">Хүлээгдэж буй</div>
-                  <div className="text-3xl font-black text-amber-500">{formatPrice(wallet.pending || 0)}</div>
-                </div>
-              </div>
-
-              <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-6 space-y-4">
-                <h3 className="font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><DollarSign className="w-4 h-4 text-[#E8242C]" /> Мөнгө татах</h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-[var(--esl-text-muted)] block mb-1.5 font-medium">Дүн</label>
-                    <div className="relative">
-                      <input type="number" placeholder="0" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)}
-                        className="w-full bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#E8242C] focus:ring-2 focus:ring-[#E8242C]/10 transition-all" />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[var(--esl-text-muted)]">₮</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs text-[var(--esl-text-muted)] block mb-1.5 font-medium">Банк</label>
-                    <select value={withdrawMethod} onChange={(e) => setWithdrawMethod(e.target.value)}
-                      className="w-full bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-xl px-4 py-3 text-sm outline-none focus:border-[#E8242C] transition-all appearance-none cursor-pointer">
-                      {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <button onClick={handleWithdraw} disabled={withdrawing}
-                  className={cn('w-full sm:w-auto px-8 py-3 rounded-xl text-sm font-bold transition-all border-none cursor-pointer',
-                    withdrawing ? 'bg-[var(--esl-bg-section)] text-[var(--esl-text-muted)] cursor-not-allowed'
-                      : 'bg-[#E8242C] text-white hover:bg-[#C41E25] shadow-[0_4px_12px_rgba(99,102,241,.25)]')}>
-                  {withdrawing ? 'Боловсруулж байна...' : 'Татан авах'}
-                </button>
-              </div>
-            </div>
-          )}
+          {tab === 'wallet' && <AffiliatePayoutPanel />}
 
           {/* ══════════════ MARKETING TOOLKIT TAB ══════════════ */}
           {tab === 'toolkit' && (
@@ -718,7 +657,7 @@ export default function AffiliateDashboard() {
           name: sellingItem.name,
           price: sellingItem.price,
           images: sellingItem.images || [],
-          affiliateCommission: sellingItem.commission || 10,
+          affiliateCommission: sellingItem.commission ?? 0,
         } : null}
         isOpen={!!sellingItem}
         onClose={() => setSellingItem(null)}

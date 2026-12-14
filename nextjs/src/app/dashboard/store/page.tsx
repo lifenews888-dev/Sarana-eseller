@@ -12,6 +12,7 @@ import {
 } from '@/lib/subscription';
 import { LocationCoordReminder } from '@/components/seller/LocationCoordReminder';
 import VatStatusWidget from '@/components/store/VatStatusWidget';
+import StoreSetupChecklist from '@/components/store/StoreSetupChecklist';
 import {
   DashboardPage,
   DashboardHeader,
@@ -117,10 +118,12 @@ export default function SellerDashboardPage() {
   const plan = getCurrentPlan();
   const daysLeft = getRemainingDays();
 
+  // Зөвхөн төлбөр нь баталгаажсан захиалгыг борлуулалтад тоолно (хүлээгдэж буй, цуцлагдсаныг биш)
+  const isPaidOrder = (o: Order) => o.status !== 'cancelled' && (o.paymentMethod === 'direct' ? Boolean(o.paymentConfirmedAt) : o.status !== 'pending');
   const monthRevenue = orders.reduce((sum, o) => {
     const d = new Date(o.createdAt);
     const now = new Date();
-    if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
+    if (isPaidOrder(o) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
       return sum + (o.total || 0);
     }
     return sum;
@@ -223,12 +226,14 @@ export default function SellerDashboardPage() {
               <DashboardPrimaryButton href={entityActions.primaryHref}>
                 + {entityActions.primaryLabel}
               </DashboardPrimaryButton>
-              <DashboardSecondaryButton href={`/${storeSlug}`}>
+              <DashboardSecondaryButton href={`/s/${storeSlug}`}>
                 <LinkIcon className="h-4 w-4" /> Дэлгүүр харах
               </DashboardSecondaryButton>
             </>
           }
         />
+
+        <StoreSetupChecklist products={products} loading={loading} shopUrl={`https://eseller.mn/s/${storeSlug}`} />
 
         <DashboardStatGrid
           items={[

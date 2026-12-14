@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import ShopSwitcher, { setActiveShop, type OwnerStore, type ShopAllowance } from '@/components/dashboard/ShopSwitcher';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { useShopTypeStore, type ShopType } from '@/lib/shop-type-store';
 import Sidebar, { type SidebarSection } from '@/components/dashboard/Sidebar';
@@ -12,113 +13,85 @@ import EsellerWordmark from '@/components/shared/EsellerWordmark';
 // Shared sections (used by both product and service)
 // ═══════════════════════════════════════════════════════
 
+// Дэлгүүр эзний өдөр тутмын гол ажил — цөөн, тодорхой (өмнө нь 36 зүйл байсан;
+// серверт холбогдоогүй/хоосон хуудсуудыг цэснээс хассан, URL-аар орох боломжтой хэвээр).
 const SAMBAR_PRODUCT: SidebarSection = {
-  title: 'Самбар',
+  title: 'Дэлгүүр',
   items: [
-    { href: '/dashboard/store', icon: '📊', label: 'Самбар' },
+    { href: '/dashboard/store', icon: '🏠', label: 'Самбар' },
     { href: '/dashboard/store/orders', icon: '📋', label: 'Захиалга' },
-    { href: '/dashboard/store/chat', icon: '💬', label: 'Чат', isNew: true },
-    { href: '/dashboard/store/chat-settings', icon: '⚙️', label: 'Чат тохиргоо' },
+    { href: '/dashboard/store/products', icon: '📦', label: 'Бараа' },
+    { href: '/dashboard/store/sellers', icon: '🤝', label: 'Борлуулагчид' },
+    { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө & комисс', isNew: true },
+    { href: '/dashboard/store/chat', icon: '💬', label: 'Чат' },
+    { href: '/dashboard/store/reviews', icon: '⭐', label: 'Сэтгэгдэл' },
+    { href: '/dashboard/store/promo-codes', icon: '🏷️', label: 'Промо код' },
+    { href: '/dashboard/store/settings', icon: '⚙️', label: 'Тохиргоо' },
   ],
 };
 
 const SAMBAR_SERVICE: SidebarSection = {
-  title: 'Самбар',
+  title: 'Дэлгүүр',
   items: [
-    { href: '/dashboard/store', icon: '📊', label: 'Самбар' },
+    { href: '/dashboard/store', icon: '🏠', label: 'Самбар' },
     { href: '/dashboard/store/orders', icon: '📋', label: 'Захиалга' },
-    { href: '/dashboard/store/chat', icon: '💬', label: 'Чат', isNew: true },
-    { href: '/dashboard/store/chat-settings', icon: '⚙️', label: 'Чат тохиргоо' },
+    { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө & комисс', isNew: true },
+    { href: '/dashboard/store/chat', icon: '💬', label: 'Чат' },
+    { href: '/dashboard/store/reviews', icon: '⭐', label: 'Сэтгэгдэл' },
+    { href: '/dashboard/store/settings', icon: '⚙️', label: 'Тохиргоо' },
   ],
 };
 
+// Барааны нэмэлт хэрэгсэл — анхдагчаар хураасан
 const PRODUCT_MANAGEMENT: SidebarSection = {
-  title: 'Бараа удирдлага',
+  title: 'Барааны хэрэгсэл',
+  collapsed: true,
   items: [
-    { href: '/dashboard/store/products', icon: '📦', label: 'Бүтээгдэхүүн' },
     { href: '/dashboard/store/categories', icon: '📂', label: 'Ангилал' },
-    { href: '/dashboard/store/brands', icon: '🏷️', label: 'Брэнд' },
-    { href: '/dashboard/store/inventory', icon: '📊', label: 'Нөөцийн удирдлага' },
-    { href: '/dashboard/store/products/bulk', icon: '📄', label: 'CSV бөөнөөр оруулах', isNew: true },
-    { href: '/dashboard/store/dropship', icon: '🚚', label: 'Dropshipping', isNew: true },
+    { href: '/dashboard/store/inventory', icon: '📊', label: 'Нөөц' },
+    { href: '/dashboard/store/products/bulk', icon: '📄', label: 'CSV-ээр оруулах' },
+    { href: '/dashboard/store/dropship', icon: '🚚', label: 'Dropshipping' },
   ],
 };
 
 const SERVICE_MANAGEMENT: SidebarSection = {
-  title: 'Үйлчилгээ удирдлага',
+  title: 'Үйлчилгээ',
   items: [
     { href: '/dashboard/store/services', icon: '🛎️', label: 'Үйлчилгээнүүд' },
     { href: '/dashboard/store/bookings', icon: '📅', label: 'Цаг захиалга' },
     { href: '/dashboard/store/working-hours', icon: '🕐', label: 'Цагийн хуваарь' },
-    { href: '/dashboard/store/service-categories', icon: '📂', label: 'Ангилал' },
   ],
 };
 
+// Хуучин нэрүүдийг бусад entity цэс ашигладаг тул хадгална
 const CUSTOMER_SALES: SidebarSection = {
-  title: 'Хэрэглэгч & Борлуулалт',
+  title: 'Борлуулалт',
   items: [
-    { href: '/dashboard/store/customers', icon: '👥', label: 'Хэрэглэгч' },
-    { href: '/dashboard/store/sellers', icon: '📢', label: 'Борлуулагчид', isNew: true },
-    { href: '/dashboard/store/commissions', icon: '💰', label: 'Комисс тайлан', isNew: true },
-    { href: '/dashboard/store/promotions', icon: '🎁', label: 'Урамшуулал' },
+    { href: '/dashboard/store/sellers', icon: '🤝', label: 'Борлуулагчид' },
     { href: '/dashboard/store/promo-codes', icon: '🏷️', label: 'Промо код' },
-    { href: '/dashboard/store/giftcards', icon: '💳', label: 'Бэлгийн карт' },
     { href: '/dashboard/store/reviews', icon: '⭐', label: 'Сэтгэгдэл' },
   ],
 };
 
-const CONTENT: SidebarSection = {
-  title: 'Контент',
-  items: [
-    { href: '/dashboard/store/blog', icon: '📝', label: 'Нийтлэл' },
-    { href: '/dashboard/store/marketing', icon: '📢', label: 'Маркетинг' },
-  ],
-};
-
 const AI_SECTION: SidebarSection = {
-  title: 'AI Инноваци',
+  title: 'Маркетинг & өсөлт',
+  collapsed: true,
   items: [
-    { href: '/dashboard/store/ai-poster', icon: '🎨', label: 'AI Постер үүсгэгч' },
-    { href: '/dashboard/store/ai-logo', icon: '✨', label: 'AI Лого үүсгэгч' },
-    { href: '/dashboard/store/ai-description', icon: '📝', label: 'AI Тайлбар бичигч' },
-    { href: '/dashboard/store/ai-analytics', icon: '🤖', label: 'AI Зөвлөгч' },
-  ],
-};
-
-const FINANCE: SidebarSection = {
-  title: 'Санхүү & Тайлан',
-  items: [
-    { href: '/dashboard/store/revenue', icon: '💵', label: 'Орлого' },
-    { href: '/dashboard/store/wallet', icon: '💰', label: 'Хэтэвч' },
-    { href: '/dashboard/store/analytics', icon: '📈', label: 'Хандалт & Тайлан' },
-    { href: '/dashboard/store/integrations', icon: '🔗', label: 'Интеграц', isNew: true },
+    { href: '/dashboard/store/ai-poster', icon: '🎨', label: 'AI постер' },
+    { href: '/dashboard/store/marketing', icon: '📢', label: 'Маркетинг' },
+    { href: '/dashboard/store/analytics', icon: '📈', label: 'Хандалт & тайлан' },
   ],
 };
 
 const STORE_SETTINGS: SidebarSection = {
   title: 'Дэлгүүрийн тохиргоо',
+  collapsed: true,
   items: [
-    { href: '/dashboard/store/store-settings', icon: '🎨', label: 'Нүүр хуудас & Дизайн' },
+    { href: '/dashboard/store/store-settings', icon: '🎨', label: 'Нүүр хуудас & дизайн' },
+    { href: '/dashboard/store/chat-settings', icon: '💬', label: 'Чат тохиргоо' },
+    { href: '/dashboard/store/integrations', icon: '🔗', label: 'Интеграц' },
     { href: '/dashboard/store/settings/shop-type', icon: '🏪', label: 'Дэлгүүрийн төрөл' },
-    { href: '/dashboard/store/branches', icon: '🏪', label: 'Салбар удирдах' },
-    { href: '/dashboard/store/staff', icon: '👔', label: 'Ажилтан' },
-    { href: '/dashboard/store/settings', icon: '⚙️', label: 'Ерөнхий тохиргоо' },
-  ],
-};
-
-const ENTERPRISE: SidebarSection = {
-  title: 'Enterprise',
-  items: [
-    { href: '/dashboard/seller/enterprise', icon: '🌐', label: 'Subdomain тохиргоо', isNew: true },
-    { href: '/dashboard/seller/team', icon: '👥', label: 'Баг удирдлага', isNew: true },
-  ],
-};
-
-const PACKAGE: SidebarSection = {
-  title: 'Багц & Төлбөр',
-  items: [
     { href: '/dashboard/store/package', icon: '👑', label: 'Миний багц' },
-    { href: '/dashboard/store/logs', icon: '📋', label: 'Лог бүртгэл' },
   ],
 };
 
@@ -189,31 +162,31 @@ const DIGITAL_MANAGEMENT: SidebarSection = {
 function getSellerSections(shopType: ShopType, entityType?: string): SidebarSection[] {
   // Entity-specific dashboards
   if (entityType === 'pre_order') {
-    return [SAMBAR_PRODUCT, PRE_ORDER_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, PRE_ORDER_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, STORE_SETTINGS];
   }
   if (entityType === 'agent') {
-    return [SAMBAR_PRODUCT, AGENT_MANAGEMENT, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, AGENT_MANAGEMENT, AI_SECTION, STORE_SETTINGS];
   }
   if (entityType === 'company') {
-    return [SAMBAR_PRODUCT, COMPANY_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, COMPANY_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, STORE_SETTINGS];
   }
   if (entityType === 'auto_dealer') {
-    return [SAMBAR_PRODUCT, AUTO_DEALER_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, AUTO_DEALER_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, STORE_SETTINGS];
   }
   if (entityType === 'digital') {
-    return [SAMBAR_PRODUCT, DIGITAL_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, DIGITAL_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, STORE_SETTINGS];
   }
 
   // ShopType-based (original logic)
   if (shopType === 'service') {
-    return [SAMBAR_SERVICE, SERVICE_MANAGEMENT, CUSTOMER_SALES, CONTENT, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_SERVICE, SERVICE_MANAGEMENT, CUSTOMER_SALES, AI_SECTION, STORE_SETTINGS];
   }
   if (shopType === 'hybrid') {
-    return [SAMBAR_PRODUCT, PRODUCT_MANAGEMENT, SERVICE_MANAGEMENT, CUSTOMER_SALES, CONTENT, AI_SECTION, FINANCE, STORE_SETTINGS, PACKAGE];
+    return [SAMBAR_PRODUCT, SERVICE_MANAGEMENT, PRODUCT_MANAGEMENT, AI_SECTION, STORE_SETTINGS];
   }
 
   // product (default)
-  return [SAMBAR_PRODUCT, PRODUCT_MANAGEMENT, CUSTOMER_SALES, CONTENT, AI_SECTION, FINANCE, STORE_SETTINGS, ENTERPRISE, PACKAGE];
+  return [SAMBAR_PRODUCT, PRODUCT_MANAGEMENT, AI_SECTION, STORE_SETTINGS];
 }
 
 // ═══════════════════════════════════════════════════════
@@ -284,9 +257,8 @@ const AFFILIATE_SECTIONS: SidebarSection[] = [
     items: [
       { href: '/dashboard/affiliate', icon: '📊', label: 'Самбар' },
       { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа сонгох' },
-      { href: '/dashboard/affiliate/commissions', icon: '💰', label: 'Комиссын тайлан', isNew: true },
-      { href: '/dashboard/affiliate/earnings', icon: '📈', label: 'Орлого' },
-      { href: '/dashboard/affiliate/wallet', icon: '💳', label: 'Хэтэвч' },
+      { href: '/dashboard/affiliate/commissions', icon: '📈', label: 'Комиссын тайлан' },
+      { href: '/dashboard/affiliate/wallet', icon: '💰', label: 'Шимтгэл авах', isNew: true },
     ],
   },
   {
@@ -392,6 +364,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [router, loadShopType]);
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
 
   if (!ready) {
     return (
@@ -410,9 +383,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const sidebarEntityType = activeStore?.entityType && activeStore.entityType !== 'store'
     ? activeStore.entityType
     : activeStore ? undefined : userEntityType;
-  const sections = isSellerRole
+  const sections = (isSellerRole
     ? getSellerSections(shopType, sidebarEntityType)
-    : OTHER_ROLE_SECTIONS[role] || BUYER_SECTIONS;
+    : OTHER_ROLE_SECTIONS[role] || BUYER_SECTIONS
+  ).filter((section) => section.items.length > 0);
 
   const storeInfo = isSellerRole
     ? {
@@ -443,12 +417,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <Sidebar sections={sections} storeInfo={storeInfo} />
       </div>
 
-      <main className="ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8">
+      <main className={`ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8 ${isSellerRole || role === 'affiliate' ? 'pb-24 md:pb-6' : ''}`}>
         {isSellerRole && ownerStores.length > 0 && (
           <ShopSwitcher stores={ownerStores} allowance={allowance} />
         )}
         {children}
       </main>
+
+      {/* Гар утасны доод цэс — дэлгүүр эзний гол 4 ажил + бүх цэс */}
+      {(isSellerRole || role === 'affiliate') && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--esl-border)] bg-[var(--esl-bg-section)] pb-[env(safe-area-inset-bottom,0px)]">
+          {(role === 'affiliate' ? [
+            { href: '/dashboard/affiliate', icon: '🏠', label: 'Самбар' },
+            { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа' },
+            { href: '/dashboard/affiliate/commissions', icon: '📈', label: 'Комисс' },
+            { href: '/dashboard/affiliate/wallet', icon: '💰', label: 'Шимтгэл' },
+          ] : [
+            { href: '/dashboard/store', icon: '🏠', label: 'Самбар' },
+            { href: '/dashboard/store/orders', icon: '📋', label: 'Захиалга' },
+            shopType === 'service'
+              ? { href: '/dashboard/store/services', icon: '🛎️', label: 'Үйлчилгээ' }
+              : { href: '/dashboard/store/products', icon: '📦', label: 'Бараа' },
+            { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө' },
+          ]).map((item) => {
+            const isRoot = item.href === '/dashboard/store' || item.href === '/dashboard/affiliate';
+            const active = pathname === item.href || (!isRoot && pathname?.startsWith(item.href));
+            return (
+              <Link key={item.href} href={item.href} prefetch={false}
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold no-underline ${active ? 'text-[#E8242C]' : 'text-[var(--esl-text-muted)]'}`}>
+                <span className="text-lg leading-none">{item.icon}</span>{item.label}
+              </Link>
+            );
+          })}
+          <button type="button" onClick={() => setMobileOpen(true)}
+            className="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold border-none bg-transparent cursor-pointer text-[var(--esl-text-muted)]">
+            <span className="text-lg leading-none">☰</span>Цэс
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

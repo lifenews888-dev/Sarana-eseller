@@ -116,7 +116,7 @@ export default function ShopPaymentSettings() {
   }
 
   return (
-    <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
+    <div id="payment" className="scroll-mt-24 bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
       <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-1 flex items-center gap-2">
         <Landmark className="w-5 h-5 text-[#E8242C]" />
         Худалдан авагчаас төлбөр авах

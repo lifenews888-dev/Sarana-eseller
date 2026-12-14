@@ -70,7 +70,8 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(sections.filter((section) => section.collapsed).map((section) => [section.title, true])));
 
   useEffect(() => {
     const deferred = window.setTimeout(() => {
