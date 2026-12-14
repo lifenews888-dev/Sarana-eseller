@@ -238,7 +238,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-[12px] font-semibold text-[var(--esl-text-secondary)] truncate leading-tight">{user?.name || '...'}</div>
-              <div className="text-[10px] text-[var(--esl-text-disabled)] truncate leading-tight mt-0.5">{user?.email || ''}</div>
+              <div className="text-[10px] text-[var(--esl-text-disabled)] truncate leading-tight mt-0.5">{user?.email && !user.email.endsWith('@phone.eseller.mn') ? user.email : (user?.phone || '')}</div>
             </div>
             <button
               onClick={logout}

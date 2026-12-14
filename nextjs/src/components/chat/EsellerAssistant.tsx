@@ -401,7 +401,8 @@ export default function EsellerAssistant() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="eseller туслах нээх"
-          className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.75rem)] right-4 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-0 text-white shadow-lg transition active:scale-95 md:bottom-6 md:right-6"
+          // Самбарын хуудсууд утсан дээр доод цэстэй, туслах товч захиалга/үнийн дүнг дардаг байсан тул нуух (компьютер дээр харагдана)
+          className={`fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.75rem)] right-4 h-14 w-14 cursor-pointer items-center justify-center rounded-full border-0 text-white shadow-lg transition active:scale-95 md:bottom-6 md:right-6 ${pathname.startsWith('/dashboard') ? 'hidden md:flex' : 'flex'}`}
           style={{
             zIndex: Z_FAB,
             background: `linear-gradient(135deg, ${BRAND} 0%, ${BRAND_DARK} 100%)`,
