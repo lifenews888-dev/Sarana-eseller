@@ -149,8 +149,8 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[var(--esl-text-primary)]">Борлуулагч зөвшөөрөх</p>
-                <p className="text-xs text-[var(--esl-text-muted)]">Бусад хүмүүс таны бүтээгдэхүүнийг борлуулах боломж</p>
+                <p className="text-sm font-medium text-[var(--esl-text-primary)]">Дэлгүүрийн хуудсанд «Борлуулагч болох» харуулах</p>
+                <p className="text-xs text-[var(--esl-text-muted)]">Зочид таны дэлгүүрээс борлуулагчаар бүртгүүлэх урилга харна</p>
               </div>
               <button
                 type="button"
@@ -166,22 +166,11 @@ export default function SettingsPage() {
                 />
               </button>
             </div>
-            {s.allowSellers && (
-              <div>
-                <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-1 flex items-center gap-1">
-                  <Percent className="w-3.5 h-3.5" /> Борлуулагчийн шимтгэл (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={s.sellerCommission}
-                  onChange={(e) => setS((p) => ({ ...p, sellerCommission: Number(e.target.value) }))}
-                  className={inputCls}
-                />
-                <p className="text-xs text-[var(--esl-text-muted)] mt-1">Борлуулагч бүрт олгох шимтгэлийн хувь</p>
-              </div>
-            )}
+            {/* Комисс дэлгүүрийн ерөнхий хувиар биш, бараа бүрийн тохиргоогоор бодогддог тул энд хувь оруулахгүй */}
+            <p className="m-0 rounded-lg bg-[var(--esl-bg-section)] px-3 py-2 text-xs text-[var(--esl-text-secondary)]">
+              Борлуулагчийн комиссын хувийг <b>бараа бүр дээр</b> («Бараа» → засах → «Үнэ & Тоо» → «Борлуулагчид нээх») тохируулна.
+              Комисс зөвхөн борлуулагчийн холбоосоор орж ирсэн, хүргэгдсэн захиалгаас бодогдоно.
+            </p>
           </div>
         </div>
 

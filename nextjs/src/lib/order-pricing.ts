@@ -64,10 +64,12 @@ function itemQuantity(item: Record<string, unknown>): number {
   return Number.isFinite(q) && q > 0 ? Math.min(q, 999) : 1;
 }
 
-async function couponDiscountFor(code: string | null, subtotal: number) {
+async function couponDiscountFor(code: string | null, subtotal: number, shopId: string | null = null) {
   if (!code) return { discount: 0, code: null as string | null };
   const coupon = await prisma.coupon.findUnique({ where: { code: code.toUpperCase() } });
   if (!coupon || !coupon.isActive) throw new OrderPricingError('Купон хүчингүй байна');
+  // Дэлгүүрийн купон зөвхөн тухайн дэлгүүрийн бараанд — өөр дэлгүүрийн захиалгад хөнгөлөлт өгөх ёсгүй
+  if (coupon.shopId && coupon.shopId !== shopId) throw new OrderPricingError('Энэ купон энэ дэлгүүрийн бараанд хүчингүй');
   if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) throw new OrderPricingError('Купон дууссан');
   if (coupon.expiresAt && new Date() > coupon.expiresAt) throw new OrderPricingError('Купон хугацаа дууссан');
   if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
@@ -145,6 +147,7 @@ export async function priceOrder(input: {
   const coupon = await couponDiscountFor(
     typeof input.couponCode === 'string' && input.couponCode.trim() ? input.couponCode.trim() : null,
     subtotal,
+    shopIds[0] ?? null,
   );
 
   const requestedPoints = Math.max(0, Math.floor(Number(input.loyaltyPoints) || 0));

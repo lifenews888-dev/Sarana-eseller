@@ -53,7 +53,7 @@ export const PLANS: Record<string, Plan> = {
       analytics: false, prioritySupport: false, blogPosts: 3, promoCodesLimit: 2,
       giftCards: false, multiLanguage: false, apiAccess: false, exportData: false, seoTools: false,
     },
-    features: ['1 дэлгүүр', '20 бараа хүртэл', '1 ажилтан', '500MB хадгалах зай', 'eseller.mn субдомайн', 'QPay төлбөр'],
+    features: ['1 дэлгүүр', '20 бараа хүртэл', '1 ажилтан', '500MB хадгалах зай', 'eseller.mn субдомайн', 'Дэлгүүрт шууд төлбөр'],
   },
   standard: {
     id: 'standard', name: 'Стандарт', nameEn: 'Standard', price: 29900, yearlyPrice: 299000,
