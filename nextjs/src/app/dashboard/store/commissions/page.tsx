@@ -15,6 +15,7 @@ interface Commission {
   shopAmount: number;
   status: 'pending' | 'confirmed' | 'paid' | 'cancelled';
   paidAt: string | null;
+  sellerPayout?: { bankName: string | null; accountNumber: string | null; accountHolder: string | null } | null;
   createdAt: string;
 }
 
@@ -198,6 +199,13 @@ export default function StoreCommissionsPage() {
                           <div>
                             <p className="text-sm font-medium" style={{ color: 'var(--esl-text-primary)' }}>{c.sellerName}</p>
                             <p className="text-[10px]" style={{ color: 'var(--esl-text-muted)' }}>@{c.sellerUsername}</p>
+                            {c.status === 'confirmed' && (
+                              <p className="text-[10px] font-semibold mt-0.5" style={{ color: c.sellerPayout ? 'var(--esl-text-secondary)' : '#D97706' }}>
+                                {c.sellerPayout
+                                  ? `${c.sellerPayout.bankName} · ${c.sellerPayout.accountNumber} · ${c.sellerPayout.accountHolder}`
+                                  : 'Борлуулагч дансаа хараахан оруулаагүй'}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>

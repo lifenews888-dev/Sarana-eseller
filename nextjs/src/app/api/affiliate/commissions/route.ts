@@ -19,24 +19,25 @@ export async function GET(req: NextRequest) {
     const totalEarned = commissions.filter(c => c.status !== 'cancelled').reduce((s, c) => s + c.commissionAmount, 0);
     const pendingAmount = commissions.filter(c => c.status === 'pending').reduce((s, c) => s + c.commissionAmount, 0);
 
-    return NextResponse.json({ commissions, totalEarned, pendingAmount });
+    const shopIds = [...new Set(commissions.map((c) => c.shopId))];
+    const shops = shopIds.length ? await prisma.shop.findMany({ where: { id: { in: shopIds } }, select: { id: true, name: true, phone: true } }) : [];
+    const shopById = new Map(shops.map((s) => [s.id, s]));
+
+    return NextResponse.json({
+      commissions: commissions.map((c) => ({ ...c, shopName: shopById.get(c.shopId)?.name || null, shopPhone: shopById.get(c.shopId)?.phone || null })),
+      totalEarned,
+      pendingAmount,
+    });
   } catch {
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }
 }
 
-// POST /api/affiliate/commissions — payout request
-export async function POST(req: NextRequest) {
-  const auth = requireAuth(req);
-  if (auth instanceof NextResponse) return auth;
-
-  try {
-    const { phone, amount } = await req.json();
-    const seller = await prisma.sellerProfile.findUnique({ where: { userId: auth.id } });
-    if (!seller) return NextResponse.json({ error: 'Seller profile not found' }, { status: 404 });
-    // In production: create a payout request record, verify balance, etc.
-    return NextResponse.json({ success: true, message: 'Хүсэлт илгээгдлээ. 24 цагийн дотор шилжүүлнэ.' });
-  } catch {
-    return NextResponse.json({ error: 'Failed' }, { status: 500 });
-  }
+// POST /api/affiliate/commissions — өмнөх хуурамч "мөнгө татах" хүсэлт.
+// Төлбөр дэлгүүрт шууд ордог тул комиссыг дэлгүүр борлуулагчид шууд шилжүүлнэ; платформ мөнгө барихгүй.
+export async function POST() {
+  return NextResponse.json(
+    { error: 'Комиссыг дэлгүүр таны дансанд шууд шилжүүлнэ. "Шимтгэл авах" хэсэгт дансаа оруулна уу.' },
+    { status: 410 },
+  );
 }

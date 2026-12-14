@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const commissions = await prisma.sellerCommission.findMany({
     where: { shopId },
     include: {
-      seller: { select: { displayName: true, username: true, avatar: true, commissionRate: true } },
+      seller: { select: { displayName: true, username: true, avatar: true, commissionRate: true, payoutInfo: true } },
     },
     orderBy: { createdAt: 'desc' },
     take: 100,
@@ -29,6 +29,10 @@ export async function GET(req: NextRequest) {
       orderId: c.orderId,
       sellerName: c.seller.displayName,
       sellerUsername: c.seller.username,
+      // Комисс шилжүүлэх борлуулагчийн данс (зөвхөн тухайн дэлгүүрийн комисст)
+      sellerPayout: c.seller.payoutInfo?.accountNumber
+        ? { bankName: c.seller.payoutInfo.bankName, accountNumber: c.seller.payoutInfo.accountNumber, accountHolder: c.seller.payoutInfo.accountHolder }
+        : null,
       orderAmount: c.orderAmount,
       commissionRate: c.commissionRate,
       commissionAmount: c.commissionAmount,

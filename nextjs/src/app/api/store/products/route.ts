@@ -69,7 +69,9 @@ export async function POST(req: NextRequest) {
         estimatedMins: body.estimatedMins ? Number(body.estimatedMins) : null,
         deliveryType: body.deliveryType || 'standard',
         allowAffiliate: body.allowAffiliate ?? true,
-        affiliateCommission: Number(body.affiliateCommission) || 10,
+        affiliateCommission: body.affiliateCommission !== undefined
+          ? Math.min(50, Math.max(0, Number(body.affiliateCommission) || 0))
+          : 10,
       },
     });
 
