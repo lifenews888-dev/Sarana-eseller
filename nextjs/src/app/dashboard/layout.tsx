@@ -275,10 +275,10 @@ const DELIVERY_SECTIONS: SidebarSection[] = [
   {
     title: 'Жолооч',
     items: [
-      { href: '/dashboard/delivery', icon: '🚚', label: 'Самбар' },
-      { href: '/dashboard/delivery/active', icon: '📦', label: 'Идэвхтэй хүргэлт' },
+      { href: '/dashboard/delivery', icon: '🚚', label: 'Авах боломжтой' },
+      { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний хүргэлт' },
       { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
-      { href: '/dashboard/delivery/earnings', icon: '💰', label: 'Орлого' },
+      { href: '/dashboard/orders', icon: '🛍️', label: 'Миний худалдан авалт' },
     ],
   },
 ];
@@ -417,7 +417,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <Sidebar sections={sections} storeInfo={storeInfo} />
       </div>
 
-      <main className={`ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8 ${isSellerRole || role === 'affiliate' ? 'pb-24 md:pb-6' : ''}`}>
+      <main className={`ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8 ${isSellerRole || role === 'affiliate' || role === 'delivery' ? 'pb-24 md:pb-6' : ''}`}>
         {isSellerRole && ownerStores.length > 0 && (
           <ShopSwitcher stores={ownerStores} allowance={allowance} />
         )}
@@ -425,9 +425,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </main>
 
       {/* Гар утасны доод цэс — дэлгүүр эзний гол 4 ажил + бүх цэс */}
-      {(isSellerRole || role === 'affiliate') && (
+      {(isSellerRole || role === 'affiliate' || role === 'delivery') && (
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--esl-border)] bg-[var(--esl-bg-section)] pb-[env(safe-area-inset-bottom,0px)]">
-          {(role === 'affiliate' ? [
+          {(role === 'delivery' ? [
+            { href: '/dashboard/delivery', icon: '🚚', label: 'Авах' },
+            { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний' },
+            { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
+            { href: '/dashboard/orders', icon: '🛍️', label: 'Худалдан авалт' },
+          ] : role === 'affiliate' ? [
             { href: '/dashboard/affiliate', icon: '🏠', label: 'Самбар' },
             { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа' },
             { href: '/dashboard/affiliate/commissions', icon: '📈', label: 'Комисс' },
@@ -440,7 +445,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               : { href: '/dashboard/store/products', icon: '📦', label: 'Бараа' },
             { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө' },
           ]).map((item) => {
-            const isRoot = item.href === '/dashboard/store' || item.href === '/dashboard/affiliate';
+            const isRoot = item.href === '/dashboard/store' || item.href === '/dashboard/affiliate' || item.href === '/dashboard/delivery';
             const active = pathname === item.href || (!isRoot && pathname?.startsWith(item.href));
             return (
               <Link key={item.href} href={item.href} prefetch={false}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDriver, json } from '@/lib/api-auth';
 
-// GET /api/driver/orders?type=available|mine
+// GET /api/driver/orders?type=available|mine|history
 export async function GET(req: NextRequest) {
   const user = await requireDriver(req);
   if (user instanceof NextResponse) return user;
@@ -49,14 +49,21 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // My active deliveries
+  // My active deliveries (type=mine) эсвэл хүргэсэн түүх (type=history)
+  const history = type === 'history';
   const orders = await prisma.order.findMany({
-    where: {
-      driverId: user.id,
-      status: { in: ['delivering', 'handed_to_driver'] },
-    },
-    orderBy: { createdAt: 'desc' },
+    where: history
+      ? { driverId: user.id, status: 'delivered' }
+      : { driverId: user.id, status: { in: ['delivering', 'handed_to_driver'] } },
+    orderBy: history ? { updatedAt: 'desc' } : { createdAt: 'desc' },
+    take: history ? 50 : 30,
   });
+  const shopIdsMine = [...new Set(orders.map((o) => o.shopId).filter(Boolean) as string[])];
+  const shopsMine = await prisma.shop.findMany({
+    where: { id: { in: shopIdsMine } },
+    select: { id: true, name: true, address: true, phone: true },
+  });
+  const shopMapMine = new Map(shopsMine.map((s) => [s.id, s]));
 
   const buyerIds = [...new Set(orders.map((o) => o.userId).filter(Boolean))];
   const buyers = await prisma.user.findMany({
@@ -75,7 +82,9 @@ export async function GET(req: NextRequest) {
       deliveryAddress: o.deliveryAddress,
       delivery: o.delivery,
       createdAt: o.createdAt,
+      updatedAt: o.updatedAt,
       buyer: buyerMap.get(o.userId) || null,
+      shop: o.shopId ? shopMapMine.get(o.shopId) || null : null,
     })),
   });
 }
