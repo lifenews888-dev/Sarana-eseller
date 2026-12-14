@@ -20,6 +20,14 @@ export default function BecomeAffiliatePage() {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
   const isAffiliate = isLoggedIn && canSeeAffiliateSalesTools(user?.role);
+  // ?next=/product/… — барааны хуудаснаас ирсэн бол бүртгүүлсний дараа тэр бараа руу буцна
+  const nextPath = () => {
+    const n = new URLSearchParams(window.location.search).get('next') || '';
+    return /^\/[a-z0-9/_-]*$/i.test(n) ? n : '';
+  };
+  const goLogin = (hash = '') => {
+    window.location.assign(`/login?redirect=${encodeURIComponent(`/become-affiliate${window.location.search}${hash}`)}`);
+  };
 
   async function join() {
     setJoining(true);
@@ -34,7 +42,7 @@ export default function BecomeAffiliatePage() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body?.data?.token) throw new Error(body?.error || 'Бүртгэхэд алдаа гарлаа');
       if (user) login(body.data.token, { ...user, role: body.data.role });
-      window.location.assign('/dashboard/affiliate');
+      window.location.assign(nextPath() || '/dashboard/affiliate');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Бүртгэхэд алдаа гарлаа');
       setJoining(false);
@@ -65,14 +73,14 @@ export default function BecomeAffiliatePage() {
                 {joining && <Loader2 className="h-4 w-4 animate-spin" />} Борлуулагч болох — үнэгүй
               </button>
             ) : (
-              <Link href="/login?redirect=/become-affiliate#register" className="inline-flex h-12 items-center rounded-xl bg-[#E8242C] px-7 text-sm font-extrabold text-white no-underline hover:bg-[#CC0000]">
+              <button type="button" onClick={() => goLogin('#register')} className="inline-flex h-12 cursor-pointer items-center rounded-xl border-none bg-[#E8242C] px-7 text-sm font-extrabold text-white hover:bg-[#CC0000]">
                 Бүртгүүлээд эхлэх — үнэгүй
-              </Link>
+              </button>
             )}
             {error && <p className="text-sm font-semibold text-[#E8242C]">{error}</p>}
             {!isLoggedIn && (
               <p className="text-xs text-[var(--esl-text-muted)]">
-                Бүртгэлтэй юу? <Link href="/login?redirect=/become-affiliate" className="font-bold text-[#E8242C] no-underline">Нэвтрэх</Link>
+                Бүртгэлтэй юу? <button type="button" onClick={() => goLogin()} className="cursor-pointer border-none bg-transparent p-0 font-bold text-[#E8242C]">Нэвтрэх</button>
               </p>
             )}
           </div>
