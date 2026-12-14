@@ -131,7 +131,8 @@ export default function SellerDashboardPage() {
 
   const totalOrders = orders.length;
   const activeProducts = products.filter((p) => (p.stock ?? 0) > 0).length;
-  const conversionRate = totalOrders > 0 ? Math.min(((totalOrders / Math.max(totalOrders * 8, 1)) * 100), 100).toFixed(1) : '0.0';
+  // Зочны тоо хэмжигддэггүй тул хиймэл хөрвүүлэлтийн хувь (захиалга / захиалга×8) харуулахгүй
+  const pendingPayment = orders.filter((o) => o.paymentMethod === 'direct' && o.status === 'pending').length;
 
   const activeOrders = orders
     .filter((o) => o.status !== 'delivered' && o.status !== 'cancelled')
@@ -232,7 +233,7 @@ export default function SellerDashboardPage() {
             { icon: Wallet, label: 'Энэ сарын борлуулалт', value: formatPrice(monthRevenue), tone: 'primary' },
             { icon: ClipboardList, label: 'Нийт захиалга', value: totalOrders, sub: `${activeOrders.length} идэвхтэй`, tone: 'success' },
             { icon: Package, label: 'Идэвхтэй бараа', value: activeProducts, sub: `${products.length} нийт`, tone: 'info' },
-            { icon: TrendingUp, label: 'Хөрвүүлэлт', value: `${conversionRate}%`, sub: 'Зочин → Захиалга', tone: 'warning' },
+            { icon: TrendingUp, label: 'Төлбөр шалгах', value: pendingPayment, sub: 'Шууд төлбөртэй, хүлээгдэж буй', tone: 'warning' },
           ]}
         />
 

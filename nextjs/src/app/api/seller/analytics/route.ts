@@ -91,13 +91,8 @@ export async function GET(req: NextRequest) {
   const returnRate = orders.filter((o) => o.status === 'cancelled').length / Math.max(orders.length, 1);
 
   // Funnel (simplified)
-  const funnel = [
-    { stage: 'Хандалт', count: totalOrders * 15 },
-    { stage: 'Бараа харсан', count: totalOrders * 8 },
-    { stage: 'Сагсанд нэмсэн', count: totalOrders * 3 },
-    { stage: 'Checkout', count: Math.round(totalOrders * 1.5) },
-    { stage: 'Төлсөн', count: totalOrders },
-  ];
+  // Хандалтын бодит хэмжилт байхгүй тул зохиомол юүлүүр (захиалга×15 гэх мэт) буцаахгүй
+  const funnel: { stage: string; count: number }[] = [];
 
   return json({
     totalRevenue,

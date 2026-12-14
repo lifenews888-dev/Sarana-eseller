@@ -1,169 +1,111 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import StatCard from '@/components/dashboard/StatCard';
+import { useEffect, useState } from 'react';
+import { ShoppingCart, TrendingUp, Trophy, Users, Wallet } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
-import {
-  Eye, Wallet, Target, ShoppingCart, TrendingUp, Globe, Trophy,
-} from 'lucide-react';
+import { DashboardPage, DashboardHeader, DashboardStatGrid, DashboardPanel } from '@/components/dashboard/DashboardShell';
 
-type Period = 'today' | 'week' | 'month';
+/*
+ * Тайлан — зөвхөн бодит захиалгын өгөгдөл.
+ * Өмнө нь "хандалт = захиалга × 15", хандалтын эх үүсвэр (Facebook 38% …) зэрэг зохиомол тоо харуулж,
+ * API-ийн { success, data } бүтцийг буруу уншдаг тул бодит орлого 0 харагддаг байв.
+ */
 
-const PERIOD_MAP: Record<Period, string> = { today: '7d', week: '7d', month: '30d' };
+type Period = '7d' | '30d';
 
-const TRAFFIC_SOURCES = [
-  { source: 'Facebook', percent: 38, color: 'bg-blue-500' },
-  { source: 'Instagram', percent: 25, color: 'bg-pink-500' },
-  { source: 'Шууд хандалт', percent: 18, color: 'bg-gray-400' },
-  { source: 'Google', percent: 12, color: 'bg-green-500' },
-  { source: 'TikTok', percent: 7, color: 'bg-purple-500' },
-];
+interface Stats {
+  totalRevenue: number;
+  totalOrders: number;
+  avgOrderValue: number;
+  revenueGrowth: number;
+  daily: { date: string; revenue: number; orders: number }[];
+  topProducts: { id: string; name: string; sold: number; revenue: number }[];
+  segments?: { new: number; returning: number };
+}
 
-const DAYS = ['Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба', 'Ням'];
-
-const FALLBACK = {
-  totalRevenue: 0,
-  totalOrders: 0,
-  avgOrderValue: 0,
-  revenueGrowth: 0,
-  daily: [] as { date: string; revenue: number; orders: number }[],
-  topProducts: [] as { id: string; name: string; sold: number; revenue: number }[],
-};
+const EMPTY: Stats = { totalRevenue: 0, totalOrders: 0, avgOrderValue: 0, revenueGrowth: 0, daily: [], topProducts: [] };
 
 export default function AnalyticsPage() {
-  const [period, setPeriod] = useState<Period>('week');
-  const [stats, setStats] = useState(FALLBACK);
+  const [period, setPeriod] = useState<Period>('7d');
+  const [stats, setStats] = useState<Stats>(EMPTY);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const deferred = window.setTimeout(() => {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-      const apiPeriod = PERIOD_MAP[period];
+    let alive = true;
+    const token = localStorage.getItem('token');
+    const t = window.setTimeout(() => {
       setLoading(true);
-      fetch(`/api/seller/analytics?period=${apiPeriod}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
+      fetch(`/api/seller/analytics?period=${period}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
         .then((r) => r.json())
-        .then((data) => setStats({ ...FALLBACK, ...data }))
-        .catch(() => setStats(FALLBACK))
-        .finally(() => setLoading(false));
+        .then((j) => { if (alive) setStats({ ...EMPTY, ...(j?.data || {}) }); })
+        .catch(() => { if (alive) setStats(EMPTY); })
+        .finally(() => { if (alive) setLoading(false); });
     }, 0);
-    return () => window.clearTimeout(deferred);
+    return () => { alive = false; window.clearTimeout(t); };
   }, [period]);
 
-  const weeklyRevenue = stats.daily.slice(-7).map((d) => d.revenue);
-  const maxRevenue = Math.max(...weeklyRevenue, 1);
-  const visits = stats.totalOrders * 15 || 0;
-  const conversion = visits > 0 ? ((stats.totalOrders / visits) * 100).toFixed(1) : '0.0';
+  const days = period === '7d' ? stats.daily.slice(-7) : stats.daily.slice(-30);
+  const max = Math.max(...days.map((d) => d.revenue), 1);
+  const v = (x: string | number) => (loading ? '…' : x);
 
   return (
-    <div className="min-h-screen bg-[var(--esl-bg-section)] p-6">
-      {/* Header */}
-      <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6 mb-6">
-        <h1 className="text-2xl font-bold text-[var(--esl-text-primary)]">Аналитик</h1>
-        <p className="text-[var(--esl-text-secondary)] mt-1">Дэлгүүрийн хандалт, борлуулалтын статистик</p>
-      </div>
+    <DashboardPage>
+      <DashboardHeader badge="Маркетинг & өсөлт" title="Борлуулалтын тайлан" subtitle="Төлбөр баталгаажсан захиалгуудаар тооцно." />
 
-      {/* Period Selector */}
-      <div className="flex gap-2 mb-6">
-        {([['today', 'Өнөөдөр'], ['week', '7 хоног'], ['month', 'Сар']] as [Period, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setPeriod(key)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              period === key ? 'bg-[#E8242C] text-white' : 'bg-[var(--esl-bg-card)] text-[var(--esl-text-secondary)] border border-[var(--esl-border)] hover:bg-[var(--esl-bg-section)]'
-            }`}
-          >
+      <div className="mb-4 flex gap-1 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 w-fit">
+        {([['7d', '7 хоног'], ['30d', '30 хоног']] as [Period, string][]).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setPeriod(k)}
+            className={`cursor-pointer rounded-lg border-none px-4 py-2 text-xs font-bold ${period === k ? 'bg-[#E8242C] text-white' : 'bg-transparent text-[var(--esl-text-muted)]'}`}>
             {label}
           </button>
         ))}
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <StatCard icon={<Eye className="w-6 h-6" />} label="Хандалт" value={loading ? '...' : visits.toLocaleString()} gradient="indigo" />
-        <StatCard icon={<Wallet className="w-6 h-6" />} label="Орлого" value={loading ? '...' : formatPrice(stats.totalRevenue)} gradient="green" />
-        <StatCard icon={<Target className="w-6 h-6" />} label="Конверс %" value={loading ? '...' : `${conversion}%`} gradient="pink" />
-        <StatCard icon={<ShoppingCart className="w-6 h-6" />} label="Захиалга" value={loading ? '...' : stats.totalOrders} gradient="amber" />
-      </div>
+      <DashboardStatGrid
+        cols={4}
+        items={[
+          { icon: Wallet, label: 'Орлого', value: v(formatPrice(stats.totalRevenue)), tone: 'success' },
+          { icon: ShoppingCart, label: 'Захиалга', value: v(stats.totalOrders), tone: 'info' },
+          { icon: TrendingUp, label: 'Дундаж захиалга', value: v(formatPrice(stats.avgOrderValue)), tone: 'warning' },
+          { icon: Users, label: 'Шинэ / давтан худалдан авагч', value: v(`${stats.segments?.new ?? 0} / ${stats.segments?.returning ?? 0}`), tone: 'neutral' },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        {/* Revenue Chart */}
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
-          <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-4 flex items-center gap-2"><TrendingUp className="w-5 h-5" /> 7 хоногийн орлого</h2>
-          {loading ? (
-            <div className="h-48 flex items-center justify-center text-[var(--esl-text-muted)] text-sm">Ачааллаж байна...</div>
-          ) : weeklyRevenue.length === 0 ? (
-            <div className="h-48 flex items-center justify-center text-[var(--esl-text-muted)] text-sm">Мэдээлэл байхгүй</div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <DashboardPanel title="Өдөр бүрийн орлого">
+          {days.every((d) => !d.revenue) ? (
+            <p className="m-0 py-10 text-center text-sm text-[var(--esl-text-muted)]">Энэ хугацаанд борлуулалт алга</p>
           ) : (
-            <div className="flex items-end gap-2 h-48">
-              {weeklyRevenue.map((val, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <span className="text-xs text-[var(--esl-text-secondary)] font-medium">{(val / 1000).toFixed(0)}k</span>
-                  <div
-                    className="w-full bg-[#E8242C] rounded-t-md hover:bg-[#C41E25] transition-colors"
-                    style={{ height: `${(val / maxRevenue) * 160}px` }}
-                  />
-                  <span className="text-[10px] text-[var(--esl-text-muted)]">{DAYS[i % 7].slice(0, 2)}</span>
+            <div className="flex h-44 items-end gap-1">
+              {days.map((d) => (
+                <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${d.date}: ${formatPrice(d.revenue)} · ${d.orders} захиалга`}>
+                  <div className="w-full rounded-t-md bg-[#E8242C]" style={{ height: `${Math.max(2, (d.revenue / max) * 100)}%` }} />
+                  {period === '7d' && <span className="text-[10px] text-[var(--esl-text-muted)]">{d.date.slice(5)}</span>}
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </DashboardPanel>
 
-        {/* Traffic Sources */}
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
-          <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-4 flex items-center gap-2"><Globe className="w-5 h-5" /> Хандалтын эх үүсвэр</h2>
-          <div className="space-y-4">
-            {TRAFFIC_SOURCES.map((src) => (
-              <div key={src.source}>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-[var(--esl-text-primary)] font-medium">{src.source}</span>
-                  <span className="text-[var(--esl-text-secondary)]">{src.percent}%</span>
-                </div>
-                <div className="w-full bg-[var(--esl-bg-section)] rounded-full h-2.5">
-                  <div className={`${src.color} h-2.5 rounded-full transition-all`} style={{ width: `${src.percent}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <DashboardPanel title="Шилдэг бараа (орлогоор)">
+          {stats.topProducts.length === 0 ? (
+            <p className="m-0 py-10 text-center text-sm text-[var(--esl-text-muted)]">Мэдээлэл алга</p>
+          ) : (
+            <ol className="m-0 list-none space-y-2 p-0">
+              {stats.topProducts.map((p, i) => (
+                <li key={p.id} className="flex items-center gap-3 rounded-xl bg-[var(--esl-bg-section)] px-3 py-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8242C]/10 text-xs font-bold text-[#E8242C]">
+                    {i === 0 ? <Trophy className="h-3.5 w-3.5" /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-[var(--esl-text-primary)]">{p.name}</span>
+                  <span className="text-xs text-[var(--esl-text-muted)]">{p.sold} ш</span>
+                  <span className="text-sm font-bold text-[var(--esl-text-primary)]">{formatPrice(p.revenue)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </DashboardPanel>
       </div>
-
-      {/* Top Products */}
-      <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] overflow-hidden">
-        <div className="p-6 border-b border-[var(--esl-border)]">
-          <h2 className="text-lg font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><Trophy className="w-5 h-5" /> Шилдэг бүтээгдэхүүн (орлогоор)</h2>
-        </div>
-        {loading ? (
-          <div className="p-8 text-center text-[var(--esl-text-muted)] text-sm">Ачааллаж байна...</div>
-        ) : stats.topProducts.length === 0 ? (
-          <div className="p-8 text-center text-[var(--esl-text-muted)] text-sm">Мэдээлэл байхгүй</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-[var(--esl-bg-section)] border-b border-[var(--esl-border)]">
-                  <th className="text-left p-4 text-xs font-semibold text-[var(--esl-text-secondary)] uppercase">#</th>
-                  <th className="text-left p-4 text-xs font-semibold text-[var(--esl-text-secondary)] uppercase">Бүтээгдэхүүн</th>
-                  <th className="text-left p-4 text-xs font-semibold text-[var(--esl-text-secondary)] uppercase">Захиалга</th>
-                  <th className="text-left p-4 text-xs font-semibold text-[var(--esl-text-secondary)] uppercase">Орлого</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.topProducts.map((p, i) => (
-                  <tr key={p.id} className="border-b border-[var(--esl-border)] hover:bg-[var(--esl-bg-section)]">
-                    <td className="p-4 text-sm text-[var(--esl-text-muted)] font-medium">{i + 1}</td>
-                    <td className="p-4 text-sm font-medium text-[var(--esl-text-primary)]">{p.name}</td>
-                    <td className="p-4 text-sm text-[var(--esl-text-primary)]">{p.sold}</td>
-                    <td className="p-4 text-sm font-semibold text-[var(--esl-text-primary)]">{formatPrice(p.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
+    </DashboardPage>
   );
 }

@@ -10,7 +10,6 @@ import {
   saveSubscription,
   getCurrentPlan,
   getRemainingDays,
-  getUsagePercent,
 } from '@/lib/subscription';
 
 function UsageBar({ label, percent, color }: { label: string; percent: number; color: string }) {
@@ -38,6 +37,7 @@ export default function PackagePage() {
 
   const [serverExpiresAt, setServerExpiresAt] = useState<string | null>(null);
   const [requested, setRequested] = useState<PlanId | null>(null);
+  const [productCount, setProductCount] = useState(0);
 
   useEffect(() => {
     // Багцыг серверээс (идэвхтэй дэлгүүрийнх) уншина. Өмнө нь localStorage-аас уншдаг тул
@@ -56,6 +56,10 @@ export default function PackagePage() {
       })
       .catch(() => setCurrentPlanId('free'))
       .finally(() => setMounted(true));
+    fetch('/api/store/products', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setProductCount((j?.products || j?.data?.products || []).length))
+      .catch(() => {});
   }, []);
 
   if (!mounted) {
@@ -69,10 +73,10 @@ export default function PackagePage() {
   const plan = getCurrentPlan();
   const sub = getSubscription();
   const remaining = getRemainingDays(serverExpiresAt);
-  const usageProducts = getUsagePercent('products');
-  const usageStaff = getUsagePercent('staff');
-  const usageStorage = getUsagePercent('storage');
-  const usageAI = getUsagePercent('aiCredits');
+  // Ашиглалтыг зөвхөн бодит тоогоор (бараа) харуулна — өмнө нь localStorage-ийн хиймэл утгаас
+  // "Ажилтан 100%", "AI кредит 0%" гэх мэт гардаг байв
+  const productLimit = plan.limits.maxProducts;
+  const usageProducts = productLimit > 0 ? Math.min(100, Math.round((productCount / productLimit) * 100)) : -1;
 
   function handleSelect(planId: PlanId) {
     if (planId === currentPlanId) return;
@@ -126,9 +130,11 @@ export default function PackagePage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{ backgroundColor: 'rgba(232,36,44,0.1)', color: '#E8242C' }}>
-              {remaining} хоног үлдсэн
-            </span>
+            {plan.id !== 'free' && (
+              <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{ backgroundColor: 'rgba(232,36,44,0.1)', color: '#E8242C' }}>
+                {remaining} хоног үлдсэн
+              </span>
+            )}
             {plan.id !== 'free' && (
               <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{ backgroundColor: 'rgba(34,197,94,0.1)', color: '#22C55E' }}>
                 Идэвхтэй
@@ -136,11 +142,8 @@ export default function PackagePage() {
             )}
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <UsageBar label="Бараа" percent={usageProducts} color="#6366F1" />
-          <UsageBar label="Ажилтан" percent={usageStaff} color="#8B5CF6" />
-          <UsageBar label="Хадгалах зай" percent={usageStorage} color="#06B6D4" />
-          <UsageBar label="AI кредит" percent={usageAI} color="#EC4899" />
+        <div className="max-w-md">
+          <UsageBar label={productLimit > 0 ? `Бараа (${productCount} / ${productLimit})` : `Бараа (${productCount})`} percent={usageProducts} color="#6366F1" />
         </div>
       </div>
 
