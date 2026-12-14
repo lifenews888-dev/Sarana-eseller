@@ -43,10 +43,11 @@ export default function ReviewsPage() {
   useEffect(() => {
     async function loadReviews() {
       try {
-        const res = await fetch('/api/reviews?storeOwner=true');
+        const token = localStorage.getItem('token');
+        const res = await fetch('/api/store/reviews', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
         if (res.ok) {
           const data = await res.json();
-          setReviews(((data.reviews || []) as RawReview[]).map((r) => ({
+          setReviews(((data?.data?.reviews || data.reviews || []) as RawReview[]).map((r) => ({
             id: r.id || r._id || '',
             customerName: r.buyerName || r.customerName || 'Хэрэглэгч',
             productName: r.productName || '',
@@ -66,15 +67,28 @@ export default function ReviewsPage() {
     loadReviews();
   }, []);
 
-  function handleReply(id: string) {
+  async function handleReply(id: string) {
     if (!replyText.trim()) {
       toast.show('Хариу бичнэ үү', 'warn');
       return;
     }
-    setReviews((prev) => prev.map((r) => (r.id === id ? { ...r, reply: replyText } : r)));
-    setReplyingTo(null);
-    setReplyText('');
-    toast.show('Хариу илгээгдлээ', 'ok');
+    // Өмнө нь хариу зөвхөн дэлгэц дээр харагдаад хадгалагддаггүй байв
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/store/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ id, reply: replyText }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.success === false) throw new Error(j.error || 'Хадгалж чадсангүй');
+      setReviews((prev) => prev.map((r) => (r.id === id ? { ...r, reply: replyText } : r)));
+      setReplyingTo(null);
+      setReplyText('');
+      toast.show('Хариу хадгалагдлаа — барааны хуудсанд харагдана', 'ok');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
+    }
   }
 
   const filtered = filterRating ? reviews.filter((r) => r.rating === filterRating) : reviews;

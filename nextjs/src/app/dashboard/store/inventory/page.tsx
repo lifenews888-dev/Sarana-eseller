@@ -34,25 +34,10 @@ function saveThresholds(data: Record<string, number>) {
 
 const STOCK_KEY = 'eseller_inventory_stocks';
 
-function loadStocks(): Record<string, number> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = localStorage.getItem(STOCK_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveStocks(data: Record<string, number>) {
-  localStorage.setItem(STOCK_KEY, JSON.stringify(data));
-}
-
 export default function InventoryPage() {
   const toast = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [thresholds, setThresholds] = useState<Record<string, number>>({});
-  const [stocks, setStocks] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
   const [editingStock, setEditingStock] = useState<string | null>(null);
@@ -63,9 +48,8 @@ export default function InventoryPage() {
     const deferred = window.setTimeout(() => {
       setMounted(true);
       const savedThresholds = loadThresholds();
-      const savedStocks = loadStocks();
       setThresholds(savedThresholds);
-      setStocks(savedStocks);
+      try { localStorage.removeItem(STOCK_KEY); } catch { /* хуучин хиймэл нөөцийг цэвэрлэнэ */ }
 
       ProductsAPI.list()
         .then((res) => {
@@ -89,9 +73,9 @@ export default function InventoryPage() {
     );
   }
 
-  function getStock(productId: string, defaultStock?: number): number {
-    if (stocks[productId] !== undefined) return stocks[productId];
-    return defaultStock ?? 0; // үлдэгдэл тодорхойгүй бол 0 (санамсаргүй тоо харуулахгүй)
+  function getStock(_productId: string, defaultStock?: number): number {
+    // Нөөцийг серверийн барааны мэдээллээс л уншина (өмнө нь энэ хөтөч дээрх localStorage-оос уншдаг байв)
+    return defaultStock ?? 0;
   }
 
   function getThreshold(productId: string): number {
@@ -119,17 +103,21 @@ export default function InventoryPage() {
     setEditValue(currentStock.toString());
   }
 
-  function handleStockSave(productId: string) {
+  async function handleStockSave(productId: string) {
     const newVal = parseInt(editValue);
     if (isNaN(newVal) || newVal < 0) {
       toast.show('Тоо буруу байна', 'warn');
       return;
     }
-    const updated = { ...stocks, [productId]: newVal };
-    setStocks(updated);
-    saveStocks(updated);
-    setEditingStock(null);
-    toast.show('Нөөц шинэчлэгдлээ', 'ok');
+    // Өмнө нь зөвхөн энэ хөтөчид хадгалагддаг байсан тул дэлгүүр, захиалгад нөөц өөрчлөгддөггүй байв
+    try {
+      await ProductsAPI.update(productId, { stock: newVal });
+      setProducts((prev) => prev.map((p) => (p._id === productId ? { ...p, stock: newVal } : p)));
+      setEditingStock(null);
+      toast.show('Нөөц хадгалагдлаа', 'ok');
+    } catch (e) {
+      toast.show((e as { message?: string })?.message || 'Хадгалж чадсангүй', 'error');
+    }
   }
 
   function handleThresholdChange(productId: string, value: number) {

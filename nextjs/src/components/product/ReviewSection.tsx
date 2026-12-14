@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Star, ThumbsUp, Send, CheckCircle, Loader2 } from 'lucide-react';
 import SafeImage from '@/components/ui/SafeImage';
 
-interface Review { id: string; buyerName?: string; rating: number; title?: string; comment?: string; images?: string[]; isVerified: boolean; helpfulCount: number; createdAt: string; }
+interface Review { id: string; buyerName?: string; rating: number; title?: string; comment?: string; images?: string[]; isVerified: boolean; helpfulCount: number; createdAt: string; sellerReply?: string | null; }
 interface Stats { avg: number; count: number; }
 
 export default function ReviewSection({ productId }: { productId: string }) {
@@ -116,6 +116,11 @@ export default function ReviewSection({ productId }: { productId: string }) {
               </div>
               {r.title && <p className="text-sm font-semibold mb-1" style={{ color: 'var(--esl-text-primary)' }}>{r.title}</p>}
               {r.comment && <p className="text-sm" style={{ color: 'var(--esl-text-secondary)' }}>{r.comment}</p>}
+              {r.sellerReply && (
+                <div className="mt-2 rounded-lg px-3 py-2 text-sm" style={{ background: 'var(--esl-bg-section)', color: 'var(--esl-text-secondary)' }}>
+                  <span className="text-xs font-bold" style={{ color: 'var(--esl-text-primary)' }}>Дэлгүүрийн хариу: </span>{r.sellerReply}
+                </div>
+              )}
               {r.images && r.images.length > 0 && (
                 <div className="flex gap-2 mt-2">{r.images.map((img, i) => <SafeImage key={i} src={img} alt="" className="w-16 h-16 rounded-lg object-cover" />)}</div>
               )}
