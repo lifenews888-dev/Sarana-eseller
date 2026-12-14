@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
 import { useCartStore } from '@/lib/cart';
 import { useHydrated } from '@/lib/hooks/useHydrated';
+import { shopThemeStyle, type ShopTheme } from '@/lib/shop-theme';
 
 export type ShopSite = {
   slug: string;
@@ -15,6 +16,8 @@ export type ShopSite = {
   email: string;
   location: string;
   footerText: string;
+  theme: ShopTheme;
+  announcement: string;
 };
 
 const ShopSiteContext = createContext<ShopSite | null>(null);
@@ -46,8 +49,8 @@ export function ShopSiteShell({ site, children }: { site: ShopSite; children: Re
   const cartCount = hydrated ? items.reduce((n, i) => n + (i.qty || 1), 0) : 0;
   return (
     <ShopSiteContext.Provider value={site}>
-      <div className="flex min-h-screen flex-col" style={{ background: 'var(--esl-bg-page)' }}>
-        <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} />
+      <div className="flex min-h-screen flex-col" style={shopThemeStyle(site.primaryColor, site.theme)}>
+        <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} announcement={site.announcement} />
         <div className="flex-1">{children}</div>
         <ShopSiteFooter name={site.name} phone={site.phone} email={site.email} location={site.location} footerText={site.footerText} primaryColor={site.primaryColor} />
       </div>

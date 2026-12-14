@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { ShareModal } from '@/components/shared/ShareModal';
 import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
+import ProductSpotlight from './ProductSpotlight';
+import { readShopTheme, shopThemeStyle } from '@/lib/shop-theme';
 import Toast, { useToast } from '@/components/shared/Toast';
 import ProductCard from '@/components/store/ProductCard';
 import SafeImage from '@/components/ui/SafeImage';
@@ -37,6 +39,7 @@ interface ProductData {
   _id: string; id?: string; name: string; price: number; salePrice?: number | null;
   images?: string[]; emoji?: string | null; category?: string | null;
   rating?: number | null; reviewCount?: number | null; stock?: number | null; createdAt?: string;
+  soldUnits?: number | null; description?: string | null;
 }
 
 type StorefrontBannerData = { imageUrl?: string; title?: string; subtitle?: string; ctaText?: string; ctaHref?: string };
@@ -55,7 +58,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 const DAY_NAMES = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
 
-type SortKey = 'newest' | 'price_asc' | 'price_desc';
+type TabKey = 'all' | 'new' | 'sale' | 'best';
 
 /** "beauty-health-арьс-арчилгаа" → "Арьс арчилгаа" (хамгийн нарийн түвшин) */
 export function productCategoryName(value?: string | null): string {
@@ -63,6 +66,10 @@ export function productCategoryName(value?: string | null): string {
   const path = categoryPathInfo(value);
   const last = path?.segments?.at(-1) as { label?: string } | undefined;
   return last?.label || path?.label || categoryLabel(value);
+}
+
+function isOnSale(p: { price: number; salePrice?: number | null }): boolean {
+  return !!(p.salePrice && p.salePrice > 0 && p.salePrice < p.price);
 }
 
 export default function StorefrontClient({
@@ -88,7 +95,18 @@ export default function StorefrontClient({
   const [chatLoading, setChatLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [activeCat, setActiveCat] = useState('all');
-  const [sort, setSort] = useState<SortKey>('newest');
+  // Толгойн "Хямдрал" (?tab=sale) холбоосоор ирвэл тэр табаар эхэлнэ
+  const [tab, setTab] = useState<TabKey>(() => {
+    if (typeof window === 'undefined') return 'all';
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t === 'sale' || t === 'new' || t === 'best' ? t : 'all';
+  });
+  // "Хайх" (?focus=search) холбоос
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('focus') === 'search') {
+      window.setTimeout(() => document.getElementById('shop-search')?.focus(), 300);
+    }
+  }, []);
 
   const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
   const primaryColor = (typeof cfg.primaryColor === 'string' && cfg.primaryColor) || '#E8242C';
@@ -133,13 +151,16 @@ export default function StorefrontClient({
     const list = products.filter((p) => {
       if (activeCat !== 'all' && productCategoryName(p.category) !== activeCat) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
+      if (tab === 'sale' && !isOnSale(p)) return false;
+      if (tab === 'best' && !(p.soldUnits && p.soldUnits > 0)) return false;
       return true;
     });
-    const price = (p: ProductData) => p.salePrice || p.price;
-    if (sort === 'price_asc') list.sort((a, b) => price(a) - price(b));
-    if (sort === 'price_desc') list.sort((a, b) => price(b) - price(a));
+    if (tab === 'new') list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    if (tab === 'best') list.sort((a, b) => (b.soldUnits || 0) - (a.soldUnits || 0));
     return list;
-  }, [products, query, activeCat, sort]);
+  }, [products, query, activeCat, tab]);
+  const saleCount = useMemo(() => products.filter(isOnSale).length, [products]);
+  const bestCount = useMemo(() => products.filter((p) => p.soldUnits && p.soldUnits > 0).length, [products]);
 
   const quickAdd = useCallback((p: Product) => {
     cart.add(p, 1);
@@ -182,6 +203,15 @@ export default function StorefrontClient({
 
   const todayHours = hydrated ? workingHours.find((h) => h.dayOfWeek === new Date().getDay()) : undefined;
 
+  // Нүүрний төрөл: "products" = онцлох барааны слайдер (zerofit маягийн), "cover" = нүүр зураг + дэлгүүрийн гарчиг.
+  // Тохируулаагүй бол: нүүр зураг байвал cover, үгүй бол бараа.
+  const spotlight = [...products]
+    .filter((p) => p.images?.[0])
+    .sort((a, b) => Number(isOnSale(b)) - Number(isOnSale(a)) || (b.soldUnits || 0) - (a.soldUnits || 0))
+    .slice(0, 3)
+    .map((p) => ({ _id: p._id, name: p.name, price: p.price, salePrice: p.salePrice, images: p.images, description: p.description }));
+  const heroMode = cfg.heroMode === 'cover' || cfg.heroMode === 'products' ? cfg.heroMode : (coverImage ? 'cover' : 'products');
+  const useSpotlight = heroMode === 'products' && spotlight.length > 0;
   // Hero-д харуулах дэлгүүрийн өөрийн барааны зураг (cover байхгүй үед)
   const showcase = products.filter((p) => p.images?.[0]).slice(0, 4);
   // Ангиллын хавтан: ангилал бүрийн эхний барааны зураг
@@ -202,15 +232,12 @@ export default function StorefrontClient({
   const aboutText = aboutRaw || heroSubtitle || fallbackText;
 
   return (
-    <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth' }}>
-      {announcement && (
-        <div className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm" style={{ background: primaryColor }}>
-          {announcement}
-        </div>
-      )}
-      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome />
+    <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth', ...shopThemeStyle(primaryColor, readShopTheme(cfg)) }}>
+      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome announcement={announcement} hasSale={saleCount > 0} />
 
-      {/* ═══ HERO ═══ */}
+      {useSpotlight ? (
+        <ProductSpotlight products={spotlight} accent={primaryColor} onOpen={(id) => router.push(`${siteBase}/p/${id}`)} />
+      ) : (
       <section className="relative overflow-hidden" style={{ background: heroBg }}>
         {coverImage ? (
           <>
@@ -273,6 +300,8 @@ export default function StorefrontClient({
         </div>
       </section>
 
+      )}
+
       {/* ═══ ДАВУУ ТАЛ ═══ */}
       <section className="border-b" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-card)' }}>
         <div className="mx-auto grid max-w-6xl gap-px px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
@@ -324,61 +353,51 @@ export default function StorefrontClient({
 
       {/* ═══ БАРАА ═══ */}
       <section id="products" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="m-0 text-2xl font-black tracking-tight" style={{ color: 'var(--esl-text-primary)' }}>
-            {activeCat === 'all' ? 'Манай бараа' : activeCat} <span className="text-sm font-semibold" style={{ color: 'var(--esl-text-muted)' }}>({activeCat === 'all' ? productTotal : visibleProducts.length})</span>
-          </h2>
-          {products.length > 0 && (
-            <div className="flex gap-2">
-              <label className="relative flex-1 sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--esl-text-muted)' }} />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Дэлгүүрээс хайх"
-                  aria-label="Дэлгүүрээс бараа хайх"
-                  className="h-10 w-full rounded-xl border pl-9 pr-8 text-sm outline-none "
-                  style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
-                />
-                {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Цэвэрлэх" className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1" style={{ color: 'var(--esl-text-muted)' }}>
-                    <X className="h-4 w-4" />
+        <h2 className="m-0 mb-5 text-2xl font-black tracking-tight sm:text-3xl" style={{ color: 'var(--esl-text-primary)' }}>Бүтээгдэхүүн</h2>
+        {products.length > 0 && (
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {([
+                { key: 'all', label: 'Бүгд', show: true },
+                { key: 'new', label: 'Шинэ', show: products.length > 1 },
+                { key: 'sale', label: `Хямдрал${saleCount ? ` ${saleCount}` : ''}`, show: saleCount > 0 },
+                { key: 'best', label: 'Их зарагдсан', show: bestCount > 0 },
+              ] as { key: TabKey; label: string; show: boolean }[]).filter((t) => t.show).map((t) => {
+                const active = tab === t.key;
+                return (
+                  <button key={t.key} type="button" onClick={() => setTab(t.key)}
+                    className="shrink-0 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition"
+                    style={active
+                      ? { borderColor: primaryColor, color: 'var(--esl-text-primary)', background: `color-mix(in srgb, ${primaryColor} 22%, transparent)` }
+                      : { borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)', background: 'transparent' }}>
+                    {t.label}
                   </button>
-                )}
-              </label>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Эрэмбэлэх"
-                className="h-10 rounded-xl border px-3 text-sm outline-none"
-                style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
-              >
-                <option value="newest">Шинэ эхэндээ</option>
-                <option value="price_asc">Үнэ өсөхөөр</option>
-                <option value="price_desc">Үнэ буурахаар</option>
-              </select>
-            </div>
-          )}
-        </div>
-
-        {categories.length > 1 && (
-          <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-            {[{ label: 'Бүгд', count: products.length, key: 'all' }, ...categories.map((c) => ({ ...c, key: c.label }))].map((c) => {
-              const active = activeCat === c.key;
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  onClick={() => setActiveCat(c.key)}
-                  className="shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
-                  style={active
-                    ? { background: primaryColor, borderColor: primaryColor, color: '#fff' }
-                    : { background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}
-                >
-                  {c.label} <span className="opacity-70">{c.count}</span>
+                );
+              })}
+              {activeCat !== 'all' && (
+                <button type="button" onClick={() => setActiveCat('all')}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-0 px-4 py-2 text-sm font-semibold text-white" style={{ background: primaryColor }}>
+                  {activeCat} <X className="h-3.5 w-3.5" />
                 </button>
-              );
-            })}
+              )}
+            </div>
+            <label className="relative sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--esl-text-muted)' }} />
+              <input
+                id="shop-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Бараа хайх"
+                aria-label="Дэлгүүрээс бараа хайх"
+                className="h-10 w-full rounded-full border pl-9 pr-8 text-sm outline-none"
+                style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label="Цэвэрлэх" className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1" style={{ color: 'var(--esl-text-muted)' }}>
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </label>
           </div>
         )}
 
@@ -389,7 +408,7 @@ export default function StorefrontClient({
             {phone && <p className="mx-auto mt-2 max-w-sm text-sm" style={{ color: 'var(--esl-text-muted)' }}>Асуух зүйл байвал <a href={`tel:${phone}`} className="font-semibold no-underline" style={{ color: primaryColor }}>{phone}</a> утсаар холбогдоорой</p>}
           </div>
         ) : visibleProducts.length === 0 ? (
-          <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Хайлтад тохирох бараа олдсонгүй</p>
+          <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Тохирох бараа олдсонгүй</p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
             {visibleProducts.map((p) => {

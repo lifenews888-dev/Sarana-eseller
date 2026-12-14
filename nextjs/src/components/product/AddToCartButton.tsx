@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Minus, Plus, Check } from 'lucide-react';
 import { useCartStore } from '@/lib/cart';
-import { useSitePath } from '@/components/storefront/ShopSiteContext';
+import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 import { useToast } from '@/components/shared/Toast';
 import type { Product } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,9 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
   const toast = useToast();
   const router = useRouter();
   const sitePath = useSitePath();
+  // Дэлгүүрийн сайт дээр товч нь дэлгүүрийн өнгөөр, бөөрөнхий
+  const site = useShopSite();
+  const accent = site?.primaryColor;
 
   useEffect(() => {
     return () => {
@@ -101,11 +104,13 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
         onClick={handleAdd}
         disabled={outOfStock}
         className={cn(
-          'min-w-[160px] flex-1 h-12 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:cursor-not-allowed disabled:opacity-50',
+          'min-w-[160px] flex-1 h-12 font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:cursor-not-allowed disabled:opacity-50',
+          accent ? 'rounded-full' : 'rounded-xl',
           variant === 'primary'
-            ? 'bg-[#E8242C] text-white hover:bg-[#C41E25] disabled:opacity-50'
+            ? 'bg-[#E8242C] text-white hover:brightness-110 disabled:opacity-50'
             : 'bg-[var(--esl-bg-card)] border border-[var(--esl-border)] hover:bg-[var(--esl-bg-muted)]'
         )}
+        style={variant === 'primary' && accent ? { background: accent } : undefined}
       >
         {added ? <><Check size={18} /> Дахин нэмэх</> : outOfStock ? 'Дууссан' : <><ShoppingCart size={18} /> {label}</>}
       </button>
@@ -114,9 +119,9 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
         <button
           type="button"
           onClick={handleBuyNow}
-          className="h-12 w-full rounded-xl border border-[#E8242C] bg-transparent px-4 text-sm font-semibold text-[#E8242C] transition-colors hover:bg-[#E8242C]/10"
+          className={cn('h-12 w-full border bg-transparent px-4 text-sm font-semibold transition-colors', accent ? 'rounded-full border-[var(--esl-border-strong)] text-[var(--esl-text-primary)] hover:bg-[var(--esl-bg-section)]' : 'rounded-xl border-[#E8242C] text-[#E8242C] hover:bg-[#E8242C]/10')}
         >
-          Шууд авах
+          Шууд захиалах
         </button>
       )}
 

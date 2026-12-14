@@ -3,6 +3,7 @@ import type { Shop } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { districtLabel } from '@/lib/location/districtLabel';
 import { publicImageOrNull } from '@/lib/image-url';
+import { readShopTheme, type ShopTheme } from '@/lib/shop-theme';
 
 /** Дэлгүүрийн вэбсайтын толгой/хөл болон доторх холбоосуудад хэрэгтэй нийтийн мэдээлэл. */
 export type ShopSiteInfo = {
@@ -16,6 +17,8 @@ export type ShopSiteInfo = {
   email: string;
   location: string;
   footerText: string;
+  theme: ShopTheme;
+  announcement: string;
 };
 
 /**
@@ -51,6 +54,8 @@ export function shopSiteInfo(shop: Shop, viaHost: boolean): ShopSiteInfo {
     email: s(contact.email),
     location: [districtLabel(shop.district), s(contact.address) || shop.address || ''].filter(Boolean).join(', '),
     footerText: s(cfg.footerText),
+    theme: readShopTheme(cfg),
+    announcement: cfg.showAnnouncement === true ? s(cfg.announcement) : '',
   };
 }
 
