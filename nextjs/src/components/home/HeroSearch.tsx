@@ -31,18 +31,19 @@ export default function HeroSearch({ activeKeys = [] }: { activeKeys?: string[] 
   return (
     <section style={{
       background: 'linear-gradient(135deg, #0A0A0A 0%, #1A0505 50%, #0A0A0A 100%)',
-      padding: '60px 16px 48px',
+      // Дээрх баннертай давхар 'hero' болохгүйн тулд нягт хайлтын мөр
+      padding: '32px 16px 26px',
       textAlign: 'center',
     }}>
       <div style={{ maxWidth: 800, margin: '0 auto' }}>
         <h1 style={{
-          color: '#fff', fontSize: 'clamp(28px, 5vw, 48px)',
-          fontWeight: 900, marginBottom: 12, letterSpacing: -1,
+          color: '#fff', fontSize: 'clamp(22px, 3.6vw, 34px)',
+          fontWeight: 900, marginBottom: 8, letterSpacing: -0.5,
         }}>
           Монголын нэгдсэн
           <span style={{ color: '#E8242C' }}> цахим зах</span>
         </h1>
-        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, marginBottom: 32 }}>
+        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 20 }}>
           Бараа · Үйлчилгээ · Зарын булан · Олон дэлгүүр нэг дор
         </p>
 
@@ -50,7 +51,7 @@ export default function HeroSearch({ activeKeys = [] }: { activeKeys?: string[] 
           display: 'flex', gap: 0, background: '#fff',
           borderRadius: 16, overflow: 'hidden',
           boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-          maxWidth: 700, margin: '0 auto 32px',
+          maxWidth: 700, margin: '0 auto 18px',
         }}>
           <select value={cat} onChange={(e) => setCat(e.target.value)} style={{
             border: 'none', outline: 'none', padding: '0 12px',

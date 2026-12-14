@@ -62,7 +62,7 @@ export default function Footer() {
         </div>
 
         {/* Feedback */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/[.06] pt-6">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/[.06] pt-6 md:pr-20">
           <p className="text-xs text-white/20">&copy; 2026 eseller.mn — Бүх эрх хуулиар хамгаалагдсан</p>
           <a href="mailto:feedback@eseller.mn?subject=Санал хүсэлт"
             className="bg-[#E8242C] text-white px-4 py-2 rounded-lg text-sm font-semibold no-underline hover:bg-[#c91f26] transition-colors">

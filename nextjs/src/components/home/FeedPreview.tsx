@@ -66,6 +66,15 @@ export default function FeedPreview({ posts }: { posts: FeedPost[] }) {
               </div>
             </Link>
           ))}
+          {posts.length < 4 && (
+            <Link href="/feed/post" className="no-underline group">
+              <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--esl-border)] p-6 text-center transition group-hover:border-[#E8242C]/60">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8242C]/10 text-2xl font-light text-[#E8242C]">+</span>
+                <p className="m-0 text-base font-bold text-[var(--esl-text-primary)]">Зараа нэмээрэй</p>
+                <p className="m-0 text-xs text-[var(--esl-text-muted)]">Үнэгүй байршуулна</p>
+              </div>
+            </Link>
+          )}
         </div>
       )}
     </section>
