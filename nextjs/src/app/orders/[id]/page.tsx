@@ -37,7 +37,8 @@ export default function OrderTrackingPage() {
 
   const fetchOrder = async () => {
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const res = await fetch(`/api/orders/${orderId}/status`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (res.ok) {
         const { data } = await res.json();
         setOrder(data);
