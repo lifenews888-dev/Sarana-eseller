@@ -29,7 +29,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   if (action === 'reject') {
-    await prisma.sellerProduct.delete({ where: { id } });
+    // Устгахгүй — isApproved=false бол борлуулагчийн дэлгүүрт буцаж гарахгүй (холбоос байсан ч)
+    await prisma.sellerProduct.update({ where: { id }, data: { isApproved: false } });
     return json({ message: 'Татгалзсан' });
   }
 

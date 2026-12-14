@@ -7,6 +7,8 @@ import { useHydrated } from '@/lib/hooks/useHydrated';
 import { shopThemeStyle, type ShopTheme } from '@/lib/shop-theme';
 
 export type ShopSite = {
+  /** 'seller' = борлуулагчийн дэлгүүр (олон нийлүүлэгчийн бараа, эзэмшигч нь борлуулагч) */
+  kind?: 'shop' | 'seller';
   slug: string;
   base: string;
   name: string;
@@ -42,6 +44,8 @@ export function useSitePath(): (path: string) => string {
     if (path === '/store' || path === '/') return site.base || '/';
     const m = path.match(/^\/product\/(.+)$/);
     if (m) return `${site.base}/p/${m[1]}`;
+    // Борлуулагчийн дэлгүүрт чат нь нийлүүлэгч дэлгүүртэй — eseller-ийн чатаар
+    if (path === '/chat' && site.kind === 'seller') return 'https://eseller.mn/dashboard/chat';
     if (path === '/cart' || path === '/checkout' || path === '/login' || path === '/chat' || path === '/blog') return `${site.base}${path}`;
     return path;
   };

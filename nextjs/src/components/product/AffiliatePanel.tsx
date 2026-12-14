@@ -86,6 +86,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
   const [info, setInfo] = useState<LinkInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [store, setStore] = useState<{ url: string; inStore: boolean } | null>(null);
   const [needJoin, setNeedJoin] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [posts, setPosts] = useState<string[]>([]);
@@ -107,6 +108,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
               : 'Эхлээд борлуулагчийн өргөдлөө бөглөнө үү (утас, регистр, данс)');
           return;
         }
+        if (d?.store) setStore(d.store);
         if (d?.link) setInfo({ link: d.link, code: d.code, clicks: d.clicks || 0, orders: d.orders || 0, earned: d.earned || 0 });
       })
       .catch(() => {})
@@ -125,7 +127,8 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
       const d = b?.data ?? b;
       if (res.ok && d?.link) {
         setInfo({ link: d.link, code: d.code, clicks: 0, orders: 0, earned: 0 });
-        toast.show('Таны холбоос бэлэн боллоо', 'ok');
+        setStore((s) => (s ? { ...s, inStore: true } : s));
+        toast.show('Таны дэлгүүрт нэмэгдэж, холбоос бэлэн боллоо', 'ok');
       } else if (res.status === 403) {
         setNeedJoin(b?.error || 'Борлуулагчаар бүртгүүлэх шаардлагатай');
       } else {
@@ -137,6 +140,21 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
       setLoading(false);
     }
   }, [productId, toast]);
+
+  const [storeBusy, setStoreBusy] = useState(false);
+  const toggleStore = useCallback(async () => {
+    if (!store) return;
+    setStoreBusy(true);
+    try {
+      const res = store.inStore
+        ? await fetch(`/api/affiliate/my-store?productId=${productId}`, { method: 'DELETE', credentials: 'include', headers: authHeaders() })
+        : await fetch('/api/affiliate/start', { method: 'POST', credentials: 'include', headers: authHeaders(true), body: JSON.stringify({ productId }) });
+      if (res.ok) setStore({ ...store, inStore: !store.inStore });
+      else toast.show('Өөрчилж чадсангүй', 'error');
+    } finally {
+      setStoreBusy(false);
+    }
+  }, [store, productId, toast]);
 
   const copy = useCallback(async (text: string, key: string) => {
     try {
@@ -288,7 +306,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
           <button type="button" onClick={createLink} disabled={loading}
             className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-none text-sm font-bold text-white disabled:opacity-60"
             style={{ background: EARN }}>
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <Megaphone size={16} />} Миний борлуулах холбоосыг авах
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <Megaphone size={16} />} Миний дэлгүүрт нэмж зарах
           </button>
         ) : (
           <>
@@ -304,6 +322,19 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
                 </div>
               ))}
             </div>
+
+            {store && (
+              <div className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs" style={{ background: `${EARN}12` }}>
+                <span className="min-w-0 truncate text-[var(--esl-text-secondary)]">
+                  {store.inStore ? '✓ Таны дэлгүүрт байгаа · ' : 'Дэлгүүрт тань байхгүй · '}
+                  <a href={store.url} target="_blank" rel="noopener noreferrer" className="font-semibold no-underline" style={{ color: EARN }}>{store.url.replace('https://', '')}</a>
+                </span>
+                <button type="button" onClick={toggleStore} disabled={storeBusy}
+                  className="shrink-0 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-[var(--esl-text-muted)] underline disabled:opacity-50">
+                  {store.inStore ? 'Хасах' : 'Буцааж нэмэх'}
+                </button>
+              </div>
+            )}
 
             <div className="flex items-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-page)] p-1.5 pl-3">
               <span className="min-w-0 flex-1 truncate font-mono text-sm text-[var(--esl-text-primary)]">{info.link.replace('https://', '')}</span>

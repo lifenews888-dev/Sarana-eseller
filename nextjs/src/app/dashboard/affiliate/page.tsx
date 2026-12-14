@@ -7,6 +7,7 @@ import { AffiliateAPI, Product } from '@/lib/api';
 import { formatPrice, cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import StatCard from '@/components/dashboard/StatCard';
+import MyStoreCard from '@/components/affiliate/MyStoreCard';
 import EmptyState from '@/components/dashboard/EmptyState';
 import { useToast } from '@/components/shared/Toast';
 import {
@@ -255,6 +256,7 @@ export default function AffiliateDashboard() {
           </button>
         }
       />
+      <MyStoreCard />
 
       <DashboardQuickLinks
         items={[
