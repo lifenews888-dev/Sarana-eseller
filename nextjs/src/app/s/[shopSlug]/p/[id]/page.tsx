@@ -47,7 +47,7 @@ export default async function ShopProductPage({ params }: Props) {
 
   const data = await loadProductDetail(id, { relatedScope: await shopProductWhere(loaded.shop) });
   if (!data) notFound();
-  const { product, clientProduct, relatedProducts, safeImages } = data;
+  const { product, clientProduct, relatedProducts, relatedTitle, safeImages } = data;
 
   return (
     <ShopSiteShell site={loaded.site}>
@@ -55,7 +55,7 @@ export default async function ShopProductPage({ params }: Props) {
         id={`product-jsonld-${product.id}`}
         data={buildProductJsonLd({ ...product, images: safeImages }, `https://eseller.mn/s/${loaded.site.slug}/p/${product.id}`)}
       />
-      <ProductDetailClient product={clientProduct as unknown as DetailProduct} relatedProducts={relatedProducts as unknown as Product[]} />
+      <ProductDetailClient product={clientProduct as unknown as DetailProduct} relatedProducts={relatedProducts as unknown as Product[]} relatedTitle={relatedTitle} />
     </ShopSiteShell>
   );
 }

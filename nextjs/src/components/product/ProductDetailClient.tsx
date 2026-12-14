@@ -17,7 +17,7 @@ import { isValidPublicImageUrl } from '@/lib/image-url';
 import { ENTITY_CARD_CONFIG, type EntityType } from '@/lib/cards/entityCardConfig';
 import MediaCarousel, { type MediaItem } from './MediaCarousel';
 import AddToCartButton from './AddToCartButton';
-import StartSellingButton from './StartSellingButton';
+import AffiliatePanel from './AffiliatePanel';
 import ShareWishlistBar from './ShareWishlistBar';
 import ReviewSection from './ReviewSection';
 import SafeImage from '@/components/ui/SafeImage';
@@ -61,6 +61,8 @@ export type DetailProduct = Product & {
 interface ProductDetailClientProps {
   product: DetailProduct;
   relatedProducts?: Product[];
+  /** "Ижил төстэй" хэсгийн гарчиг — бодит эх сурвалжаас (ангилал / дэлгүүр / шинэ) */
+  relatedTitle?: string;
 }
 
 type CtaMode = 'commerce' | 'contact' | 'booking' | 'preorder' | 'download';
@@ -73,7 +75,7 @@ function resolveCtaMode(et: EntityType): CtaMode {
   return 'commerce';
 }
 
-export default function ProductDetailClient({ product, relatedProducts = [] }: ProductDetailClientProps) {
+export default function ProductDetailClient({ product, relatedProducts = [], relatedTitle = 'Ижил төстэй бараа' }: ProductDetailClientProps) {
   const router = useRouter();
   const toast = useToast();
   const site = useShopSite();
@@ -266,7 +268,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
 
       <div className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
-          <div className="lg:sticky lg:top-20 lg:self-start">
+          <div className="space-y-5 lg:self-start">
             <MediaCarousel
               media={media}
               layout={isContactListing && media.length >= 3 ? 'grid' : 'carousel'}
@@ -274,6 +276,14 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               mediaLabel={product.name}
               accent={accent}
             />
+            {/* Том дэлгэц: зургийн доор хүргэлт/баталгаа, дэлгүүр, тайлбар — баруун карт богино, хоосон зай үлдэхгүй */}
+            {isGoods && (
+              <div className="hidden space-y-5 lg:block">
+                <PurchaseFacts product={product} price={price} accent={accent} />
+                {!site && <SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} />}
+                <ProductAbout product={product} className="" />
+              </div>
+            )}
           </div>
 
           <div className={isGoods ? 'space-y-5 self-start rounded-3xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-5 sm:p-7' : 'space-y-4 sm:space-y-5'}>
@@ -299,7 +309,21 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               <DigitalLayout product={product} price={price} config={config} />
             )}
 
-            {!site && <SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} />}
+            {/* Борлуулагчийн самбар — eseller-ийн онлайн борлуулагчдын гол хэрэгсэл */}
+            {!site && (
+              <AffiliatePanel
+                productId={product._id}
+                productName={product.name}
+                price={price}
+                rate={product.affiliateCommission || undefined}
+                ownerUserId={(product as { userId?: string | null }).userId || product.user?._id || null}
+                image={media.find((m) => m.type === 'IMAGE')?.url}
+              />
+            )}
+
+            {isGoods && <div className="space-y-5 lg:hidden"><PurchaseFacts product={product} price={price} accent={accent} /></div>}
+
+            {!site && <div className={isGoods ? 'lg:hidden' : ''}><SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} /></div>}
 
             {/* Нэмэлт үйлдэл: чатлах, (зар бол) залгах, хуваалцах, хадгалах — нэг мөрөнд */}
             <div className="flex flex-wrap items-center gap-2">
@@ -320,19 +344,14 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               <ShareWishlistBar title={product.name} productId={product._id || product.id} />
             </div>
 
-            {product.allowAffiliate && !site && (
-              <div className="hidden sm:block">
-                <StartSellingButton productId={product._id} productName={product.name} commission={product.affiliateCommission} />
-              </div>
-            )}
           </div>
         </div>
 
-        {isGoods && <ProductAbout product={product} />}
+        {isGoods && <div className="lg:hidden"><ProductAbout product={product} /></div>}
 
         {relatedProducts.length > 0 && (
           <div className="mt-10 sm:mt-12">
-            <h2 className="mb-3 text-base font-bold text-[var(--esl-text-primary)] sm:mb-4 sm:text-lg">Ижил төстэй</h2>
+            <h2 className="mb-3 text-base font-bold text-[var(--esl-text-primary)] sm:mb-4 sm:text-lg">{relatedTitle}</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
               {relatedProducts.slice(0, 4).map((rp) => (
                 <ProductCard key={rp._id} product={rp} href={sitePath(`/product/${rp._id}`)} subtitle={site ? undefined : rp.store?.name} accent={site?.primaryColor} />
@@ -696,23 +715,6 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
         : { text: `Бэлэн байгаа · ${stock} ширхэг`, color: '#10b981' };
   const shortDesc = (product.description || '').trim();
 
-  const facts: { icon: React.ReactNode; title: string; text: string }[] = [
-    {
-      icon: <Truck size={18} />,
-      title: price >= FREE_DELIVERY_THRESHOLD ? 'Үнэгүй хүргэлт' : `Хүргэлт ${formatPrice(DELIVERY_FEE)}`,
-      text: price >= FREE_DELIVERY_THRESHOLD
-        ? 'Энэ барааны хүргэлт үнэгүй'
-        : `${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш захиалгад үнэгүй`,
-    },
-  ];
-  if (product.purchase?.escrow) {
-    facts.push({ icon: <ShieldCheck size={18} />, title: 'Аюулгүй төлбөр', text: 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана' });
-    facts.push({ icon: <Package size={18} />, title: 'Буцаалт', text: 'Хүлээн авснаас хойш 72 цагийн дотор буцаалт хүсэх боломжтой' });
-  } else if (product.purchase?.direct) {
-    facts.push({ icon: <ShieldCheck size={18} />, title: 'Төлбөр', text: 'Захиалга өгсний дараа дэлгүүрт шууд төлнө' });
-  }
-  if (product.district) facts.push({ icon: <MapPin size={18} />, title: 'Байршил', text: product.district });
-
   return (
     <>
       <div>
@@ -752,7 +754,32 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
         <AddToCartButton product={product} label="Сагсанд нэмэх" buyNow />
       </div>
 
-      <ul className="m-0 list-none divide-y divide-[var(--esl-border)] rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-0">
+    </>
+  );
+}
+
+/** Барааны нэмэлт мэдээллийн хэсгүүд (metadata.sections) — дэлгүүр өөрөө нэмдэг: хэрэглэх заавар, анхааруулга гэх мэт */
+/** Хүргэлт, төлбөрийн баталгаа, буцаалт, байршил — бодит тохиргооноос */
+function PurchaseFacts({ product, price, accent }: { product: DetailProduct; price: number; accent: string }) {
+  const facts: { icon: React.ReactNode; title: string; text: string }[] = [
+    {
+      icon: <Truck size={18} />,
+      title: price >= FREE_DELIVERY_THRESHOLD ? 'Үнэгүй хүргэлт' : `Хүргэлт ${formatPrice(DELIVERY_FEE)}`,
+      text: price >= FREE_DELIVERY_THRESHOLD
+        ? 'Энэ барааны хүргэлт үнэгүй'
+        : `${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш захиалгад үнэгүй`,
+    },
+  ];
+  if (product.purchase?.escrow) {
+    facts.push({ icon: <ShieldCheck size={18} />, title: 'Аюулгүй төлбөр', text: 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана' });
+    facts.push({ icon: <Package size={18} />, title: 'Буцаалт', text: 'Хүлээн авснаас хойш 72 цагийн дотор буцаалт хүсэх боломжтой' });
+  } else if (product.purchase?.direct) {
+    facts.push({ icon: <ShieldCheck size={18} />, title: 'Төлбөр', text: 'Захиалга өгсний дараа дэлгүүрт шууд төлнө' });
+  }
+  if (product.district) facts.push({ icon: <MapPin size={18} />, title: 'Байршил', text: product.district });
+
+  return (
+    <ul className="m-0 list-none divide-y divide-[var(--esl-border)] rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-0">
         {facts.map((f) => (
           <li key={f.title} className="flex items-start gap-3 px-4 py-3">
             <span className="mt-0.5 shrink-0" style={{ color: accent }}>{f.icon}</span>
@@ -762,12 +789,10 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
             </div>
           </li>
         ))}
-      </ul>
-    </>
+    </ul>
   );
 }
 
-/** Барааны нэмэлт мэдээллийн хэсгүүд (metadata.sections) — дэлгүүр өөрөө нэмдэг: хэрэглэх заавар, анхааруулга гэх мэт */
 export function readInfoSections(metadata: unknown): { title: string; body: string }[] {
   const raw = metadata && typeof metadata === 'object' ? (metadata as { sections?: unknown }).sections : null;
   if (!Array.isArray(raw)) return [];
@@ -779,7 +804,7 @@ export function readInfoSections(metadata: unknown): { title: string; body: stri
 }
 
 /** Энгийн барааны дэлгэрэнгүй — нээгддэг/хаагддаг хэсгүүд (тайлбар, үзүүлэлт, дэлгүүрийн нэмсэн хэсгүүд) */
-function ProductAbout({ product }: { product: DetailProduct }) {
+function ProductAbout({ product, className = 'mt-10 sm:mt-12' }: { product: DetailProduct; className?: string }) {
   const text = (product.description || '').trim();
   const meta = (product as { metadata?: unknown }).metadata;
   const rawSpecs = meta && typeof meta === 'object' ? (meta as { specs?: unknown }).specs : null;
@@ -792,7 +817,7 @@ function ProductAbout({ product }: { product: DetailProduct }) {
   sections.forEach((sec, i) => items.push({ key: `s${i}`, title: sec.title, content: <p className="m-0 whitespace-pre-line text-[15px] leading-7 text-[var(--esl-text-secondary)]">{sec.body}</p> }));
   if (items.length === 0) return null;
   return (
-    <section className="mt-10 rounded-3xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-5 sm:mt-12 sm:px-7">
+    <section className={`${className} rounded-3xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-5 sm:px-7`}>
       {items.map((it, i) => (
         <details key={it.key} open={i === 0} className="group border-b border-[var(--esl-border)] last:border-b-0">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-base font-bold text-[var(--esl-text-primary)] [&::-webkit-details-marker]:hidden">

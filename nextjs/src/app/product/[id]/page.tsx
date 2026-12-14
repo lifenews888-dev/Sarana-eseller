@@ -40,12 +40,12 @@ export default async function ProductPage({ params }: Props) {
   const { id } = await params;
   const data = await loadProductDetail(id);
   if (!data) notFound();
-  const { product, clientProduct, relatedProducts, safeImages } = data;
+  const { product, clientProduct, relatedProducts, relatedTitle, safeImages } = data;
 
   return (
     <>
       <JsonLdScript id={`product-jsonld-${product.id}`} data={buildProductJsonLd({ ...product, images: safeImages })} />
-      <ProductDetailClient product={clientProduct as unknown as DetailProduct} relatedProducts={relatedProducts as unknown as Product[]} />
+      <ProductDetailClient product={clientProduct as unknown as DetailProduct} relatedProducts={relatedProducts as unknown as Product[]} relatedTitle={relatedTitle} />
     </>
   );
 }

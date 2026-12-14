@@ -48,6 +48,12 @@ export function buildProductJsonLd(product: ProductJsonLdInput, url?: string): R
   };
 }
 
+/** Борлуулагчаар зарах шимтгэлийн хувь (0–50). Дэлгүүр нээгээгүй бол undefined. */
+export function affiliateRate(p: { allowAffiliate?: boolean | null; affiliateCommission?: number | null }): number | undefined {
+  const rate = Number(p.affiliateCommission) || 0;
+  return p.allowAffiliate && rate > 0 ? Math.min(rate, 50) : undefined;
+}
+
 /** Барааны дэлгэрэнгүй хуудсанд хэрэгтэй өгөгдөл (eseller.mn/product/:id ба дэлгүүрийн сайтын /p/:id). Олдохгүй бол null. */
 export async function loadProductDetail(id: string, opts: { relatedScope?: Prisma.ProductWhereInput } = {}) {
   if (!isValidObjectId(id)) return null;
@@ -86,27 +92,34 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
   // Дэлгүүрийн вэбсайт дээр "ижил төстэй" бараа зөвхөн тухайн дэлгүүрээс
   const scope = (w: Prisma.ProductWhereInput): Prisma.ProductWhereInput =>
     opts.relatedScope ? { AND: [opts.relatedScope, publicProductWhere(w)] } : publicProductWhere(w);
-  let related = product.categoryId
-    ? await prisma.product.findMany({
-        where: scope({
-          categoryId: product.categoryId,
-          id: { not: id },
-        }),
-        take: 4,
-        orderBy: { createdAt: 'desc' },
-      })
-    : [];
-
-  if (related.length < 4) {
-    const fallback = await prisma.product.findMany({
-      where: scope({
-        id: { notIn: [id, ...related.map(r => r.id)] },
-      }),
-      take: 4 - related.length,
+  // Санал болгох бараа: эхлээд ижил ангилал, дараа нь ижил дэлгүүр, эцэст нь шинэ бараа.
+  // Гарчиг нь бодит эх сурвалжийг илэрхийлнэ — ангилал өөр барааг "Ижил төстэй" гэж нэрлэхгүй.
+  const taken = new Set<string>([id]);
+  const pick = async (w: Prisma.ProductWhereInput, n: number) => {
+    if (n <= 0) return [];
+    const rows = await prisma.product.findMany({
+      where: scope({ ...w, id: { notIn: [...taken] } }),
+      take: n,
       orderBy: { createdAt: 'desc' },
-    });
-    related = [...related, ...fallback];
+    }).catch(() => []);
+    rows.forEach((r) => taken.add(r.id));
+    return rows;
+  };
+  const similar = [
+    ...(product.categoryId ? await pick({ categoryId: product.categoryId }, 4) : []),
+  ];
+  if (similar.length < 4 && product.category && product.category !== 'other') {
+    similar.push(...await pick({ category: product.category }, 4 - similar.length));
   }
+  const ownerShopId = product.shopId || product.shop?.id || product.user?.shops?.[0]?.id || null;
+  const fromShop = ownerShopId && !opts.relatedScope ? await pick({ shopId: ownerShopId }, 4 - similar.length) : [];
+  const newest = await pick({}, 4 - similar.length - fromShop.length);
+  const related = [...similar, ...fromShop, ...newest];
+  const relatedTitle =
+    similar.length === related.length ? 'Ижил төстэй бараа'
+      : fromShop.length === related.length ? 'Энэ дэлгүүрийн бусад бараа'
+        : newest.length === related.length ? (opts.relatedScope ? 'Бусад бараа' : 'Шинэ бараа')
+          : 'Танд санал болгох';
 
   const resolvedShopId =
     product.shopId ||
@@ -137,7 +150,8 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
     purchase,
     ...product,
     _id: product.id,
-    affiliateCommission: undefined,
+    // Борлуулагчид нээсэн бол шимтгэлийн хувь (борлуулагч хэдийг олохыг харуулна), үгүй бол нуух
+    affiliateCommission: affiliateRate(product),
     shopId: resolvedShopId,
     shop: product.shop
       ? { ...product.shop, _id: product.shop.id }
@@ -159,9 +173,9 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
   const relatedProducts = filterPublicLaunchProducts(related).map(r => ({
     ...r,
     _id: r.id,
-    affiliateCommission: undefined,
+    affiliateCommission: affiliateRate(r),
     images: getSafeImageList(r.images),
   }));
 
-  return { product, clientProduct, relatedProducts, safeImages, resolvedShopId };
+  return { product, clientProduct, relatedProducts, relatedTitle, safeImages, resolvedShopId };
 }
