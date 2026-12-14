@@ -257,6 +257,7 @@ type ShopPaymentInfo {
 type DeliveryInfo {
   phone   String?
   address DeliveryAddress?
+  note    String? // худалдан авагчийн тэмдэглэл (checkout)
 }
 
 type OrderCommissions {
