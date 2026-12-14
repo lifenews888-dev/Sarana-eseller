@@ -49,6 +49,8 @@ export default function InstallPrompt() {
   };
 
   if (!show || !prompt) return null;
+  // Дэлгүүрийн вэбсайт (eseller.mn биш хост) болон /s/ хуудсууд дээр eseller апп суулгах санал харуулахгүй
+  if (!/^(www\.)?eseller\.mn$|^localhost$|\.vercel\.app$/.test(window.location.hostname) || window.location.pathname.startsWith('/s/')) return null;
 
   return (
     <div

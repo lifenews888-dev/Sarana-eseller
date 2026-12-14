@@ -694,7 +694,7 @@ function FeedCard({ item, onClick }: { item: FeedItem; onClick: () => void }) {
       data-feed-card
       data-testid={`feed-card-${item.id}`}
       data-entity-type={item.entityType}
-      className={`group relative rounded-2xl border overflow-hidden transition-all duration-300 hover:shadow-[0_8px_30px_rgba(0,0,0,.3)] hover:-translate-y-0.5 cursor-pointer ${tier.border} ${tier.bg || 'bg-[var(--esl-bg-card)]'}`}
+      className={`group relative rounded-2xl border overflow-hidden transition-all duration-300 hover:shadow-[0_10px_30px_rgba(0,0,0,.18)] cursor-pointer ${tier.border} ${tier.bg || 'bg-[var(--esl-bg-card)]'}`}
     >
       {detailHref && (
         <Link
@@ -707,7 +707,7 @@ function FeedCard({ item, onClick }: { item: FeedItem; onClick: () => void }) {
       )}
       <div className="relative z-10 flex flex-col sm:flex-row">
         {/* Image */}
-        <div className={`relative h-48 sm:h-auto sm:w-56 shrink-0 overflow-hidden ${isVip ? 'bg-[#1A1500]' : 'bg-[var(--esl-bg-elevated)]'}`}>
+        <div className={`relative aspect-[4/3] sm:aspect-auto sm:w-60 sm:min-h-[180px] shrink-0 overflow-hidden ${isVip ? 'bg-[#1A1500]' : 'bg-[var(--esl-bg-elevated)]'}`}>
           {item.media.length > 0 ? (
             <SafeImage
               src={item.media[0].type === 'video' && 'thumb' in item.media[0] ? item.media[0].thumb! : item.media[0].url}
@@ -734,9 +734,6 @@ function FeedCard({ item, onClick }: { item: FeedItem; onClick: () => void }) {
           {disc > 0 && (
             <div className="absolute top-3 right-3 bg-[#E8242C] text-white text-xs font-bold px-2 py-1 rounded-md">-{disc}%</div>
           )}
-          <button onClick={(e) => e.stopPropagation()} className="absolute bottom-3 right-3 z-30 w-8 h-8 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-none">
-            <Heart className="w-4 h-4 text-white" />
-          </button>
         </div>
 
         {/* Content */}
@@ -800,21 +797,6 @@ function FeedCard({ item, onClick }: { item: FeedItem; onClick: () => void }) {
             </div>
           </div>
 
-          {/* Detail page link — only for real DB items */}
-          {detailHref ? (
-            <span
-              className="block mt-3 text-center py-2 rounded-lg border border-[var(--esl-border)] text-[11px] font-semibold text-[var(--esl-text-muted)] hover:bg-[var(--esl-bg-elevated)] hover:text-[var(--esl-text)] transition-colors no-underline"
-            >
-              Дэлгэрэнгүй →
-            </span>
-          ) : (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="block mt-3 text-center py-2 rounded-lg border border-[var(--esl-border)] text-[11px] font-semibold text-[var(--esl-text-disabled)] opacity-60 cursor-not-allowed"
-            >
-              Жишээ
-            </div>
-          )}
         </div>
       </div>
     </div>

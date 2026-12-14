@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { formatPrice, discountPercent } from '@/lib/utils';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
-import { Heart, ShoppingCart, Truck } from 'lucide-react';
+import { Heart, Plus, Star, Truck } from 'lucide-react';
 import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
 import SafeImage from '@/components/ui/SafeImage';
 
@@ -18,8 +18,16 @@ interface ProductCardProps {
   onToggleWish?: (id: string) => void;
   /** Нэрийн дээрх жижиг мөр — өгөөгүй бол дэлгүүрийн нэр (дэлгүүрийн хуудсанд ангилал) */
   subtitle?: string;
+  /** Товч, үнийн өнгө — дэлгүүрийн сайт дээр дэлгүүрийн өнгө */
+  accent?: string;
+  /** Холбоосын хаяг (onClick өгөөгүй үед) */
+  href?: string;
 }
 
+/**
+ * Барааны нэгдсэн карт: eseller.mn-ийн дэлгүүр, нүүр, хямдрал, дэлгүүрийн вэбсайт бүгд үүнийг ашиглана.
+ * Зураг (4:5) → нэр → үнэ + сагслах товч. Нэмэлт мэдээлэл (үнэлгээ, хүргэлт, үлдэгдэл) нэг мөрөнд.
+ */
 export default function ProductCard({
   product: p,
   onQuickAdd,
@@ -27,15 +35,16 @@ export default function ProductCard({
   isWished,
   onToggleWish,
   subtitle,
+  accent = '#E8242C',
+  href,
 }: ProductCardProps) {
   const router = useRouter();
   const productId = p._id || p.id || '';
-  const productHref = productId ? `/product/${productId}` : '/store';
+  const productHref = href || (productId ? `/product/${productId}` : '/store');
   const [renderedAt] = useState(() => Date.now());
   const px = p.salePrice || p.price;
   const disc = discountPercent(p.price, p.salePrice);
   const isNew = p.createdAt && renderedAt - new Date(p.createdAt).getTime() < 7 * 864e5;
-  const stars = p.rating ? Math.min(5, Math.round(p.rating)) : 0;
   const imagesField = (p as Product & { images?: string[] | string }).images;
   const rawImages = Array.isArray(imagesField)
     ? imagesField
@@ -43,264 +52,162 @@ export default function ProductCard({
       ? [imagesField]
       : [];
   const images = rawImages.filter(isValidPublicImageUrl);
-  const hasMultipleImages = images.length > 1;
+  const second = images[1];
+  const live = p as Product & { isLive?: boolean; currentLiveId?: string };
 
-  const [activeImg, setActiveImg] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
-  const hoverTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [added, setAdded] = useState(false);
+  const addedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const handleMouseEnter = useCallback(() => {
-    if (!hasMultipleImages) return;
-    if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) return;
-    hoverTimeout.current = setTimeout(() => {
-      intervalRef.current = setInterval(() => {
-        setActiveImg((prev) => (prev + 1) % images.length);
-      }, 800);
-    }, 150);
-  }, [hasMultipleImages, images.length]);
-
-  const handleMouseLeave = useCallback(() => {
-    clearTimeout(hoverTimeout.current);
-    clearInterval(intervalRef.current);
-    setActiveImg(0);
-  }, []);
-
-  /** Same path for image / title / «Дэлгэрэнгүй» — modal when parent provides onClick */
   const handleOpen = useCallback(() => {
     if (!productId) return;
-    if (onClick) {
-      onClick(productId);
-      return;
-    }
+    if (onClick) { onClick(productId); return; }
     router.push(productHref);
   }, [onClick, productHref, productId, router]);
 
   const soldOut = typeof p.stock === 'number' && p.stock <= 0;
-  const stockInfo = (() => {
-    if (!p.stock && p.stock !== 0) return null;
-    if (p.stock <= 3) return { text: `Үлдсэн: ${p.stock}`, urgent: true };
-    if (p.stock <= 10) return { text: `Үлдсэн: ${p.stock}`, urgent: false };
-    return null;
-  })();
+  const lowStock = typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? p.stock : null;
+  const rating = p.rating && p.rating > 0 ? Math.min(5, p.rating) : 0;
+  const freeShip = px >= FREE_DELIVERY_THRESHOLD && !soldOut;
+  const caption = subtitle || p.store?.name;
+
+  const quickAdd = () => {
+    if (!onQuickAdd || soldOut) return;
+    onQuickAdd(p);
+    setAdded(true);
+    clearTimeout(addedTimer.current);
+    addedTimer.current = setTimeout(() => setAdded(false), 1400);
+  };
 
   return (
-    <article
-      className="group relative flex h-full flex-col overflow-hidden rounded-xl transition-all duration-300 [@media(hover:hover)]:hover:-translate-y-1"
-      style={{
-        background: 'var(--esl-bg-card)',
-        border: '1px solid var(--esl-border)',
-        boxShadow: 'var(--esl-shadow-card)',
-      }}
-    >
-      {/* LIVE */}
-      {(p as Product & { isLive?: boolean; currentLiveId?: string }).isLive && (
-        <Link prefetch={false}
-          href={`/live/${(p as Product & { currentLiveId?: string }).currentLiveId || ''}`}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white no-underline animate-pulse"
-        >
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-white" />
-          LIVE
-        </Link>
-      )}
-
-      {/* Badges */}
+    <article className="group relative flex h-full flex-col">
+      {/* Зураг */}
       <div
-        className="absolute left-2 top-2 z-10 flex flex-col gap-1"
-        style={(p as Product & { isLive?: boolean }).isLive ? { top: 28 } : undefined}
-      >
-        {disc > 0 && (
-          <span className="rounded bg-[#E24B4A] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">
-            -{disc}%
-          </span>
-        )}
-        {!disc && isNew && (
-          <span className="rounded bg-[#111] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-            шинэ
-          </span>
-        )}
-      </div>
-
-      {/* Wishlist */}
-      {onToggleWish && (
-        <button
-          type="button"
-          aria-label={isWished ? `${p.name} хадгалснаас хасах` : `${p.name} хадгалах`}
-          aria-pressed={Boolean(isWished)}
-          className="absolute right-1.5 top-1.5 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C]"
-          onClick={() => {
-            if (productId) onToggleWish(productId);
-          }}
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--esl-border)]/50 bg-white/90 shadow-sm">
-            <Heart
-              className="h-3.5 w-3.5"
-              fill={isWished ? '#E24B4A' : 'none'}
-              color={isWished ? '#E24B4A' : '#666'}
-              strokeWidth={1.5}
-            />
-          </span>
-        </button>
-      )}
-
-      {/* Image — fixed square, no nested scroll below */}
-      <div
-        className="relative w-full shrink-0 overflow-hidden"
-        style={{ aspectRatio: '1', background: 'var(--esl-bg-section)' }}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
+        className="relative w-full overflow-hidden rounded-2xl"
+        style={{ aspectRatio: '4 / 5', background: 'var(--esl-bg-section)' }}
       >
         <button
           type="button"
           onClick={handleOpen}
           aria-label={`${p.name} дэлгэрэнгүй харах`}
-          className="block h-full w-full cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E8242C]"
+          className="absolute inset-0 block h-full w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          style={{ ['--tw-ring-color' as string]: accent }}
         >
           {images.length > 0 ? (
-            <div
-              className="flex h-full"
-              style={{
-                width: `${images.length * 100}%`,
-                transform: `translateX(-${activeImg * (100 / images.length)}%)`,
-                transition: 'transform 0.3s ease',
-              }}
-            >
-              {images.map((src, i) => (
-                <div key={`${src}-${i}`} className="h-full flex-shrink-0" style={{ width: `${100 / images.length}%` }}>
-                  <SafeImage
-                    src={src}
-                    alt={p.name}
-                    className="h-full w-full object-cover"
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                    displayWidth={320}
-                  />
-                </div>
-              ))}
-            </div>
+            <>
+              <SafeImage
+                src={images[0]}
+                alt={p.name}
+                className={`h-full w-full object-cover transition duration-500 [@media(hover:hover)]:group-hover:scale-[1.04] ${second ? '[@media(hover:hover)]:group-hover:opacity-0' : ''}`}
+                loading="lazy"
+                displayWidth={360}
+              />
+              {/* Хулгана дээр очиход 2 дахь зураг */}
+              {second && (
+                <SafeImage
+                  src={second}
+                  alt=""
+                  className="absolute inset-0 hidden h-full w-full object-cover opacity-0 transition duration-500 [@media(hover:hover)]:block [@media(hover:hover)]:group-hover:opacity-100"
+                  loading="lazy"
+                  displayWidth={360}
+                />
+              )}
+            </>
           ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <span className="text-5xl">{p.emoji || '📦'}</span>
-            </div>
+            <span className="flex h-full w-full items-center justify-center text-5xl">{p.emoji || '📦'}</span>
+          )}
+          {soldOut && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+              <span className="rounded-full bg-black/70 px-3 py-1 text-xs font-bold text-white">Дууссан</span>
+            </span>
           )}
         </button>
 
-        {hasMultipleImages && (
-          <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1">
-            {images.map((src, i) => (
-              <button
-                type="button"
-                key={`${src}-${i}`}
-                aria-label={`${p.name} зураг ${i + 1}`}
-                className="pointer-events-auto h-1.5 w-1.5 cursor-pointer rounded-full border-none"
-                style={{ background: i === activeImg ? '#fff' : 'rgba(255,255,255,0.5)' }}
-                onClick={() => setActiveImg(i)}
-              />
-            ))}
-          </div>
+        {/* Тэмдэг */}
+        <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1">
+          {live.isLive && (
+            <Link prefetch={false} href={`/live/${live.currentLiveId || ''}`}
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white no-underline">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> LIVE
+            </Link>
+          )}
+          {disc > 0 && <span className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: accent }}>-{disc}%</span>}
+          {!disc && isNew && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#111] shadow-sm">Шинэ</span>}
+        </div>
+
+        {onToggleWish && (
+          <button
+            type="button"
+            aria-label={isWished ? `${p.name} хадгалснаас хасах` : `${p.name} хадгалах`}
+            aria-pressed={Boolean(isWished)}
+            onClick={() => productId && onToggleWish(productId)}
+            className="absolute right-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-white/90 p-0 shadow-sm backdrop-blur transition hover:scale-110"
+          >
+            <Heart className="h-4 w-4" fill={isWished ? accent : 'none'} color={isWished ? accent : '#444'} strokeWidth={1.8} />
+          </button>
+        )}
+
+        {/* Компьютер дээр: хулгана очиход доороос "Сагслах" */}
+        {onQuickAdd && !soldOut && (
+          <button
+            type="button"
+            onClick={quickAdd}
+            aria-label={`${p.name} сагсанд нэмэх`}
+            className="absolute inset-x-2 bottom-2 hidden translate-y-2 focus-visible:translate-y-0 focus-visible:opacity-100 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-0 py-2.5 text-xs font-bold text-white opacity-0 shadow-lg transition duration-200 [@media(hover:hover)]:flex [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100"
+            style={{ background: added ? '#16a34a' : accent }}
+          >
+            {added ? '✓ Сагсанд нэмэгдлээ' : <><Plus className="h-3.5 w-3.5" strokeWidth={2.6} /> Сагслах</>}
+          </button>
         )}
       </div>
 
-      {/*
-        P0 layout:
-        - No nested scroll (line-clamp instead)
-        - One-row actions, lower card height
-        - «Дэлгэрэнгүй» uses same open path as image (modal on /store)
-      */}
-      <div className="flex flex-1 flex-col p-2 sm:p-2.5">
+      {/* Мэдээлэл */}
+      <div className="flex flex-1 flex-col px-0.5 pt-2.5">
+        {caption && (
+          <p className="m-0 mb-0.5 truncate text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>{caption}</p>
+        )}
         <button
           type="button"
           onClick={handleOpen}
-          aria-label={`${p.name} дэлгэрэнгүй харах`}
-          className="mb-2 block w-full flex-1 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-left [font:inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C]/70"
+          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left [font:inherit]"
         >
-          {(subtitle || p.store?.name) && (
-            <div className="mb-0.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
-              {subtitle || p.store?.name}
-            </div>
-          )}
-
-          {/* 2-line clamp — no max-height scroll pane */}
-          <div
-            className="mb-1 line-clamp-2 min-h-[2.4em] text-[12px] font-medium leading-snug sm:text-[13px]"
-            style={{ color: 'var(--esl-text-primary)' }}
-          >
+          <h3 className="m-0 line-clamp-2 text-[13px] font-medium leading-snug sm:text-sm" style={{ color: 'var(--esl-text-primary)' }}>
             {p.name}
-          </div>
-
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-            <span
-              className="text-[14px] font-semibold tabular-nums sm:text-[15px]"
-              style={{ color: disc > 0 ? 'var(--esl-brand, #E8242C)' : 'var(--esl-text-primary)' }}
-            >
-              {formatPrice(px)}
-            </span>
-            {disc > 0 && (
-              <span className="text-[10px] tabular-nums line-through sm:text-xs" style={{ color: 'var(--esl-text-disabled)' }}>
-                {formatPrice(p.price)}
-              </span>
-            )}
-          </div>
-
-          {stars > 0 && (
-            <div className="mt-1 flex items-center gap-1">
-              <div className="flex gap-px" aria-hidden>
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <svg
-                    key={i}
-                    className={`h-2.5 w-2.5 ${i < stars ? 'text-amber-400' : ''}`}
-                    style={i >= stars ? { color: 'var(--esl-border)' } : undefined}
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                  </svg>
-                ))}
-              </div>
-              <span className="text-[10px]" style={{ color: 'var(--esl-text-muted)' }}>
-                ({p.reviewCount || 0})
-              </span>
-            </div>
-          )}
-
-          {px >= FREE_DELIVERY_THRESHOLD && !soldOut && (
-            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-500 sm:text-[11px]">
-              <Truck className="h-3 w-3" /> Үнэгүй хүргэлт
-            </div>
-          )}
-
-          {stockInfo && (
-            <div
-              className={`mt-0.5 text-[10px] sm:text-[11px] ${stockInfo.urgent ? 'font-semibold text-[#E24B4A]' : ''}`}
-              style={!stockInfo.urgent ? { color: 'var(--esl-text-muted)' } : undefined}
-            >
-              {stockInfo.text}
-            </div>
-          )}
+          </h3>
         </button>
 
-        {/* Үйлдэл — бараа дээр дарвал дэлгэрэнгүй нээгдэнэ; товч нь шууд сагсанд нэмнэ */}
-        <div className="mt-auto">
-          {soldOut ? (
-            <div className="rounded-lg border border-[var(--esl-border)] py-2 text-center text-[11px] font-semibold" style={{ color: 'var(--esl-text-muted)' }}>
-              Дууссан
-            </div>
-          ) : onQuickAdd ? (
+        {(rating > 0 || freeShip || lowStock) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
+            {rating > 0 && (
+              <span className="inline-flex items-center gap-0.5">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                <span className="font-semibold" style={{ color: 'var(--esl-text-secondary)' }}>{rating.toFixed(1)}</span>
+                {p.reviewCount ? <span>({p.reviewCount})</span> : null}
+              </span>
+            )}
+            {freeShip && <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-500"><Truck className="h-3 w-3" /> Үнэгүй хүргэлт</span>}
+            {lowStock && <span className="font-semibold" style={{ color: accent }}>{lowStock} үлдсэн</span>}
+          </div>
+        )}
+
+        <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
+          <div className="min-w-0">
+            <p className="m-0 text-[15px] font-extrabold tabular-nums leading-tight sm:text-base" style={{ color: disc > 0 ? accent : 'var(--esl-text-primary)' }}>
+              {formatPrice(px)}
+            </p>
+            {disc > 0 && (
+              <p className="m-0 text-[11px] tabular-nums line-through" style={{ color: 'var(--esl-text-disabled)' }}>{formatPrice(p.price)}</p>
+            )}
+          </div>
+          {/* Утсан дээр (hover байхгүй): жижиг дугуй сагслах товч */}
+          {onQuickAdd && !soldOut && (
             <button
               type="button"
+              onClick={quickAdd}
               aria-label={`${p.name} сагсанд нэмэх`}
-              onClick={() => onQuickAdd(p)}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-[#E8242C] py-2 text-[11px] font-bold text-white transition hover:bg-[#D31E25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C] active:scale-[.98] sm:text-xs"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 text-white shadow-sm transition active:scale-95 [@media(hover:hover)]:hidden"
+              style={{ background: added ? '#16a34a' : accent }}
             >
-              <ShoppingCart className="h-3.5 w-3.5" strokeWidth={2.2} /> Сагсанд нэмэх
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleOpen}
-              className="w-full cursor-pointer rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] py-2 text-[11px] font-semibold transition hover:border-[#E8242C]/50 sm:text-xs"
-              style={{ color: 'var(--esl-text-secondary)' }}
-            >
-              Дэлгэрэнгүй
+              {added ? <span className="text-sm font-bold">✓</span> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
             </button>
           )}
         </div>

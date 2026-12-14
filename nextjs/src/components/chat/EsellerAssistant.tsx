@@ -393,6 +393,8 @@ export default function EsellerAssistant() {
 
   // Хүнтэй чатлах хуудсууд дээр AI туслахын товч мессеж бичих талбарыг халхлахгүй
   if (pathname.startsWith('/messages') || pathname.includes('/chat')) return null;
+  // Дэлгүүрийн вэбсайт (дэд домайн / өөрийн домайн) дээр eseller-ийн туслах харагдахгүй
+  if (typeof window !== 'undefined' && !/^(www\.)?eseller\.mn$|^localhost$|\.vercel\.app$/.test(window.location.hostname)) return null;
 
   return (
     <>

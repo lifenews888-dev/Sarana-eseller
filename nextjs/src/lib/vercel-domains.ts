@@ -76,3 +76,25 @@ export async function ensureShopSubdomain(slug: string | null | undefined): Prom
     return false;
   }
 }
+
+/** Төсөлд аль хэдийн байгаа бүх домайны нэр (хуудаслан уншина) */
+export async function listProjectDomains(): Promise<Set<string> | null> {
+  const c = cfg();
+  if (!c) return null;
+  const names = new Set<string>();
+  let until: number | undefined;
+  for (let page = 0; page < 50; page++) {
+    const r = await call(`/v9/projects/${c.project}/domains?limit=100${until ? `&until=${until}` : ''}`);
+    if (!r.ok) return null;
+    for (const d of (r.body.domains as { name: string }[] | undefined) || []) names.add(d.name);
+    const next = (r.body.pagination as { next?: number | null } | undefined)?.next;
+    if (!next) break;
+    until = next;
+  }
+  return names;
+}
+
+/** Дэд хаяг болох боломжтой эсэх (a-z, 0-9, зураас) */
+export function isSubdomainSlug(slug: string | null | undefined): boolean {
+  return SUB_RE.test(String(slug || ''));
+}

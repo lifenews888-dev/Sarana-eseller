@@ -21,6 +21,7 @@ import StartSellingButton from './StartSellingButton';
 import ShareWishlistBar from './ShareWishlistBar';
 import ReviewSection from './ReviewSection';
 import SafeImage from '@/components/ui/SafeImage';
+import ProductCard from '@/components/store/ProductCard';
 import { useToast } from '@/components/shared/Toast';
 import { useCartStore } from '@/lib/cart';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
@@ -334,24 +335,9 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
         {relatedProducts.length > 0 && (
           <div className="mt-10 sm:mt-12">
             <h2 className="mb-3 text-base font-bold text-[var(--esl-text-primary)] sm:mb-4 sm:text-lg">Ижил төстэй</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
               {relatedProducts.slice(0, 4).map((rp) => (
-                <Link
-                  key={rp._id}
-                  href={sitePath(`/product/${rp._id}`)}
-                  aria-label={`${rp.name} дэлгэрэнгүй`}
-                  className="group block cursor-pointer rounded-xl no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--esl-bg-page)]"
-                >
-                  <div className="relative aspect-square overflow-hidden rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)]">
-                    <SafeImage
-                      src={rp.images?.[0]}
-                      alt={rp.name}
-                      className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
-                    />
-                  </div>
-                  <p className="mt-2 truncate text-sm font-medium text-[var(--esl-text-primary)]">{rp.name}</p>
-                  <p className="text-sm font-bold text-[#E8242C]">{formatPrice(rp.salePrice || rp.price)}</p>
-                </Link>
+                <ProductCard key={rp._id} product={rp} href={sitePath(`/product/${rp._id}`)} subtitle={site ? undefined : rp.store?.name} accent={site?.primaryColor} />
               ))}
             </div>
           </div>
@@ -366,7 +352,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
       {/* Mobile sticky CTA — all product types */}
       <div
         className="fixed inset-x-0 z-[10020] border-t border-[var(--esl-border)] bg-[var(--esl-bg-card)]/95 px-3 pt-2.5 backdrop-blur-xl sm:hidden"
-        style={{ bottom: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))' }}
+        style={{ bottom: site ? 'env(safe-area-inset-bottom, 0px)' : 'calc(3.5rem + env(safe-area-inset-bottom, 0px))' }}
       >
         <div className="mx-auto flex max-w-lg items-center gap-2 pb-1">
           <div className="min-w-0 flex-1">

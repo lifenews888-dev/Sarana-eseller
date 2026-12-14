@@ -2,12 +2,11 @@
 
 export default function ProductCardSkeleton() {
   return (
-    <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] overflow-hidden">
-      <div className="h-48 bg-[var(--esl-bg-section)] animate-pulse" />
-      <div className="p-4 space-y-2.5">
+    <div>
+      <div className="w-full rounded-2xl bg-[var(--esl-bg-section)] animate-pulse" style={{ aspectRatio: '4 / 5' }} />
+      <div className="space-y-2 px-0.5 pt-2.5">
         <div className="h-3 bg-[var(--esl-bg-section)] rounded-full w-1/3 animate-pulse" />
         <div className="h-4 bg-[var(--esl-bg-section)] rounded-full w-4/5 animate-pulse" />
-        <div className="h-3 bg-[var(--esl-bg-section)] rounded-full w-1/2 animate-pulse" />
         <div className="h-5 bg-[var(--esl-bg-section)] rounded-full w-2/5 animate-pulse" />
       </div>
     </div>

@@ -30,6 +30,10 @@
     {
       "path": "/api/cron/points-birthday",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/shop-subdomains",
+      "schedule": "20 * * * *"
     }
   ]
 }
