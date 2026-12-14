@@ -11,13 +11,15 @@ import SafeImage from '@/components/ui/SafeImage';
  * eseller-ийн ерөнхий цэсний оронд тухайн дэлгүүрийн брэндтэй бие даасан сайт шиг харагдана.
  */
 export function ShopSiteHeader({
-  name, logoUrl, primaryColor, cartCount, base, onHome = false, announcement, hasSale = false,
+  name, logoUrl, primaryColor, cartCount, base, onHome = false, announcement, hasSale = false, hasBlog = false,
 }: {
   name: string; logoUrl?: string | null; primaryColor: string; cartCount: number; base: string; onHome?: boolean;
   /** Дээд талын гүйдэг зарлал */
   announcement?: string;
   /** Хямдралтай бараа байвал цэсэнд "Хямдрал" */
   hasSale?: boolean;
+  /** Нийтлэл байвал цэсэнд "Нийтлэл" */
+  hasBlog?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Нүүр дээр хэсэг рүү гүйлгэнэ; бараа/сагс/төлбөрийн хуудаснаас нүүрний тухайн хэсэг рүү буцна
@@ -26,6 +28,7 @@ export function ShopSiteHeader({
   const links = [
     { href: anchor('products'), label: 'Бүтээгдэхүүн', sale: false },
     ...(hasSale ? [{ href: onHome ? '?tab=sale#products' : `${home}?tab=sale#products`, label: 'Хямдрал', sale: true }] : []),
+    ...(hasBlog ? [{ href: `${base}/blog`, label: 'Нийтлэл', sale: false }] : []),
     { href: anchor('about'), label: 'Бидний тухай', sale: false },
     { href: anchor('contact'), label: 'Холбоо барих', sale: false },
   ];

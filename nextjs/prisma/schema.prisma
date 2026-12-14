@@ -2957,3 +2957,22 @@ model SavedSearch {
   @@index([userId])
   @@map("saved_searches")
 }
+
+/// Дэлгүүрийн нийтлэл / мэдээ — дэлгүүрийн вэбсайтын "Нийтлэл" хэсэгт гарна
+model ShopPost {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  shopId      String    @db.ObjectId
+  title       String
+  excerpt     String?
+  coverImage  String?
+  content     String
+  productIds  String[]  @db.ObjectId
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  views       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([shopId, published, publishedAt])
+  @@map("shop_posts")
+}

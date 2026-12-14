@@ -73,8 +73,10 @@ function isOnSale(p: { price: number; salePrice?: number | null }): boolean {
 }
 
 export default function StorefrontClient({
-  shop, products, totalProducts, payment, coverImage, workingHours = [], base,
+  shop, products, totalProducts, payment, coverImage, workingHours = [], base, posts = [],
 }: {
+  /** Сүүлийн нийтлэлүүд (нүүрэнд) */
+  posts?: { id: string; title: string; excerpt: string; coverImage: string | null; publishedAt: string | null }[];
   /** Сайтын доторх замын эхлэл: eseller.mn дээр "/s/slug", өөрийн домайн дээр "" */
   base?: string;
   shop: PublicShop;
@@ -233,7 +235,7 @@ export default function StorefrontClient({
 
   return (
     <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth', ...shopThemeStyle(primaryColor, readShopTheme(cfg)) }}>
-      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome announcement={announcement} hasSale={saleCount > 0} />
+      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome announcement={announcement} hasSale={saleCount > 0} hasBlog={posts.length > 0} />
 
       {useSpotlight ? (
         <ProductSpotlight products={spotlight} accent={primaryColor} onOpen={(id) => router.push(`${siteBase}/p/${id}`)} />
@@ -434,6 +436,27 @@ export default function StorefrontClient({
           </p>
         )}
       </section>
+
+      {/* ═══ НИЙТЛЭЛ ═══ */}
+      {posts.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
+          <div className="mb-5 flex items-end justify-between gap-3">
+            <h2 className="m-0 text-2xl font-black tracking-tight sm:text-3xl" style={{ color: 'var(--esl-text-primary)' }}>Нийтлэл</h2>
+            <Link href={`${siteBase}/blog`} className="text-sm font-semibold no-underline" style={{ color: 'var(--esl-text-secondary)' }}>Бүгдийг үзэх →</Link>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {posts.map((p) => (
+              <Link key={p.id} href={`${siteBase}/blog/${p.id}`} className="group no-underline">
+                <div className="aspect-[16/10] overflow-hidden rounded-2xl" style={{ background: `color-mix(in srgb, ${primaryColor} 14%, var(--esl-bg-section))` }}>
+                  {p.coverImage && <SafeImage src={p.coverImage} alt={p.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />}
+                </div>
+                <h3 className="m-0 mt-3 text-lg font-black leading-snug" style={{ color: 'var(--esl-text-primary)' }}>{p.title}</h3>
+                <p className="m-0 mt-1.5 line-clamp-2 text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{p.excerpt}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ═══ БИДНИЙ ТУХАЙ · ХОЛБОО БАРИХ ═══ */}
       <section id="about" className="scroll-mt-16 border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>

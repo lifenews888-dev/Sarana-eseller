@@ -89,6 +89,7 @@ const STORE_SETTINGS: SidebarSection = {
   items: [
     { href: '/dashboard/store/store-settings', icon: '🎨', label: 'Нүүр хуудас & дизайн' },
     { href: '/dashboard/store/domain', icon: '🌐', label: 'Вэбсайт & домайн' },
+    { href: '/dashboard/store/blog', icon: '📝', label: 'Нийтлэл' },
     { href: '/dashboard/store/chat-settings', icon: '💬', label: 'Чат тохиргоо' },
     { href: '/dashboard/store/integrations', icon: '🔗', label: 'Интеграц' },
     { href: '/dashboard/store/settings/shop-type', icon: '🏪', label: 'Дэлгүүрийн төрөл' },

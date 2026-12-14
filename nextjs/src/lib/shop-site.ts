@@ -19,6 +19,8 @@ export type ShopSiteInfo = {
   footerText: string;
   theme: ShopTheme;
   announcement: string;
+  /** Нийтэлсэн нийтлэл байгаа эсэх — толгойд "Нийтлэл" цэс */
+  hasBlog: boolean;
 };
 
 /**
@@ -39,7 +41,7 @@ export async function resolveShopSlug(shopSlug: string): Promise<string | null> 
   return rec?.shop ? (rec.shop.storefrontSlug || rec.shop.slug) : null;
 }
 
-export function shopSiteInfo(shop: Shop, viaHost: boolean): ShopSiteInfo {
+export function shopSiteInfo(shop: Shop, viaHost: boolean, hasBlog = false): ShopSiteInfo {
   const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
   const contact = (cfg.contactInfo || {}) as Record<string, string>;
   const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -56,6 +58,7 @@ export function shopSiteInfo(shop: Shop, viaHost: boolean): ShopSiteInfo {
     footerText: s(cfg.footerText),
     theme: readShopTheme(cfg),
     announcement: cfg.showAnnouncement === true ? s(cfg.announcement) : '',
+    hasBlog,
   };
 }
 
@@ -67,5 +70,6 @@ export async function loadShopSite(shopSlugParam: string): Promise<{ shop: Shop;
     where: { OR: [{ slug }, { storefrontSlug: slug }] },
   }).catch(() => null);
   if (!shop || shop.isBlocked) return null;
-  return { shop, site: shopSiteInfo(shop, shopSlugParam === '_domain') };
+  const posts = await prisma.shopPost.count({ where: { shopId: shop.id, published: true } }).catch(() => 0);
+  return { shop, site: shopSiteInfo(shop, shopSlugParam === '_domain', posts > 0) };
 }
