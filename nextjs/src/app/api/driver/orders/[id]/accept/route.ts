@@ -14,13 +14,13 @@ export async function POST(
   const { id } = await params;
 
   const order = await prisma.order.findFirst({
-    where: { id, status: 'ready', driverId: null },
+    where: { id, status: 'ready', OR: [{ driverId: null }, { driverId: { isSet: false } }] },
   });
   if (!order) return errorJson('Захиалга авах боломжгүй', 400);
 
   // Хоёр жолооч зэрэг дарвал зөвхөн нэг нь авна
   const taken = await prisma.order.updateMany({
-    where: { id, status: 'ready', driverId: null },
+    where: { id, status: 'ready', OR: [{ driverId: null }, { driverId: { isSet: false } }] },
     data: { driverId: user.id, status: 'delivering' },
   });
   if (taken.count === 0) return errorJson('Захиалгыг өөр жолооч авсан', 409);

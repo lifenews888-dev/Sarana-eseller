@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
       take: limit,
     }),
     prisma.userNotification.count({ where: { userId: auth.id } }),
-    prisma.userNotification.count({ where: { userId: auth.id, readAt: null } }),
+    prisma.userNotification.count({ where: { userId: auth.id, OR: [{ readAt: null }, { readAt: { isSet: false } }] } }),
   ]);
 
   return json({

@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (action === 'buyer_paid') {
     if (!isBuyer) return fail('Зөвхөн захиалагч мэдэгдэнэ', 403);
     const r = await prisma.order.updateMany({
-      where: { id: order.id, status: 'pending', paymentConfirmedAt: null },
+      where: { id: order.id, status: 'pending', OR: [{ paymentConfirmedAt: null }, { paymentConfirmedAt: { isSet: false } }] },
       data: { buyerPaidAt: new Date(), statusHistory: history({ status: 'pending', note: 'Худалдан авагч төлбөр шилжүүлснээ мэдэгдсэн' }) },
     });
     if (r.count === 0) return fail('Захиалгын төлөв өөрчлөгдсөн байна', 409);
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!isShopOwner) return fail('Зөвхөн дэлгүүр баталгаажуулна', 403);
     // pending → confirmed нэг л удаа: купон, оноо, комисс давхар бичигдэхгүй
     const r = await prisma.order.updateMany({
-      where: { id: order.id, status: 'pending', paymentConfirmedAt: null },
+      where: { id: order.id, status: 'pending', OR: [{ paymentConfirmedAt: null }, { paymentConfirmedAt: { isSet: false } }] },
       data: {
         status: 'confirmed',
         paymentConfirmedAt: new Date(),
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (action === 'not_received') {
     if (!isShopOwner) return fail('Зөвхөн дэлгүүр тэмдэглэнэ', 403);
     const r = await prisma.order.updateMany({
-      where: { id: order.id, status: 'pending', paymentConfirmedAt: null, buyerPaidAt: { not: null } },
+      where: { id: order.id, status: 'pending', OR: [{ paymentConfirmedAt: null }, { paymentConfirmedAt: { isSet: false } }], buyerPaidAt: { not: null } },
       data: { buyerPaidAt: null, statusHistory: history({ status: 'pending', note: 'Дэлгүүр: төлбөр ирээгүй' }) },
     });
     if (r.count === 0) return fail('Захиалгын төлөв өөрчлөгдсөн байна', 409);
