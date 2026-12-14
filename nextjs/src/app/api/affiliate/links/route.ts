@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth } from '@/lib/api-auth';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
+import { isApprovedAffiliate, kycStatusOf } from '@/lib/affiliate-kyc';
 
 function generateCode(): string {
   return Math.random().toString(36).substring(2, 8);
@@ -20,7 +21,7 @@ async function assertAffiliateOperator(auth: { id: string; role: string }, produ
 
   const [dbUser, sellerProfile, ownedShop] = await Promise.all([
     prisma.user.findUnique({ where: { id: auth.id }, select: { role: true } }),
-    prisma.sellerProfile.findUnique({ where: { userId: auth.id }, select: { id: true, isActive: true } }),
+    prisma.sellerProfile.findUnique({ where: { userId: auth.id }, select: { id: true, isActive: true, kycStatus: true } }),
     product.shopId
       ? prisma.shop.findFirst({ where: { id: product.shopId, userId: auth.id }, select: { id: true } })
       : Promise.resolve(null),
@@ -28,14 +29,14 @@ async function assertAffiliateOperator(auth: { id: string; role: string }, produ
 
   const role = dbUser?.role || auth.role;
   const isAdmin = ['admin', 'superadmin', 'super_admin'].includes((role || '').toLowerCase());
-  const hasActiveSellerProfile = Boolean(sellerProfile?.isActive);
+  const hasActiveSellerProfile = isApprovedAffiliate(sellerProfile);
   const ownsProduct = product.userId === auth.id || Boolean(ownedShop);
 
   if (!canSeeAffiliateSalesTools(role) || (!hasActiveSellerProfile && !ownsProduct && !isAdmin)) {
     return {
       ok: false as const,
       status: 403,
-      error: 'Борлуулагч эрх баталгаажаагүй байна. Энэ үйлдэл зөвхөн борлуулагч, дэлгүүрийн эзэн, админд нээгдэнэ.',
+      error: kycStatusOf(sellerProfile) === 'pending' ? 'Таны борлуулагчийн өргөдөл хянагдаж байна. Батлагдмагц холбоос авах боломжтой.' : 'Борлуулагчийн эрх баталгаажаагүй байна. Өргөдлөө бөглөөд админ батлахыг хүлээнэ үү.',
     };
   }
 

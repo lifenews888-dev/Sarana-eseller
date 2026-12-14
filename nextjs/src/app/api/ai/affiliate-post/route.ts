@@ -6,6 +6,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { aiErrorReason } from '@/lib/ai/error-reason';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { isValidObjectId } from '@/lib/product-detail';
+import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 
 const client = new Anthropic();
 
@@ -30,6 +31,12 @@ export async function POST(req: NextRequest) {
   }
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ success: false, error: 'AI тохируулагдаагүй байна' }, { status: 503 });
+  }
+
+  const isAdmin = ['admin', 'superadmin', 'super_admin'].includes(user.role);
+  const prof = isAdmin ? null : await prisma.sellerProfile.findUnique({ where: { userId: user.id }, select: { isActive: true, kycStatus: true } });
+  if (!isAdmin && !isApprovedAffiliate(prof)) {
+    return NextResponse.json({ success: false, error: 'Борлуулагчийн эрх баталгаажсаны дараа ашиглана' }, { status: 403 });
   }
 
   const body = await req.json().catch(() => ({}));

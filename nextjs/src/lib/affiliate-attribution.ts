@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 
 // Борлуулагчийн холбоосоор ирсэн худалдан авагчийг таних cookie.
 // Утга нь AffiliateLink.code (бараа тус бүрийн) эсвэл SellerProfile.username (ерөнхий) байна.
@@ -34,9 +35,9 @@ export async function resolveReferral(
   for (const code of candidates) {
     const link = await prisma.affiliateLink.findUnique({ where: { code }, select: { id: true, affiliateId: true } });
     const profile = link
-      ? await prisma.sellerProfile.findUnique({ where: { userId: link.affiliateId }, select: { id: true, userId: true, isActive: true } })
-      : await prisma.sellerProfile.findUnique({ where: { username: code.toLowerCase() }, select: { id: true, userId: true, isActive: true } });
-    if (!profile?.isActive) continue;
+      ? await prisma.sellerProfile.findUnique({ where: { userId: link.affiliateId }, select: { id: true, userId: true, isActive: true, kycStatus: true } })
+      : await prisma.sellerProfile.findUnique({ where: { username: code.toLowerCase() }, select: { id: true, userId: true, isActive: true, kycStatus: true } });
+    if (!profile || !isApprovedAffiliate(profile)) continue; // баталгаажаагүй борлуулагчид шимтгэл оноохгүй
     if (buyerId && profile.userId === buyerId) continue; // өөрийгөө урамшуулахгүй
     return { sellerProfileId: profile.id, referralCode: code, affiliateUserId: profile.userId, linkId: link?.id ?? null };
   }

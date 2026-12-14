@@ -97,6 +97,14 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
       .then((b) => {
         if (!alive) return;
         const d = b?.data;
+        if (d && d.approved === false) {
+          setNeedJoin(d.kyc === 'pending'
+            ? 'Таны өргөдөл хянагдаж байна — батлагдмагц холбоосоо авна'
+            : d.kyc === 'rejected'
+              ? 'Өргөдөл буцаагдсан — засаад дахин илгээнэ үү'
+              : 'Эхлээд борлуулагчийн өргөдлөө бөглөнө үү (утас, регистр, данс)');
+          return;
+        }
         if (d?.link) setInfo({ link: d.link, code: d.code, clicks: d.clicks || 0, orders: d.orders || 0, earned: d.earned || 0 });
       })
       .catch(() => {})
@@ -226,7 +234,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
         </div>
         <div className="space-y-3 bg-[var(--esl-bg-card)] p-4">
           <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 text-center">
-            {['Үнэгүй бүртгүүл', 'Холбоосоо хуваалц', 'Шимтгэлээ ав'].map((t, i) => (
+            {['Өргөдөл бөглө', 'Холбоосоо хуваалц', 'Шимтгэлээ ав'].map((t, i) => (
               <li key={t} className="rounded-xl border border-[var(--esl-border)] px-1.5 py-2">
                 <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black text-white" style={{ background: EARN }}>{i + 1}</span>
                 <span className="mt-1 block text-[11px] font-semibold leading-tight text-[var(--esl-text-secondary)]">{t}</span>
@@ -234,7 +242,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
             ))}
           </ol>
           <Link href={joinHref} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white no-underline" style={{ background: EARN }}>
-            <Megaphone size={16} /> Борлуулагч болох — үнэгүй
+            <Megaphone size={16} /> {needJoin ? 'Өргөдлийн төлөв харах' : 'Борлуулагч болох — үнэгүй'}
           </Link>
           <MoneySplit price={price} rate={rate} earn={earn} />
         </div>
