@@ -133,10 +133,12 @@ export async function POST(req: NextRequest) {
   });
   } catch (e) {
     // Алдааг нуулгүй бүртгэж, кодыг нь буцаана (өмнө нь хоосон 500 буцааж шалтгаан харагддаггүй байв)
-    const err = e as { code?: string; meta?: { target?: unknown } };
+    const err = e as { code?: string; name?: string; message?: string; meta?: { target?: unknown } };
     console.error('[orders] create failed', err?.code, err?.meta, e);
+    // Шалтгааны товч (сүүлийн мөр) — нууц мэдээлэлгүй, зөвхөн хүсэлт илгээгчид
+    const reason = String(err?.message || '').trim().split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 240) || null;
     return NextResponse.json(
-      { success: false, error: 'Захиалга үүсгэж чадсангүй. Дахин оролдоно уу.', code: err?.code || null, target: err?.meta?.target ?? null },
+      { success: false, error: 'Захиалга үүсгэж чадсангүй. Дахин оролдоно уу.', code: err?.code || err?.name || null, target: err?.meta?.target ?? null, reason },
       { status: 500 },
     );
   }
