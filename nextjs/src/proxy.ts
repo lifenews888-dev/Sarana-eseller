@@ -203,7 +203,8 @@ export async function proxy(req: NextRequest) {
   if (prodMatch) {
     const slug = prodMatch[1].toLowerCase();
     if (!RESERVED_SUBDOMAINS.has(slug)) {
-      return rewriteToShop(req, slug, pathname);
+      // Дэлгүүрийн вэбсайт: нүүр хуудас → дэлгүүрийн сайт; бусад зам (бараа, сагс, төлбөр) нь ижил апп-аар үйлчилнэ
+      return pathname === '/' ? rewriteToStorefront(req, hostname) : NextResponse.next();
     }
   }
 
@@ -222,14 +223,20 @@ export async function proxy(req: NextRequest) {
 
   // Custom domain: shop.nomin.mn → /shop-sub/_custom/...
   if (!hostname.includes('eseller.mn') && !hostname.includes('localhost')) {
-    const url = req.nextUrl.clone();
-    url.pathname = `/shop-sub/_custom${pathname === '/' ? '' : pathname}`;
-    const res = NextResponse.rewrite(url);
-    res.headers.set('x-custom-domain', hostname);
-    return res;
+    // Өмнө нь /shop-sub/_custom руу явуулдаг байсан ч ийм хуудас байгаагүй тул өөрийн домайн ажилладаггүй байв
+    return pathname === '/' ? rewriteToStorefront(req, hostname) : NextResponse.next();
   }
 
   return NextResponse.next();
+}
+
+/** Дэлгүүрийн хостын нүүрийг /s/_domain руу (хуудас нь хостоор дэлгүүрээ олно) */
+function rewriteToStorefront(req: NextRequest, host: string) {
+  const url = req.nextUrl.clone();
+  url.pathname = '/s/_domain';
+  const reqHeaders = new Headers(req.headers);
+  reqHeaders.set('x-shop-host', host);
+  return NextResponse.rewrite(url, { request: { headers: reqHeaders } });
 }
 
 /** Rewrite to /shop-sub/[slug] — shared by prod + dev */

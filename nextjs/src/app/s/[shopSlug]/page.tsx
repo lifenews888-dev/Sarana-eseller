@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { shopProductWhere } from '@/lib/shop-products';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
@@ -10,8 +11,27 @@ import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/sto
 
 type Props = { params: Promise<{ shopSlug: string }> };
 
+/**
+ * Өөрийн домайн (shop.mn) эсвэл дэд домайн (shop.eseller.mn)-ээр ирсэн хүсэлт proxy-оор "/s/_domain" болж ирнэ.
+ * Хост → баталгаажсан домайн → дэлгүүрийн slug.
+ */
+async function resolveSlug(shopSlug: string): Promise<string | null> {
+  if (shopSlug !== '_domain') return shopSlug;
+  const h = await headers();
+  const host = (h.get('x-shop-host') || h.get('host') || '').toLowerCase().split(':')[0].replace(/^www\./, '');
+  if (!host) return null;
+  const sub = host.match(/^([a-z0-9][a-z0-9-]*)\.eseller\.mn$/);
+  if (sub) return sub[1];
+  const rec = await prisma.shopDomain.findFirst({
+    where: { domain: host, verified: true },
+    select: { shop: { select: { slug: true, storefrontSlug: true } } },
+  }).catch(() => null);
+  return rec?.shop ? (rec.shop.storefrontSlug || rec.shop.slug) : null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { shopSlug } = await params;
+  const shopSlug = await resolveSlug((await params).shopSlug);
+  if (!shopSlug) return { title: 'eseller.mn' };
 
   try {
     const shop = await prisma.shop.findFirst({
@@ -43,7 +63,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ShopProfilePage({ params }: Props) {
-  const { shopSlug } = await params;
+  const shopSlug = await resolveSlug((await params).shopSlug);
+  if (!shopSlug) notFound();
 
   // Find the shop — simplified query to avoid relation issues
   let shop;
