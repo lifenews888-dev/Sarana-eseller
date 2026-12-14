@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { openEscrow } from '@/lib/escrow';
 import { checkPayment, isDemoMode } from '@/lib/payment/qpay';
+import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
 
 // POST /api/quick-order/callback — QPay webhook
 export async function POST(req: NextRequest) {
@@ -53,6 +54,8 @@ export async function POST(req: NextRequest) {
     const amount = (quickOrder.product.salePrice || quickOrder.product.price) * quickOrder.quantity;
     const created = await prisma.order.create({
       data: {
+        trackingCode: newTrackingCode(),
+        orderNumber: await nextOrderNumber(),
         userId: quickOrder.userId,
         shopId: quickOrder.product.shopId || null,
         platformAmount: Math.round(amount * 0.02),

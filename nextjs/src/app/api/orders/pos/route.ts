@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { Prisma } from '@prisma/client';
 import { ok, fail } from '@/lib/api-envelope';
+import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
 
 /**
  * POST /api/orders/pos
@@ -76,6 +77,8 @@ export async function POST(req: NextRequest) {
 
     const order = await prisma.order.create({
       data: {
+        trackingCode: newTrackingCode(),
+        orderNumber: await nextOrderNumber(),
         userId: authUser.id, // POS — seller is the creator
         shopId: shop.id,
         items: normalizedItems as unknown as Prisma.InputJsonValue[],

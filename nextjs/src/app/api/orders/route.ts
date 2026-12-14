@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { resolveReferral } from '@/lib/affiliate-attribution';
 import { getAuthUser, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
 import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
+import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
 
 function normalizeItems(items: unknown): Record<string, unknown>[] {
   return Array.isArray(items)
@@ -108,14 +109,16 @@ export async function POST(req: NextRequest) {
   }
 
   const referral = await resolveReferral(req, user.id, body.referralCode).catch(() => null);
-  const count = await prisma.order.count();
-  const order = await prisma.order.create({
+  let order;
+  try {
+    order = await prisma.order.create({
     data: {
+      trackingCode: newTrackingCode(),
       userId: user.id,
       shopId: priced.shopId,
       couponCode: priced.couponCode,
       loyaltyPointsUsed: priced.loyaltyPoints,
-      orderNumber: `ORD-${String(count + 1).padStart(6, '0')}`,
+      orderNumber: await nextOrderNumber(),
       items: items as unknown as Prisma.InputJsonValue[],
       total,
       status: 'pending',
@@ -128,6 +131,15 @@ export async function POST(req: NextRequest) {
     },
     include: { user: { select: { name: true } } },
   });
+  } catch (e) {
+    // Алдааг нуулгүй бүртгэж, кодыг нь буцаана (өмнө нь хоосон 500 буцааж шалтгаан харагддаггүй байв)
+    const err = e as { code?: string; meta?: { target?: unknown } };
+    console.error('[orders] create failed', err?.code, err?.meta, e);
+    return NextResponse.json(
+      { success: false, error: 'Захиалга үүсгэж чадсангүй. Дахин оролдоно уу.', code: err?.code || null, target: err?.meta?.target ?? null },
+      { status: 500 },
+    );
+  }
 
   return NextResponse.json({ success: true, order: mapOrder(order), data: mapOrder(order) }, { status: 201 });
 }

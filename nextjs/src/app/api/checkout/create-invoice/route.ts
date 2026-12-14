@@ -7,6 +7,7 @@ import { getAuthUser } from '@/lib/api-auth';
 import { resolveReferral } from '@/lib/affiliate-attribution';
 import { notifyUser } from '@/lib/notify';
 import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
+import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
 
 export async function POST(req: NextRequest) {
   try {
@@ -60,11 +61,11 @@ export async function POST(req: NextRequest) {
       if (!hasDirectPayment(shop?.paymentInfo)) {
         return NextResponse.json({ error: 'Энэ дэлгүүр шууд төлбөр хүлээн авах тохиргоо хийгээгүй байна' }, { status: 400 });
       }
-      const count = await prisma.order.count();
       const directOrder = await prisma.order.create({
         data: {
+          trackingCode: newTrackingCode(),
           userId: authUser.id,
-          orderNumber: `ORD-${String(count + 1).padStart(6, '0')}`,
+          orderNumber: await nextOrderNumber(),
           items: normalizedItems,
           total: amount,
           platformAmount: platformFee,
@@ -101,6 +102,8 @@ export async function POST(req: NextRequest) {
     // Create pending order
     const order = await prisma.order.create({
       data: {
+        trackingCode: newTrackingCode(),
+        orderNumber: await nextOrderNumber(),
         userId: authUser.id,
         items: normalizedItems,
         total: amount,
@@ -193,8 +196,9 @@ export async function POST(req: NextRequest) {
       isDemoMode: isDemoMode(),
     });
   } catch (error) {
-    console.error('Checkout error:', error);
-    return NextResponse.json({ error: 'Failed to create invoice' }, { status: 500 });
+    const err = error as { code?: string; meta?: { target?: unknown } };
+    console.error('Checkout error:', err?.code, err?.meta, error);
+    return NextResponse.json({ error: 'Захиалга үүсгэж чадсангүй. Дахин оролдоно уу.', code: err?.code || null, target: err?.meta?.target ?? null }, { status: 500 });
   }
 }
 

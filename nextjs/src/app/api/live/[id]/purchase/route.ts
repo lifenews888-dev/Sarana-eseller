@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, json, errorJson } from '@/lib/api-auth';
 import { getSafeImageList } from '@/lib/image-url';
+import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
 
 // POST /api/live/[id]/purchase — buy a live product
 export async function POST(
@@ -49,6 +50,8 @@ export async function POST(
     const [order] = await prisma.$transaction([
       prisma.order.create({
         data: {
+          trackingCode: newTrackingCode(),
+          orderNumber: await nextOrderNumber(),
           userId: user.id,
           shopId: stream.shopId,
           total,
