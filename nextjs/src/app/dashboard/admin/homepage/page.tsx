@@ -5,6 +5,7 @@ import {
   Save, Plus, Trash2, Edit3, Eye, EyeOff, Upload, GripVertical,
   Home, X, Search, Loader2, Video, Image as ImageIcon, ChevronUp, ChevronDown,
 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 type SearchProduct = { id: string; name: string; images?: string[]; price?: number; salePrice?: number };
 type SearchShop = { id: string; name: string; logo?: string | null };
@@ -233,7 +234,7 @@ function HeroTab({ banners, onRefresh, onEdit, onAdd }: {
   onAdd: () => void;
 }) {
   const deleteBanner = async (id: string) => {
-    if (!confirm('Устгах уу?')) return;
+    if (!await confirmDialog('Устгах уу?')) return;
     await api(`/api/admin/homepage/hero/${id}`, { method: 'DELETE' });
     onRefresh();
   };

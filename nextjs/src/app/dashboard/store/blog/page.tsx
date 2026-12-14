@@ -5,6 +5,7 @@ import { useToast } from '@/components/shared/Toast';
 import { timeAgo } from '@/lib/utils';
 import StatCard from '@/components/dashboard/StatCard';
 import { FileText, CheckCircle, Eye, Pencil, Trash2 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface BlogPost {
   id: string;
@@ -96,8 +97,8 @@ export default function BlogPage() {
     toast.show('Нийтлэлийн төлөв шинэчлэгдлээ', 'ok');
   }
 
-  function handleDelete(id: string) {
-    if (!confirm('Устгахдаа итгэлтэй байна уу?')) return;
+  async function handleDelete(id: string) {
+    if (!await confirmDialog('Устгахдаа итгэлтэй байна уу?')) return;
     setPosts((prev) => prev.filter((p) => p.id !== id));
     toast.show('Нийтлэл устгагдлаа', 'ok');
   }

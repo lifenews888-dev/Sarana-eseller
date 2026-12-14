@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Users, Plus, Trash2, Mail, Shield, Loader2, X, Clock } from 'lucide-react';
 import { ROLE_LABELS } from '@/lib/enterprise-permissions';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 function authHeaders(): Record<string, string> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
@@ -73,7 +74,7 @@ export default function TeamPage() {
   };
 
   const removeMember = async (memberId: string) => {
-    if (!confirm('Ажилтныг хасах уу?')) return;
+    if (!await confirmDialog('Ажилтныг хасах уу?')) return;
     await fetch('/api/enterprise/invite', {
       method: 'DELETE',
       headers: { ...authHeaders(), 'Content-Type': 'application/json' },

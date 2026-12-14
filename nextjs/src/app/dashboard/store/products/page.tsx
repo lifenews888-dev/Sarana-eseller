@@ -19,6 +19,7 @@ import {
 import CategorySelector from '@/components/shared/CategorySelector';
 import { MediaUploader } from '@/components/shared/MediaUploader';
 import TryOnEditor from '@/components/seller/TryOnEditor';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 /* ═══ Types ═══ */
 interface ProductForm {
@@ -144,7 +145,7 @@ export default function ProductsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Устгах уу?')) return;
+    if (!await confirmDialog('Устгах уу?')) return;
     try {
       await ProductsAPI.delete(id);
     } catch (err) {

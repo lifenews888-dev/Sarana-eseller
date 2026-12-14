@@ -6,6 +6,7 @@ import {
   AlertTriangle, Users, TrendingUp, Package, MapPin, Eye, ExternalLink,
   MoreHorizontal, Filter, Download, Plus,
 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface ShopRow {
   id: string;
@@ -101,7 +102,7 @@ export default function AdminShopsPage() {
   };
 
   const toggleBlock = async (shopId: string, blocked: boolean) => {
-    if (blocked && !confirm('Энэ дэлгүүрийг блоклох уу?')) return;
+    if (blocked && !await confirmDialog('Энэ дэлгүүрийг блоклох уу?')) return;
     const token = localStorage.getItem('token');
     await fetch(`/api/admin/shops/${shopId}/block`, {
       method: 'PATCH',

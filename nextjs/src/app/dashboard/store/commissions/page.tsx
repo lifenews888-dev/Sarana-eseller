@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Loader2, DollarSign, Clock, Users, Inbox } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface Commission {
   id: string;
@@ -57,7 +58,7 @@ export default function StoreCommissionsPage() {
   const [payError, setPayError] = useState('');
 
   const markPaid = async (c: Commission) => {
-    if (!window.confirm(`${c.sellerName}-д ${fmt(c.commissionAmount)} комиссыг шилжүүлсэн үү?`)) return;
+    if (!await confirmDialog(`${c.sellerName}-д ${fmt(c.commissionAmount)} комиссыг шилжүүлсэн үү?`)) return;
     setPayingId(c.id); setPayError('');
     try {
       const res = await fetch('/api/store/commissions', {

@@ -5,6 +5,7 @@ import {
   MessageSquare, Mail, Bell, Radio, Zap, CalendarDays,
   BarChart3, Send, MailOpen, ShoppingBag,
 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 /* ───────────────────────── types ───────────────────────── */
 
@@ -214,8 +215,8 @@ export default function CampaignsPage() {
     setForm({ ...defaultForm });
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Энэ кампанийг устгах уу?')) {
+  const handleDelete = async (id: string) => {
+    if (await confirmDialog('Энэ кампанийг устгах уу?')) {
       setCampaigns((prev) => prev.filter((c) => c.id !== id));
     }
   };

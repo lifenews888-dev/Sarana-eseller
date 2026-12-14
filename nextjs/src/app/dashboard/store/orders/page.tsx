@@ -17,6 +17,7 @@ import {
   CheckCircle, ChefHat, Truck, MessageCircle, Landmark, XCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 type OrderFilter = 'all' | 'pending' | 'confirmed' | 'preparing' | 'ready' | 'delivering' | 'delivered' | 'cancelled';
 
@@ -113,7 +114,7 @@ export default function OrdersPage() {
     const target = orders.find((o) => o._id === orderId);
     // Шууд төлбөрийн захиалгыг "баталгаажсан" болгох нь төлбөр хүлээн авсныг баталгаажуулах
     if (target?.paymentMethod === 'direct' && target.status === 'pending' && newStatus === 'confirmed') {
-      if (!window.confirm('Төлбөр таны дансанд орсныг шалгасан уу? Баталгаажуулбал захиалга баталгаажна.')) return;
+      if (!await confirmDialog('Төлбөр таны дансанд орсныг шалгасан уу? Баталгаажуулбал захиалга баталгаажна.')) return;
       return handlePaymentAction(orderId, 'confirm_received');
     }
     try {
@@ -384,8 +385,8 @@ export default function OrdersPage() {
                       </p>
                       <div className="flex gap-2">
                         <button
-                          onClick={() => {
-                            if (window.confirm('Төлбөр таны дансанд орсныг шалгасан уу?')) void handlePaymentAction(selectedOrder._id, 'confirm_received');
+                          onClick={async () => {
+                            if (await confirmDialog('Төлбөр таны дансанд орсныг шалгасан уу?')) void handlePaymentAction(selectedOrder._id, 'confirm_received');
                           }}
                           className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-green-600 py-2.5 text-sm font-semibold text-white"
                         >
