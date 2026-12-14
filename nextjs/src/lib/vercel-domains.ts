@@ -54,3 +54,25 @@ export async function projectDomainReady(domain: string): Promise<boolean | null
   if (!d.ok) return false;
   return d.body.verified === true && conf.body.misconfigured === false;
 }
+
+const SUB_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * Дэлгүүрийн "slug.eseller.mn" дэд хаягийг Vercel төсөлд нэмнэ.
+ * *.eseller.mn DNS аль хэдийн Vercel рүү заасан тул нэрийн сервер солих шаардлагагүй — дэд хаяг бүрийг тусад нь нэмэхэд SSL автоматаар гарна.
+ * Буцаах: true = ажиллаж байна, false = нэмэгдсэн, SSL бэлтгэгдэж байна, null = Vercel тохируулаагүй эсвэл slug тохиромжгүй.
+ */
+export async function ensureShopSubdomain(slug: string | null | undefined): Promise<boolean | null> {
+  const s = String(slug || '').toLowerCase();
+  if (!cfg() || !SUB_RE.test(s)) return null;
+  const host = `${s}.eseller.mn`;
+  try {
+    if (await projectDomainReady(host)) return true;
+    const added = await addProjectDomain(host);
+    if (!added.ok) { console.error('[subdomain] add', host, added.error); return false; }
+    return (await projectDomainReady(host)) === true;
+  } catch (e) {
+    console.error('[subdomain]', host, e);
+    return false;
+  }
+}
