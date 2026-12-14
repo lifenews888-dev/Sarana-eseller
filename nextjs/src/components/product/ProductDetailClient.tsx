@@ -767,7 +767,8 @@ function ProductAbout({ product }: { product: DetailProduct }) {
   const meta = (product as { metadata?: unknown }).metadata;
   const raw = meta && typeof meta === 'object' ? (meta as { specs?: unknown }).specs : null;
   const hasSpecs = Array.isArray(raw) && raw.some((x) => x && typeof x === 'object' && String((x as { value?: unknown }).value || '').trim());
-  if (!text && !hasSpecs) return null;
+  // Богино тайлбар дээд хэсэгт бүтнээрээ харагдсан тул доор давтахгүй
+  if (!hasSpecs && text.length <= 180) return null;
   return (
     <section className="mt-10 grid gap-6 border-t border-[var(--esl-border)] pt-8 sm:mt-12 lg:grid-cols-[1.4fr_1fr]">
       <div>
