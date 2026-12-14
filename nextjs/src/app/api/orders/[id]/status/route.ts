@@ -96,6 +96,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       select: {
         id: true, orderNumber: true, status: true, statusHistory: true, estimatedMinutes: true,
         total: true, createdAt: true, items: true, paymentMethod: true, userId: true, shopId: true,
+        deliveryDueAt: true, deliveredAt: true, escrowStatus: true, refundReason: true,
       },
     });
     if (!order) return errorJson('Захиалга олдсонгүй', 404);
@@ -111,9 +112,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         full = Boolean(shop);
       }
     }
-    const { userId: _u, shopId: _s, items, total, paymentMethod, ...pub } = order;
-    void _u; void _s;
-    return json(full ? { ...pub, items, total, paymentMethod } : pub);
+    const { userId: _u, shopId: _s, items, total, paymentMethod, escrowStatus, refundReason, ...pub } = order;
+    void _s;
+    return json(full ? { ...pub, items, total, paymentMethod, escrowStatus, refundReason, isBuyer: viewer?.id === _u } : pub);
   } catch {
     return errorJson('Алдаа');
   }

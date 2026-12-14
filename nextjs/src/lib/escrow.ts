@@ -117,6 +117,11 @@ export async function ensureEscrow(orderId: string) {
 
 /** Хүргэгдсэн: 72 цагийн дараа автоматаар дэлгүүрт шилжинэ. */
 export async function markDelivered(orderId: string, opts: { notifyBuyer?: boolean } = {}): Promise<void> {
+  // Хүргэгдсэн огноо — дэлгүүрийн "хугацаандаа хүргэсэн" үнэлгээнд (нэг удаа)
+  await prisma.order.updateMany({
+    where: { id: orderId, OR: [{ deliveredAt: null }, { deliveredAt: { isSet: false } }] },
+    data: { deliveredAt: new Date() },
+  }).catch(() => null);
   const escrow = await ensureEscrow(orderId);
   if (!escrow) return;
   if (escrow.status !== 'HOLDING') return;

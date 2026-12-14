@@ -7,6 +7,7 @@ import { cn, formatPrice } from '@/lib/utils';
 import EsellerLogo from '@/components/shared/EsellerLogo';
 import { Package, Check, Clock, Truck, ChefHat, ShoppingBag, X, RefreshCw } from 'lucide-react';
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
+import DeliveryPromise from '@/components/checkout/DeliveryPromise';
 
 const STEPS = [
   { key: 'pending', label: 'Захиалга өгсөн', icon: ShoppingBag },
@@ -27,6 +28,11 @@ interface OrderData {
   paymentMethod?: string | null;
   items?: { name?: string; price?: number; quantity?: number; image?: string }[];
   createdAt: string;
+  deliveryDueAt?: string | null;
+  deliveredAt?: string | null;
+  escrowStatus?: string | null;
+  refundReason?: string | null;
+  isBuyer?: boolean;
 }
 
 export default function OrderTrackingPage() {
@@ -55,21 +61,6 @@ export default function OrderTrackingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
-  // Demo fallback
-  useEffect(() => {
-    if (!loading && !order) {
-      setOrder({
-        id: orderId, orderNumber: 'ORD-2604-001234', status: 'preparing',
-        statusHistory: [
-          { status: 'pending', timestamp: '2026-04-03T10:00:00Z' },
-          { status: 'confirmed', timestamp: '2026-04-03T10:05:00Z', note: 'Баталгаажлаа' },
-          { status: 'preparing', timestamp: '2026-04-03T10:10:00Z', note: 'Бэлтгэж эхэллээ' },
-        ],
-        estimatedMinutes: 25, total: 45000, createdAt: '2026-04-03T10:00:00Z',
-      });
-    }
-  }, [loading, order, orderId]);
-
   const isCancelled = order?.status === 'cancelled';
   const currentStepIdx = STEPS.findIndex((s) => s.key === order?.status);
 
@@ -94,6 +85,9 @@ export default function OrderTrackingPage() {
           <div className="space-y-6">
             {/* Шууд төлбөр хүлээгдэж буй бол дэлгүүрийн данс, QR */}
             {order.status === 'pending' && order.paymentMethod === 'direct' && <DirectPaymentPanel orderId={order.id} />}
+
+            {/* Дэлгүүрийн амласан хүргэлтийн хугацаа — хэтэрвэл худалдан авагч цуцалж мөнгөө буцааж авна */}
+            <DeliveryPromise order={order} onChanged={fetchOrder} />
 
             {/* Header */}
             <div className="text-center">

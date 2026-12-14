@@ -316,6 +316,8 @@ model Order {
   refundReason  String?
   refundedAt    DateTime?
   stockAppliedAt DateTime? // Төлбөр баталгаажихад барааны үлдэгдэл хасагдсан огноо (цуцлахад буцаана)
+  deliveryDueAt  DateTime? // Дэлгүүрийн амласан хүргэлтийн эцсийн хугацаа (төлбөр баталгаажих үед тооцно)
+  deliveredAt    DateTime? // Хүргэгдсэн огноо (хугацаандаа хүргэсэн эсэхийг тооцоход)
   refundedById  String?  @db.ObjectId
 
   createdAt        DateTime         @default(now())
@@ -388,6 +390,12 @@ model Shop {
   isBlocked    Boolean  @default(false)
   blockReason  String?
   isDemo       Boolean  @default(false)
+
+  // Итгэлийн шаардлага — борлуулагчдад бараа нээхэд заавал
+  deliveryDaysUB     Int?    // Улаанбаатарт хэдэн хоногт хүргэх (амлалт)
+  deliveryDaysAimag  Int?    // Орон нутагт хэдэн хоногт
+  registrationNumber String? // Компанийн / иргэний регистр
+  registrationDocUrl String? // Улсын бүртгэлийн гэрчилгээ / үнэмлэхний зураг
 
   // Seller/Affiliate permissions
   allowSellers     Boolean @default(false)

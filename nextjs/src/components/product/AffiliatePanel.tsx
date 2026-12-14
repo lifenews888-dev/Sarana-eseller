@@ -20,6 +20,8 @@ interface AffiliatePanelProps {
   /** Барааг оруулсан хэрэглэгч (эзэн өөрийн бараан дээр тохиргооны мэдээлэл харна) */
   ownerUserId?: string | null;
   image?: string;
+  /** Эзэнд: бараа нээлттэй эсэх, шимтгэл, дэлгүүр итгэлийн шаардлага хангасан эсэх */
+  setup?: { open: boolean; rate: number; shopReady: boolean };
 }
 
 const EARN = '#16a34a';
@@ -73,7 +75,7 @@ function authHeaders(json = false): HeadersInit {
  *  - Борлуулагч: өөрийн холбоос, бодит товшилт/захиалга/орлого, хуулах, хуваалцах, зураг, AI пост.
  *  - Барааны эзэн: борлуулагчдад нээсэн эсэх, шимтгэлээ харж засах.
  */
-export default function AffiliatePanel({ productId, productName, price, rate, ownerUserId, image }: AffiliatePanelProps) {
+export default function AffiliatePanel({ productId, productName, price, rate, ownerUserId, image, setup }: AffiliatePanelProps) {
   const { user, isLoggedIn } = useAuth();
   const toast = useToast();
   const userId = (user as { id?: string; _id?: string } | null)?.id || (user as { _id?: string } | null)?._id || null;
@@ -193,23 +195,36 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
 
   // ── Барааны эзэн ───────────────────────────────────────────
   if (isOwner) {
+    const ownRate = setup?.rate || rate || 0;
+    const ownEarn = Math.round((price * ownRate) / 100);
     return (
       <div className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4">
         <p className="m-0 flex items-center gap-2 text-sm font-bold text-[var(--esl-text-primary)]">
           <Megaphone size={16} style={{ color: EARN }} /> Борлуулагчид
         </p>
-        {rate ? (
+        {setup && !setup.shopReady ? (
           <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--esl-text-secondary)]">
-            Энэ бараа борлуулагчдад <b className="text-[var(--esl-text-primary)]">{rate}%</b> шимтгэлээр нээлттэй — нэг ширхэг заруулахад борлуулагч <b style={{ color: EARN }}>{formatPrice(earn)}</b> авна.
+            Таны дэлгүүр итгэлийн шаардлагаа (байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул бараа тань борлуулагчдад <b className="text-[var(--esl-text-primary)]">харагдахгүй</b> байна.
+          </p>
+        ) : setup?.open || rate ? (
+          <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--esl-text-secondary)]">
+            Энэ бараа борлуулагчдад <b className="text-[var(--esl-text-primary)]">{ownRate}%</b> шимтгэлээр нээлттэй — нэг ширхэг заруулахад борлуулагч <b style={{ color: EARN }}>{formatPrice(ownEarn)}</b> авна.
           </p>
         ) : (
           <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--esl-text-secondary)]">
             Борлуулагчдад нээвэл олон хүн өөрийн Facebook, чатаар таны барааг зарж өгнө. Шимтгэлийг зөвхөн зарагдсан үед төлнө.
           </p>
         )}
-        <Link href="/dashboard/store/products" className="mt-3 inline-flex h-9 items-center rounded-xl border border-[var(--esl-border)] px-3.5 text-sm font-semibold text-[var(--esl-text-primary)] no-underline hover:border-[var(--esl-text-muted)]">
-          {rate ? 'Шимтгэл өөрчлөх' : 'Борлуулагчдад нээх'}
-        </Link>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {setup && !setup.shopReady && (
+            <Link href="/dashboard/store/trust" className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-white no-underline" style={{ background: EARN }}>
+              Шаардлагаа хангах
+            </Link>
+          )}
+          <Link href="/dashboard/store/products" className="inline-flex h-9 items-center rounded-xl border border-[var(--esl-border)] px-3.5 text-sm font-semibold text-[var(--esl-text-primary)] no-underline hover:border-[var(--esl-text-muted)]">
+            {setup?.open || rate ? 'Шимтгэл өөрчлөх' : 'Борлуулагчдад нээх'}
+          </Link>
+        </div>
       </div>
     );
   }

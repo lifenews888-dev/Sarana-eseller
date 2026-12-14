@@ -26,6 +26,7 @@ const SAMBAR_PRODUCT: SidebarSection = {
     { href: '/dashboard/store/chat', icon: '💬', label: 'Чат' },
     { href: '/dashboard/store/reviews', icon: '⭐', label: 'Сэтгэгдэл' },
     { href: '/dashboard/store/promo-codes', icon: '🏷️', label: 'Промо код' },
+    { href: '/dashboard/store/trust', icon: '🛡️', label: 'Итгэлийн шаардлага', isNew: true },
     { href: '/dashboard/store/settings', icon: '⚙️', label: 'Тохиргоо' },
   ],
 };
@@ -38,6 +39,7 @@ const SAMBAR_SERVICE: SidebarSection = {
     { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө & комисс', isNew: true },
     { href: '/dashboard/store/chat', icon: '💬', label: 'Чат' },
     { href: '/dashboard/store/reviews', icon: '⭐', label: 'Сэтгэгдэл' },
+    { href: '/dashboard/store/trust', icon: '🛡️', label: 'Итгэлийн шаардлага', isNew: true },
     { href: '/dashboard/store/settings', icon: '⚙️', label: 'Тохиргоо' },
   ],
 };

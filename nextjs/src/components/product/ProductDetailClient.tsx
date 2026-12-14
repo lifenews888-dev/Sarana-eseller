@@ -3,14 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowLeft, Star, Truck, Clock, Phone, MapPin,
-  Calendar, Fuel, Gauge, Settings2, Building2,
-  Download, FileText, HardDrive, Timer,
-  ChevronDown, ChevronUp, Package, MessageCircle,
-  Ruler, BedDouble, Building, MapPinned, ShoppingCart,
-  ShieldCheck, Check,
-} from 'lucide-react';
+import { ArrowLeft, Star, Truck, Clock, Phone, MapPin, Calendar, Fuel, Gauge, Settings2, Building2, Download, FileText, HardDrive, Timer, ChevronDown, ChevronUp, Package, MessageCircle, Ruler, BedDouble, Building, MapPinned, ShoppingCart, ShieldCheck, Check } from 'lucide-react';
 import type { Product } from '@/lib/api';
 import { formatPrice, discountPercent, cn, getEffectiveUnitPrice } from '@/lib/utils';
 import { isValidPublicImageUrl } from '@/lib/image-url';
@@ -54,7 +47,12 @@ export type DetailProduct = Product & {
     phone?: string | null;
     shops?: { id: string; name?: string }[];
   } | null;
-  sellerShop?: { slug: string; name: string; logo: string | null; productCount: number; joinedAt: string; verified: boolean } | null;
+  sellerShop?: {
+    slug: string; name: string; logo: string | null; productCount: number; joinedAt: string; verified: boolean;
+    deliveryDaysUB?: number | null; deliveryDaysAimag?: number | null;
+    reliability?: { orders: number; onTimePct: number | null; lateCancelled: number; cancelledPct: number | null } | null;
+  } | null;
+  affiliateSetup?: { open: boolean; rate: number; shopReady: boolean };
   purchase?: { escrow: boolean; direct: boolean };
 };
 
@@ -317,6 +315,7 @@ export default function ProductDetailClient({ product, relatedProducts = [], rel
                 price={price}
                 rate={product.affiliateCommission || undefined}
                 ownerUserId={(product as { userId?: string | null }).userId || product.user?._id || null}
+                setup={product.affiliateSetup}
                 image={media.find((m) => m.type === 'IMAGE')?.url}
               />
             )}
@@ -583,6 +582,13 @@ function SellerCard({
           <p className="text-xs text-[var(--esl-text-muted)]">
             {shop.productCount} бараа{Number.isFinite(year) ? ` · ${year} оноос` : ''}
           </p>
+          {shop.reliability && (
+            <p className="m-0 mt-0.5 text-xs font-semibold" style={{ color: shop.reliability.onTimePct === null ? 'var(--esl-text-muted)' : shop.reliability.onTimePct >= 90 ? '#16a34a' : shop.reliability.onTimePct >= 70 ? '#f59e0b' : '#ef4444' }}>
+              {shop.reliability.onTimePct === null
+                ? 'Шинэ дэлгүүр — хүргэлтийн үнэлгээ хуримтлагдаж байна'
+                : `Хугацаандаа хүргэсэн ${shop.reliability.onTimePct}% · ${shop.reliability.orders} захиалга`}
+            </p>
+          )}
         </div>
         <span className="shrink-0 rounded-lg border border-[var(--esl-border)] px-3 py-1.5 text-xs font-semibold text-[var(--esl-text-primary)] group-hover:border-[#E8242C]/50">
           Дэлгүүр үзэх
@@ -770,6 +776,18 @@ function PurchaseFacts({ product, price, accent }: { product: DetailProduct; pri
         : `${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш захиалгад үнэгүй`,
     },
   ];
+  // Дэлгүүрийн амласан хүргэлтийн хугацаа — хэтрүүлбэл худалдан авагч мөнгөө буцааж авна
+  const ub = product.sellerShop?.deliveryDaysUB;
+  const aimag = product.sellerShop?.deliveryDaysAimag;
+  if (ub) {
+    facts.unshift({
+      icon: <Clock size={18} />,
+      title: `Улаанбаатарт ${ub} хоногт хүргэнэ${aimag ? ` · орон нутагт ${aimag} хоногт` : ''}`,
+      text: product.purchase?.escrow
+        ? 'Төлбөр орсноос хойш энэ хугацаанд хүргэгдээгүй бол захиалгаа цуцалж мөнгөө буцааж авна'
+        : 'Дэлгүүрийн амласан хугацаа',
+    });
+  }
   if (product.purchase?.escrow) {
     facts.push({ icon: <ShieldCheck size={18} />, title: 'Аюулгүй төлбөр', text: 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана' });
     facts.push({ icon: <Package size={18} />, title: 'Буцаалт', text: 'Хүлээн авснаас хойш 72 цагийн дотор буцаалт хүсэх боломжтой' });

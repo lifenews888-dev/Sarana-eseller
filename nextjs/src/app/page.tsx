@@ -18,6 +18,7 @@ import FeaturedShops from '@/components/home/FeaturedShops';
 import HomeNewProducts from '@/components/home/HomeNewProducts';
 import HomeEarnSection from '@/components/home/HomeEarnSection';
 import { getEarnCatalog } from '@/lib/earn-catalog';
+import { affiliateOpenRate, affiliateReadyShopIds } from '@/lib/shop-trust';
 import { getCategoryCounts, type CategoryCount } from '@/lib/category-counts';
 import { getSafeImageList } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
@@ -98,6 +99,7 @@ async function getHomeData() {
       take: 20,
       include: { shop: { select: { name: true } } },
     }).catch(() => []);
+    const readyShops = await affiliateReadyShopIds(newRows.map((p) => p.shopId));
     const newProducts = newRows
       .filter(isSellableProduct)
       .map((p) => normalizePublicPricing(p))
@@ -106,7 +108,7 @@ async function getHomeData() {
       .map((p) => JSON.parse(JSON.stringify({
         _id: p.id, id: p.id, name: p.name, price: p.price, salePrice: p.salePrice, images: getSafeImageList(p.images),
         stock: p.stock, rating: p.rating, reviewCount: p.reviewCount, createdAt: p.createdAt,
-        allowAffiliate: p.allowAffiliate, affiliateCommission: p.allowAffiliate ? p.affiliateCommission : 0,
+        affiliateOpen: affiliateOpenRate(p, readyShops) !== undefined, affiliateCommission: affiliateOpenRate(p, readyShops) ?? 0,
         store: { name: (p as { shop?: { name?: string } | null }).shop?.name || '' },
       })) as Product);
 

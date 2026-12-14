@@ -1,3 +1,4 @@
+import { affiliateOpenRate, affiliateReadyShopIds } from '@/lib/shop-trust';
 import { prisma } from '@/lib/prisma';
 import { getSafeImageList } from '@/lib/image-url';
 import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
@@ -9,7 +10,9 @@ export async function getMarketplaceItems(take = 60) {
     take,
     orderBy: { createdAt: 'desc' },
   });
-  return filterPublicLaunchProducts(products).map((p) => ({
+  const visible = filterPublicLaunchProducts(products);
+  const ready = await affiliateReadyShopIds(visible.map((p) => p.shopId));
+  return visible.map((p) => ({
     _id: p.id,
     id: p.id,
     type: 'product',
@@ -26,6 +29,9 @@ export async function getMarketplaceItems(take = 60) {
     reviewCount: p.reviewCount,
     isActive: p.isActive,
     createdAt: p.createdAt?.toISOString(),
+    // Борлуулагчдад нээлттэй (дэлгүүр итгэлийн шаардлага хангасан) бол шимтгэлийн хувь
+    affiliateOpen: affiliateOpenRate(p, ready) !== undefined,
+    affiliateCommission: affiliateOpenRate(p, ready),
   }));
 }
 

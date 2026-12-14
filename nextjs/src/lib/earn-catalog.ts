@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { affiliateOpenRate, affiliateReadyShopIds } from '@/lib/shop-trust';
 import { getSafeImageList } from '@/lib/image-url';
 import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
 
@@ -16,6 +17,7 @@ export type EarnProduct = {
   category?: string | null;
   createdAt?: string;
   allowAffiliate: true;
+  affiliateOpen: true;
   affiliateCommission: number;
   earn: number;
   store?: { name: string };
@@ -38,7 +40,9 @@ export async function getEarnCatalog(limit = 60): Promise<EarnSummary> {
     orderBy: { createdAt: 'desc' },
     take: 400,
   });
-  const visible = filterPublicLaunchProducts(rows);
+  const ready = await affiliateReadyShopIds(rows.map((p) => p.shopId));
+  // Зөвхөн итгэлийн шаардлага хангасан дэлгүүрийн бараа
+  const visible = filterPublicLaunchProducts(rows).filter((p) => affiliateOpenRate(p, ready) !== undefined);
   const shopIds = [...new Set(visible.map((p) => p.shopId).filter((v): v is string => Boolean(v)))];
   const shops = shopIds.length
     ? await prisma.shop.findMany({ where: { id: { in: shopIds }, isBlocked: { not: true } }, select: { id: true, name: true } })
@@ -60,6 +64,7 @@ export async function getEarnCatalog(limit = 60): Promise<EarnSummary> {
       category: p.category,
       createdAt: p.createdAt.toISOString(),
       allowAffiliate: true as const,
+      affiliateOpen: true as const,
       affiliateCommission: rate,
       earn: Math.round((price * rate) / 100),
       store: name ? { name } : undefined,

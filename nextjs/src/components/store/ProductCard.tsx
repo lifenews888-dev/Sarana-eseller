@@ -73,7 +73,8 @@ export default function ProductCard({
   // Дэлгүүр энэ барааг борлуулагчдад нээсэн бол нэг борлуулалтаас олох шимтгэл — хүн бүрт ил тод.
   // Дэлгүүрийн өөрийн вэбсайт дээр харуулахгүй (тэнд зөвхөн худалдан авагч).
   const shopSite = useShopSite();
-  const affRate = (p as Product & { allowAffiliate?: boolean }).allowAffiliate ? Math.min(Number(p.affiliateCommission) || 0, 50) : 0;
+  // affiliateOpen — сервер тооцоолсон: бараа нээлттэй, шимтгэлтэй, дэлгүүр итгэлийн шаардлага хангасан
+  const affRate = (p as Product & { affiliateOpen?: boolean }).affiliateOpen ? Math.min(Number(p.affiliateCommission) || 0, 50) : 0;
   const earn = !shopSite && affRate > 0 ? Math.round((px * affRate) / 100) : 0;
 
   const quickAdd = () => {

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth } from '@/lib/api-auth';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
+import { affiliateReadyShopIds } from '@/lib/shop-trust';
 import { isApprovedAffiliate, kycStatusOf } from '@/lib/affiliate-kyc';
 
 function generateCode(): string {
@@ -25,6 +26,9 @@ export async function POST(req: NextRequest) {
     if (!product) return errorJson('Бараа олдсонгүй', 404);
     if (!product.allowAffiliate) {
       return errorJson('Энэ барааг борлуулагчаар борлуулах эрх нээгдээгүй байна', 403);
+    }
+    if (!product.shopId || !(await affiliateReadyShopIds([product.shopId])).has(product.shopId)) {
+      return errorJson('Энэ дэлгүүр итгэлийн шаардлагаа (байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул борлуулагчдад нээгдээгүй байна', 403);
     }
 
     const [dbUser, sellerProfile, ownedShop] = await Promise.all([
