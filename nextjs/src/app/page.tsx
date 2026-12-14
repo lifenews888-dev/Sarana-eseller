@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { isPublicShopName, isSellableProduct, normalizePublicPricing, publicProductWhere } from '@/lib/product-visibility';
 import { getEffectiveUnitPrice } from '@/lib/utils';
-import { categoryLabel, categoryPathInfo, normalizeMarketplaceCategory } from '@/lib/marketplaceCategories';
+import { categoryLabel } from '@/lib/marketplaceCategories';
 
 // Нүүр хуудсыг build үед нэг удаа үүсгээд орхихгүй — 60 секунд тутамд шинэ бараа/зарыг татна.
 export const revalidate = 60;
@@ -16,6 +16,7 @@ import FeedPreview from '@/components/home/FeedPreview';
 import PromoSection from '@/components/home/PromoSection';
 import FeaturedShops from '@/components/home/FeaturedShops';
 import HomeNewProducts from '@/components/home/HomeNewProducts';
+import { getCategoryCounts, type CategoryCount } from '@/lib/category-counts';
 import { getSafeImageList } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
 import GoldPromoBanner from '@/components/home/GoldPromoBanner';
@@ -106,20 +107,11 @@ async function getHomeData() {
         store: { name: (p as { shop?: { name?: string } | null }).shop?.name || '' },
       })) as Product);
 
-    // Бараа/зартай үндсэн ангиллууд — нүүрний ангилал, хайлтын товчинд зөвхөн эдгээрийг онцолно
-    const [productCats, feedCats] = await Promise.all([
-      prisma.product.groupBy({ by: ['category'], where: publicProductWhere(), _count: { _all: true } }).catch(() => []),
-      prisma.feedItem.groupBy({ by: ['category'], where: { status: 'active' }, _count: { _all: true } }).catch(() => []),
-    ]);
-    const activeCategoryCounts = new Map<string, number>();
-    for (const row of [...productCats, ...feedCats]) {
-      const raw = row.category;
-      if (!raw) continue;
-      const root = categoryPathInfo(raw)?.rootKey || normalizeMarketplaceCategory(raw);
-      if (!root || root === 'adult') continue;
-      activeCategoryCounts.set(root, (activeCategoryCounts.get(root) || 0) + row._count._all);
-    }
-    const activeCategoryKeys = [...activeCategoryCounts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    // Бараа/зартай үндсэн ангиллууд (бараа, зарыг тусад нь тоолно — дүрс хаашаа хөтлөхийг шийднэ)
+    const categoryCounts = await getCategoryCounts().catch(() => ({} as Record<string, CategoryCount>));
+    const activeCategoryKeys = Object.entries(categoryCounts)
+      .sort((x, y) => (y[1].products + y[1].listings) - (x[1].products + x[1].listings))
+      .map(([k]) => k);
 
     // Map feedItems
     const mappedPosts = feedPosts.map((p) => ({
@@ -274,12 +266,13 @@ async function getHomeData() {
       featuredShopsMapped,
       stats,
       newProducts,
+      categoryCounts,
     };
   } catch {
     return {
       feedPosts: [], entities: [], products: [],
       heroBanners: [], activeCategoryKeys: [] as string[], sections: [], sectionMap: new Map(),
-      featuredProducts: [], featuredShopsMapped: [], stats: null, newProducts: [] as Product[],
+      featuredProducts: [], featuredShopsMapped: [], stats: null, newProducts: [] as Product[], categoryCounts: {} as Record<string, CategoryCount>,
     };
   }
 }
@@ -288,7 +281,7 @@ export default async function HomePage() {
   const {
     feedPosts, entities, products,
     heroBanners, activeCategoryKeys, sections, sectionMap,
-    featuredProducts, featuredShopsMapped, stats, newProducts,
+    featuredProducts, featuredShopsMapped, stats, newProducts, categoryCounts,
   } = await getHomeData();
   const hasDatabaseConfig = Boolean(process.env.DATABASE_URL);
 
@@ -306,7 +299,7 @@ export default async function HomePage() {
         return <HeroVideoSlider key="hero" banners={heroBanners} />;
       case 'categories':
         // Ангиллын дараа шууд бодит бараа
-        return [<CategoryIcons key="categories" activeKeys={activeCategoryKeys} />, <HomeNewProducts key="new_products" products={newProducts} />];
+        return [<CategoryIcons key="categories" activeKeys={activeCategoryKeys} counts={categoryCounts} />, <HomeNewProducts key="new_products" products={newProducts} />];
       case 'featured_products':
         return featuredProducts.length > 0
           ? <PromoSection key="featured_products" products={featuredProducts} title="Онцлох бараа" />
@@ -350,7 +343,7 @@ export default async function HomePage() {
             <HeroSearch activeKeys={activeCategoryKeys} />
             <TrustBadges />
             {hasDatabaseConfig ? <LiveSection /> : null}
-            <CategoryIcons activeKeys={activeCategoryKeys} />
+            <CategoryIcons activeKeys={activeCategoryKeys} counts={categoryCounts} />
             <HomeNewProducts products={newProducts} />
             <SocialFeedSection />
             <FeedPreview posts={feedPosts} />

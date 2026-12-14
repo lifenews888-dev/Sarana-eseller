@@ -50,12 +50,14 @@ interface ProductGridProps {
   availableCategoryKeys?: string[];
   /** "Бүх ангилал" товч (mega цэс нээх) */
   onOpenAllCategories?: () => void;
+  /** Ангилал тус бүрийн зарын тоо (зарын булан) — бараагүй ч зартай ангилалд зар руу чиглүүлнэ */
+  listingCounts?: Record<string, number>;
 }
 
 export default function ProductGrid({
   products, loading, activeType, activeCat, onTypeChange, onCatChange,
   onClearFilters, onDealChange, onSearchChange, activeSort, onSortChange, onProductClick, onQuickAdd, wishlist, onToggleWish,
-  dealOnly = false, searchQuery = '', catalogEmpty, availableCategoryKeys, onOpenAllCategories,
+  dealOnly = false, searchQuery = '', catalogEmpty, availableCategoryKeys, onOpenAllCategories, listingCounts = {},
 }: ProductGridProps) {
   // Хоосон ангиллуудыг харуулахгүй (каталог жижиг үед 36 хоосон товч сайтыг хоосон мэт харагдуулдаг)
   const availableSet = availableCategoryKeys ? new Set(availableCategoryKeys) : null;
@@ -79,12 +81,13 @@ export default function ProductGrid({
     : undefined;
   const activeCategoryChildren = activeCat === 'all' ? [] : categoryChildOptions(activeCat);
   const isNestedCategory = Boolean(activeCategoryPath && activeCategoryPath.value !== activeCategoryPath.rootKey);
-  const isListingCategory = activeCategory?.section === 'listing';
+  const listingCount = activeCat !== 'all' ? (listingCounts[activeRootKey] || 0) : 0;
+  const isListingCategory = activeCategory?.section === 'listing' || (products.length === 0 && listingCount > 0);
   const listingFeedHref = activeCat !== 'all' ? `/feed?category=${encodeURIComponent(activeCat)}` : '/feed';
   const listingPostHref = activeCat !== 'all' ? `/feed/post?category=${encodeURIComponent(activeCat)}` : '/feed/post';
   const sectionTitle = dealOnly
     ? 'Хямдралтай бараа'
-    : 'Нэгдсэн ангиллын зарууд';
+    : activeCat !== 'all' ? activeCategoryLabel : 'Бүх бараа, үйлчилгээ';
   const activeFilters = [
     activeCat !== 'all'
       ? { key: 'category', label: activeCategoryLabel, onClear: () => onCatChange('all') }
@@ -111,7 +114,7 @@ export default function ProductGrid({
             </h2>
           </div>
           <span className="text-sm text-[var(--esl-text-muted)] font-medium bg-[var(--esl-bg-card)] px-3 py-1 rounded-lg">
-            {products.length} зар
+            {products.length} бараа
           </span>
         </div>
 
@@ -316,7 +319,7 @@ export default function ProductGrid({
               <Search className="w-8 h-8 text-[#3D3D3D]" />
             </div>
             <h3 className="mb-1 text-base font-bold text-[var(--esl-text-primary)]">
-              {isListingCategory ? 'Энэ ангиллын зарууд Зарын буланд байна' : 'Бараа олдсонгүй'}
+              {isListingCategory ? (listingCount > 0 ? `Энэ ангилалд Зарын буланд ${listingCount} зар байна` : 'Энэ ангиллын зарууд Зарын буланд байна') : 'Бараа олдсонгүй'}
             </h3>
             <p className="text-sm text-[var(--esl-text-muted)] mb-4">
               {isListingCategory ? 'Ижил ангиллаар заруудыг үзэх эсвэл шинэ зар нэмэх боломжтой.' : 'Өөр хайлтаар дахин оролдоно уу'}
