@@ -73,8 +73,10 @@ function joinedLabel(iso?: string | null): string {
 }
 
 export default function StorefrontClient({
-  shop, products, totalProducts, payment, coverImage, workingHours = [],
+  shop, products, totalProducts, payment, coverImage, workingHours = [], base,
 }: {
+  /** Сайтын доторх замын эхлэл: eseller.mn дээр "/s/slug", өөрийн домайн дээр "" */
+  base?: string;
   shop: PublicShop;
   products: ProductData[];
   totalProducts?: number;
@@ -83,6 +85,7 @@ export default function StorefrontClient({
   workingHours?: PublicWorkingHour[];
 }) {
   const router = useRouter();
+  const siteBase = base ?? `/s/${shop.slug}`;
   const cart = useCartStore();
   const toast = useToast();
   const hydrated = useHydrated();
@@ -204,7 +207,7 @@ export default function StorefrontClient({
 
   return (
     <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth' }}>
-      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} />
+      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome />
       {announcement && (
         <div className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm" style={{ background: primaryColor }}>
           {announcement}
@@ -391,8 +394,7 @@ export default function StorefrontClient({
           <div className="rounded-2xl border px-6 py-16 text-center" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
             <Package className="mx-auto mb-3 h-10 w-10" style={{ color: 'var(--esl-text-muted)' }} />
             <p className="text-lg font-bold" style={{ color: 'var(--esl-text-primary)' }}>Энэ дэлгүүр бараагаа удахгүй нэмнэ</p>
-            <p className="mx-auto mb-6 mt-2 max-w-sm text-sm" style={{ color: 'var(--esl-text-muted)' }}>Энэ хооронд бусад дэлгүүрийн бараанаас үзээрэй</p>
-            <Link href="/store" className="inline-flex rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-[#c91f26]">Бүх бараа үзэх →</Link>
+            {phone && <p className="mx-auto mt-2 max-w-sm text-sm" style={{ color: 'var(--esl-text-muted)' }}>Асуух зүйл байвал <a href={`tel:${phone}`} className="font-semibold no-underline" style={{ color: primaryColor }}>{phone}</a> утсаар холбогдоорой</p>}
           </div>
         ) : visibleProducts.length === 0 ? (
           <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Хайлтад тохирох бараа олдсонгүй</p>
@@ -405,7 +407,7 @@ export default function StorefrontClient({
                   key={id}
                   product={p as unknown as Product}
                   subtitle={productCategoryName(p.category)}
-                  onClick={(pid) => router.push(`/product/${pid}`)}
+                  onClick={(pid) => router.push(`${siteBase}/p/${pid}`)}
                   onQuickAdd={quickAdd}
                   isWished={wishlist.has(id)}
                   onToggleWish={toggleWish}

@@ -11,18 +11,21 @@ import SafeImage from '@/components/ui/SafeImage';
  * eseller-ийн ерөнхий цэсний оронд тухайн дэлгүүрийн брэндтэй бие даасан сайт шиг харагдана.
  */
 export function ShopSiteHeader({
-  name, logoUrl, primaryColor, cartCount,
-}: { name: string; logoUrl?: string | null; primaryColor: string; cartCount: number }) {
+  name, logoUrl, primaryColor, cartCount, base, onHome = false,
+}: { name: string; logoUrl?: string | null; primaryColor: string; cartCount: number; base: string; onHome?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Нүүр дээр хэсэг рүү гүйлгэнэ; бараа/сагс/төлбөрийн хуудаснаас нүүрний тухайн хэсэг рүү буцна
+  const home = base || '/';
+  const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
   const links = [
-    { href: '#products', label: 'Бараа' },
-    { href: '#about', label: 'Бидний тухай' },
-    { href: '#contact', label: 'Холбоо барих' },
+    { href: anchor('products'), label: 'Бараа' },
+    { href: anchor('about'), label: 'Бидний тухай' },
+    { href: anchor('contact'), label: 'Холбоо барих' },
   ];
   return (
     <header className="sticky top-0 z-40 border-b backdrop-blur" style={{ background: 'color-mix(in srgb, var(--esl-bg-card) 92%, transparent)', borderColor: 'var(--esl-border)' }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <a href="#top" className="flex min-w-0 items-center gap-2.5 no-underline">
+        <a href={onHome ? '#top' : home} className="flex min-w-0 items-center gap-2.5 no-underline">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl" style={{ background: logoUrl ? '#fff' : primaryColor }}>
             {logoUrl ? <SafeImage src={logoUrl} alt={name} className="h-full w-full object-cover" /> : <span className="text-lg font-black text-white">{name.charAt(0).toUpperCase()}</span>}
           </span>
@@ -33,7 +36,7 @@ export function ShopSiteHeader({
             <a key={l.href} href={l.href} className="text-sm font-semibold no-underline" style={{ color: 'var(--esl-text-secondary)' }}>{l.label}</a>
           ))}
         </nav>
-        <Link href="/cart" prefetch={false} aria-label="Сагс"
+        <Link href={`${base}/cart`} prefetch={false} aria-label="Сагс"
           className="relative ml-auto flex h-10 w-10 items-center justify-center rounded-xl no-underline md:ml-2" style={{ background: primaryColor, color: '#fff' }}>
           <ShoppingBag className="h-5 w-5" />
           {cartCount > 0 && (
