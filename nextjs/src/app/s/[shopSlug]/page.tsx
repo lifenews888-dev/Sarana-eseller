@@ -25,11 +25,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // SEO табын гарчиг/тайлбар (өмнө нь хадгалагддаг ч хэрэглэгддэггүй байв)
     const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
     const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
-    const title = s(cfg.metaTitle) || `${shop.name} — eseller.mn`;
+    const title = s(cfg.metaTitle) || shop.name;
     const description = (s(cfg.metaDescription) || s(cfg.description) || shop.address || shop.name).slice(0, 300);
     const image = s(cfg.coverImage) || s(cfg.logoUrl) || shop.logo || '';
     return {
-      title,
+      // Дэлгүүрийн сайтын табын гарчиг зөвхөн дэлгүүрийн нэрээр (" | Eseller.mn" загвар нэмэгдэхгүй)
+      title: { absolute: title },
       description,
       alternates: { canonical: `https://eseller.mn/s/${shop.slug}` },
       openGraph: {
