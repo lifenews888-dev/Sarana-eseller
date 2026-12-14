@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { getAuthUser } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { aiErrorReason } from '@/lib/ai/error-reason';
 
 const client = new Anthropic();
 
@@ -80,7 +81,8 @@ ${imageUrl ? 'Барааны зураг хавсаргасан.' : ''}
     if (!description) throw new Error('empty');
     return NextResponse.json({ success: true, description, specs });
   } catch (err) {
-    console.error('[AI] product-description', err);
-    return NextResponse.json({ success: false, error: 'AI тайлбар бичиж чадсангүй. Дахин оролдоно уу.' }, { status: 502 });
+    const reason = aiErrorReason(err);
+    console.error('[AI] product-description', reason.code, err);
+    return NextResponse.json({ success: false, error: reason.message, code: reason.code }, { status: 502 });
   }
 }
