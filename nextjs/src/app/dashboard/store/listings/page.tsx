@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Plus, Eye, Trash2, MapPin, Package, Loader2, Pencil, RefreshCw, Crown } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface Listing {
   id: string;
@@ -49,7 +50,7 @@ export default function ListingsPage() {
   }, []);
 
   const deleteListing = async (id: string) => {
-    if (!confirm('Устгах уу?')) return;
+    if (!await confirmDialog('Устгах уу?')) return;
     const token = localStorage.getItem('token');
     await fetch(`/api/feed/${id}`, {
       method: 'DELETE',

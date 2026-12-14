@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/shared/Toast';
 import StatCard from '@/components/dashboard/StatCard';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface StaffMember {
   id: string;
@@ -64,8 +65,8 @@ export default function StaffPage() {
     toast.show('Ажилтан нэмэгдлээ', 'ok');
   }
 
-  function handleRemove(id: string) {
-    if (!confirm('Энэ ажилтныг хасахдаа итгэлтэй байна уу?')) return;
+  async function handleRemove(id: string) {
+    if (!await confirmDialog('Энэ ажилтныг хасахдаа итгэлтэй байна уу?')) return;
     setStaff((prev) => prev.filter((s) => s.id !== id));
     toast.show('Ажилтан хасагдлаа', 'ok');
   }

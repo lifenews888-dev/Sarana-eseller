@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Search, Package, Send, ChevronLeft, Ban, Loader2, MessageCircle,
 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 /* ═══ Types ═══ */
 interface Conv {
@@ -304,7 +305,7 @@ export default function SellerChatPage() {
 
   const blockConversation = async () => {
     if (!activeConv) return;
-    if (!confirm('Энэ чатыг блоклох уу?')) return;
+    if (!await confirmDialog('Энэ чатыг блоклох уу?')) return;
     try {
       const res = await fetch(`/api/seller/conversations/${activeConv.id}`, {
         method: 'PATCH',

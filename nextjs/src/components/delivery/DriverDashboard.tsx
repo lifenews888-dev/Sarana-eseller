@@ -9,6 +9,7 @@ import { useToast } from '@/components/shared/Toast';
 import {
   DashboardPage, DashboardHeader, DashboardStatGrid, DashboardPanel, timeGreeting,
 } from '@/components/dashboard/DashboardShell';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 /*
  * Жолоочийн самбар.
@@ -98,7 +99,7 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
   }, [tab]);
 
   async function act(o: DriverOrder, action: 'accept' | 'deliver') {
-    if (action === 'deliver' && !window.confirm(`#${o.orderNumber || o.id.slice(-6)} захиалгыг хүлээлгэн өгсөн үү?`)) return;
+    if (action === 'deliver' && !await confirmDialog(`#${o.orderNumber || o.id.slice(-6)} захиалгыг хүлээлгэн өгсөн үү?`)) return;
     setBusyId(o.id);
     try {
       const res = await fetch(`/api/driver/orders/${o.id}/${action}`, { method: 'POST', headers: authHeaders() });

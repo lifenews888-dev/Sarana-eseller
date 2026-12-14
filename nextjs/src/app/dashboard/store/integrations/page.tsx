@@ -8,6 +8,7 @@ import {
   Search, Music, Heart, BarChart3, Flame, Mail, ShoppingCart, MessageSquare,
   Megaphone, Copy, Upload, Rss, Zap, Link,
 } from 'lucide-react'
+import { confirmDialog } from '@/lib/confirm-dialog'
 
 type Integration = { apiKey?: string; apiSecret?: string; feedUrl?: string | null; feedType?: string; feedInterval?: number; lastSyncAt?: string | null; syncStatus?: string; syncError?: string | null; totalImported?: number; totalSynced?: number }
 type ScrapedProduct = { name?: string; description?: string; price?: number; images?: string[]; sourceType?: string }
@@ -131,7 +132,7 @@ function ImportSection() {
   }
 
   const regenerateKey = async () => {
-    if (!confirm('API key шинэчлэх үү? Хуучин key ажиллахаа болно.')) return
+    if (!await confirmDialog('API key шинэчлэх үү? Хуучин key ажиллахаа болно.')) return
     const r = await fetch('/api/integrations', { method: 'POST' })
     const d = await r.json()
     setIntegration(d.integration)

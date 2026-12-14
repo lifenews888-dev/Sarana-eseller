@@ -5,6 +5,7 @@ import { useToast } from '@/components/shared/Toast';
 import { formatPrice } from '@/lib/utils';
 import StatCard from '@/components/dashboard/StatCard';
 import { Tag, CheckCircle, BarChart3 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface Promotion {
   id: string;
@@ -54,8 +55,8 @@ export default function PromotionsPage() {
     toast.show('Промо код шинэчлэгдлээ', 'ok');
   }
 
-  function deletePromo(id: string) {
-    if (!confirm('Устгахдаа итгэлтэй байна уу?')) return;
+  async function deletePromo(id: string) {
+    if (!await confirmDialog('Устгахдаа итгэлтэй байна уу?')) return;
     setPromos((prev) => prev.filter((p) => p.id !== id));
     toast.show('Промо код устгагдлаа', 'ok');
   }

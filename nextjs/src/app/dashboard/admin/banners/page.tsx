@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, ExternalLink, Pause, Play, Plus, Save, Trash2, X } from 'lucide-react';
 import { AD_SLOTS, BANNER_STATUS_LABEL } from '@/lib/bannerAds';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 /* Баннер удирдлага — сурталчилгааны үнийн багц, төлбөр орсон баннерын шалгалт, идэвхтэй баннерууд.
    Бүх өгөгдөл бодит API-аас (хуурамч жишээ байхгүй). */
@@ -59,7 +60,7 @@ export default function AdminBannersPage() {
   }, [loadStats, loadBanners]);
 
   const review = async (b: Banner, action: 'approve' | 'reject' | 'pause' | 'resume') => {
-    if (action === 'reject' && !window.confirm(`"${b.title}" баннерыг татгалзах уу? Төлбөрийг гараар буцаах шаардлагатай.`)) return;
+    if (action === 'reject' && !await confirmDialog(`"${b.title}" баннерыг татгалзах уу? Төлбөрийг гараар буцаах шаардлагатай.`)) return;
     setBusy(b.id); setMsg('');
     const r = await api<{ error?: string }>(`/api/admin/banners/${b.id}/review`, { method: 'POST', body: JSON.stringify({ action }) });
     setBusy(null);
@@ -68,7 +69,7 @@ export default function AdminBannersPage() {
   };
 
   const remove = async (b: Banner) => {
-    if (!window.confirm(`"${b.title}" баннерыг бүр мөсөн устгах уу? Буцаах боломжгүй.`)) return;
+    if (!await confirmDialog(`"${b.title}" баннерыг бүр мөсөн устгах уу? Буцаах боломжгүй.`)) return;
     setBusy(b.id);
     await api(`/api/admin/banners/${b.id}`, { method: 'DELETE' });
     setBusy(null);
@@ -216,7 +217,7 @@ function PlansManager() {
   };
   const toggle = async (p: Plan) => { await api(`/api/admin/banners/plans/${p.id}`, { method: 'PATCH', body: JSON.stringify({ isActive: !p.isActive }) }); load(); };
   const del = async (p: Plan) => {
-    if (!window.confirm(`"${p.name}" багцыг устгах уу?`)) return;
+    if (!await confirmDialog(`"${p.name}" багцыг устгах уу?`)) return;
     await api(`/api/admin/banners/plans/${p.id}`, { method: 'DELETE' }); load();
   };
   const set = (id: string, k: keyof Plan, v: string | number) => setEdits((e) => ({ ...e, [id]: { ...e[id], [k]: v } }));

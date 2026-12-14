@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Upload, Trash2 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 function authHeaders(): HeadersInit {
   if (typeof window === 'undefined') return {};
@@ -66,7 +67,7 @@ export default function GalleryPage() {
   };
 
   const handleDelete = async (url: string) => {
-    if (!confirm('Зургийг устгах уу?')) return;
+    if (!await confirmDialog('Зургийг устгах уу?')) return;
     setError('');
 
     const previous = images;

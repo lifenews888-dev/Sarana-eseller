@@ -5,6 +5,7 @@ import { formatPrice } from '@/lib/utils';
 import { useToast } from '@/components/shared/Toast';
 import StatCard from '@/components/dashboard/StatCard';
 import { Gift, CheckCircle, Wallet, BarChart3 } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface GiftCard {
   id: string;
@@ -59,8 +60,8 @@ export default function GiftCardsPage() {
     toast.show('Бэлгийн карт үүсгэлээ', 'ok');
   }
 
-  function deleteCard(id: string) {
-    if (!confirm('Устгахдаа итгэлтэй байна уу?')) return;
+  async function deleteCard(id: string) {
+    if (!await confirmDialog('Устгахдаа итгэлтэй байна уу?')) return;
     setCards((prev) => prev.filter((c) => c.id !== id));
     toast.show('Бэлгийн карт устгагдлаа', 'ok');
   }

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Save, Settings, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface Config { key: string; value: string; updatedAt?: string }
 
@@ -20,7 +21,7 @@ function MaintenanceControl() {
 
   const handleToggle = async () => {
     if (!isOn) {
-      if (!window.confirm('Maintenance mode АСААХ уу?\n\nБүх хэрэглэгчид "засвартай" мессеж харна.\nАдмин самбар хэвийн ажиллана.')) return;
+      if (!await confirmDialog('Maintenance mode АСААХ уу?\n\nБүх хэрэглэгчид "засвартай" мессеж харна.\nАдмин самбар хэвийн ажиллана.')) return;
     }
     setIsSaving(true);
     setMError('');

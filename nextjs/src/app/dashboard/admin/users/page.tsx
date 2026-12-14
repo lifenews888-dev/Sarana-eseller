@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Search, Shield, Ban, Users } from 'lucide-react';
+import { confirmDialog } from '@/lib/confirm-dialog';
 
 interface UserRow {
   id: string; name: string; email: string; role: string;
@@ -132,9 +133,9 @@ export default function AdminUsersPage() {
                     <td className="px-5 py-3 text-white/50 text-xs">{u.email}</td>
                     <td className="px-5 py-3">
                       <select value={rk} disabled={isAdminRow} title={isAdminRow ? 'Админ эрхийг энд өөрчлөхгүй' : undefined}
-                        onChange={e => {
+                        onChange={async e => {
                           const next = e.target.value;
-                          if (next === 'admin' && !window.confirm(`${u.name}-д админ эрх өгөх үү?`)) return;
+                          if (next === 'admin' && !await confirmDialog(`${u.name}-д админ эрх өгөх үү?`)) return;
                           updateUser(u.id, { role: next });
                         }}
                         className="disabled:opacity-60 disabled:cursor-not-allowed bg-dash-elevated text-white border border-dash-border rounded-lg px-2 py-1 text-xs outline-none cursor-pointer"
