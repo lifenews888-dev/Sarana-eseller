@@ -181,17 +181,27 @@ export default function ProductsPage() {
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           name: form.name, category: form.category, price: Number(form.salePrice) || Number(form.price) || 0,
-          notes: form.description, imageUrl: form.images[0] || '',
+          notes: form.description, imageUrls: form.images.slice(0, 3),
+          existingSections: form.sections.map((x) => x.title.trim()).filter(Boolean),
         }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j?.description) throw new Error(j?.error || 'AI тайлбар бичиж чадсангүй');
-      setForm((prev) => ({
-        ...prev,
-        description: j.description,
-        specs: prev.specs.length ? prev.specs : (Array.isArray(j.specs) ? j.specs : []),
-      }));
-      toast.show('AI тайлбар бичлээ — шалгаад засаарай', 'ok');
+      const aiSpecs: { key: string; value: string }[] = Array.isArray(j.specs) ? j.specs : [];
+      const aiSections: { title: string; body: string }[] = Array.isArray(j.sections) ? j.sections : [];
+      setForm((prev) => {
+        // Эзний оруулсныг дарж бичихгүй — байхгүй үзүүлэлт, хэсгийг л нэмнэ
+        const haveKeys = new Set(prev.specs.filter((x) => x.key.trim()).map((x) => x.key.trim().toLowerCase()));
+        const haveTitles = new Set(prev.sections.map((x) => x.title.trim().toLowerCase()));
+        return {
+          ...prev,
+          description: j.description,
+          specs: [...prev.specs.filter((x) => x.key.trim() || x.value.trim()), ...aiSpecs.filter((x) => !haveKeys.has(x.key.toLowerCase()))].slice(0, 20),
+          sections: [...prev.sections, ...aiSections.filter((x) => !haveTitles.has(x.title.toLowerCase()))].slice(0, 8),
+        };
+      });
+      const extra = [aiSpecs.length ? `${aiSpecs.length} үзүүлэлт` : '', aiSections.length ? `${aiSections.length} нэмэлт хэсэг` : ''].filter(Boolean).join(', ');
+      toast.show(`AI бөглөлөө${extra ? ` (тайлбар, ${extra})` : ''} — шалгаад засаарай`, 'ok');
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
     } finally { setAiWriting(false); }
@@ -379,6 +389,18 @@ export default function ProductsPage() {
                     />
                   </div>
 
+                  {/* Зураг орсны дараа: AI-аар тайлбар, үзүүлэлт, заавар бөглөх */}
+                  {form.images.length > 0 && form.name.trim() && (
+                    <div className="flex items-center gap-3 rounded-xl border border-[#7C3AED]/30 bg-[#7C3AED]/5 p-3">
+                      <p className="m-0 flex-1 text-xs text-[var(--esl-text-secondary)]">AI зураг (савлагааны бичиг), нэрээс тайлбар, үзүүлэлт, хэрэглэх заавар зэргийг бөглөнө. Та дараа нь шалгаж засна.</p>
+                      <button type="button" disabled={aiWriting}
+                        onClick={async () => { await generateDescription(); setModalTab('desc'); }}
+                        className="shrink-0 cursor-pointer rounded-lg border-none bg-[#7C3AED] px-3 py-2 text-xs font-bold text-white disabled:opacity-60">
+                        {aiWriting ? 'Бөглөж байна…' : '✨ AI-аар бөглөх'}
+                      </button>
+                    </div>
+                  )}
+
                   {/* Video */}
                   <div>
                     <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Видео (заавал биш)</label>
@@ -396,11 +418,11 @@ export default function ProductsPage() {
                       <label className="text-xs font-semibold text-[var(--esl-text-secondary)] block">Тайлбар</label>
                       <button type="button" onClick={generateDescription} disabled={aiWriting}
                         className="inline-flex items-center gap-1 rounded-lg border-none bg-[#7C3AED] px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-60">
-                        {aiWriting ? 'Бичиж байна…' : '✨ AI-аар бичих'}
+                        {aiWriting ? 'Бөглөж байна…' : '✨ AI-аар бөглөх'}
                       </button>
                     </div>
                     <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={6}
-                      placeholder="Бүтээгдэхүүний дэлгэрэнгүй тайлбар... (Товч тэмдэглэл бичээд «AI-аар бичих» дарвал AI гүйцээж бичнэ)"
+                      placeholder="Бүтээгдэхүүний дэлгэрэнгүй тайлбар... «AI-аар бөглөх» дарвал нэр, зураг (савлагааны бичиг), тэмдэглэлээс тайлбар, үзүүлэлт, хэрэглэх заавар зэргийг бөглөнө"
                       className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40 resize-none" />
                     <div className="text-[10px] text-[var(--esl-text-muted)] text-right">{form.description.length} тэмдэгт</div>
                   </div>
