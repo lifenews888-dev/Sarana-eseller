@@ -1,4 +1,6 @@
+import { after } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { ensureShopSubdomain } from '@/lib/vercel-domains';
 import bcrypt from 'bcryptjs';
 import { ok, fail } from '@/lib/api-envelope';
 import { signToken } from '@/lib/api-auth';
@@ -148,6 +150,8 @@ export async function POST(req: Request) {
         select: { id: true, name: true, slug: true, logo: true, phone: true, address: true },
       });
       shops = [shop];
+      // Шинэ дэлгүүрийн slug.eseller.mn хаягийг хариу буцаасны дараа Vercel-д нэмнэ
+      after(() => ensureShopSubdomain(slug).then(() => undefined));
     }
 
     const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });

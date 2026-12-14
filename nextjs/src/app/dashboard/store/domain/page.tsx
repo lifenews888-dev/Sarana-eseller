@@ -10,6 +10,7 @@ import { DashboardPage, DashboardHeader } from '@/components/dashboard/Dashboard
 interface DomainState {
   shopLink: string | null;
   subdomain: string | null;
+  subdomainLive: boolean | null;
   domain: string | null;
   verified: boolean;
   planAllowed: boolean;
@@ -89,6 +90,16 @@ export default function DomainPage() {
                   <button type="button" onClick={() => copy(st.shopLink!)} className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[var(--esl-border)] bg-transparent px-3 py-2.5 text-sm font-bold text-[var(--esl-text-primary)]"><Copy className="h-4 w-4" /> Хуулах</button>
                   <a href={st.shopLink} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#E8242C] px-3 py-2.5 text-sm font-bold text-white no-underline"><ExternalLink className="h-4 w-4" /> Нээх</a>
                 </div>
+              </div>
+            )}
+            {st.subdomain && (
+              <div className="mt-3 rounded-xl bg-[var(--esl-bg-section)] px-3 py-2.5 text-sm">
+                <span className="text-[var(--esl-text-muted)]">Богино хаяг: </span>
+                {st.subdomainLive ? (
+                  <a href={`https://${st.subdomain}`} target="_blank" rel="noopener noreferrer" className="font-bold text-[#E8242C] no-underline">{st.subdomain} ↗</a>
+                ) : (
+                  <span className="font-bold text-[var(--esl-text-primary)]">{st.subdomain} <span className="font-normal text-amber-600">— бэлтгэгдэж байна (хэдэн минут), хуудсаа дараа дахин нээнэ үү</span></span>
+                )}
               </div>
             )}
             <p className="m-0 mt-3 text-xs text-[var(--esl-text-muted)]">

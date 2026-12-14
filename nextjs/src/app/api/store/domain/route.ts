@@ -3,7 +3,7 @@ import { promises as dns } from 'dns';
 import { prisma } from '@/lib/prisma';
 import { requireShopForRequest, json, errorJson } from '@/lib/api-auth';
 import { checkShopLimit } from '@/lib/subscription-server';
-import { addProjectDomain, projectDomainReady, removeProjectDomain, vercelDomainsEnabled } from '@/lib/vercel-domains';
+import { addProjectDomain, ensureShopSubdomain, projectDomainReady, removeProjectDomain, vercelDomainsEnabled } from '@/lib/vercel-domains';
 
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const VERCEL_A = '76.76.21.21';
@@ -26,9 +26,12 @@ async function state(shopId: string) {
   const rec = await prisma.shopDomain.findUnique({ where: { shopId } });
   const limit = await checkShopLimit(shopId, 'custom_domain');
   const slug = shop?.storefrontSlug || shop?.slug || '';
+  // slug.eseller.mn-ийг Vercel-д нэмж, ажиллаж байгаа эсэхийг шалгана (null = боломжгүй)
+  const subdomainLive = slug ? await ensureShopSubdomain(slug) : null;
   return {
     shopLink: slug ? `https://eseller.mn/s/${slug}` : null,
-    subdomain: slug ? `${slug}.eseller.mn` : null,
+    subdomain: slug && subdomainLive !== null ? `${slug}.eseller.mn` : null,
+    subdomainLive,
     domain: rec?.domain || null,
     verified: rec?.verified || false,
     planAllowed: limit.allowed,

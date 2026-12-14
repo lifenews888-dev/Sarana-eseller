@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, after } from 'next/server';
+import { ensureShopSubdomain } from '@/lib/vercel-domains';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth, signToken } from '@/lib/api-auth';
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
   }
 
   const safeSlug = ensureSlug(slug || name, `seller-${auth.id.slice(-8).toLowerCase()}`);
+  // Дэлгүүрийн slug.eseller.mn хаягийг хариу буцаасны дараа Vercel-д нэмнэ
+  after(() => ensureShopSubdomain(safeSlug).then(() => undefined));
   const safeLogo = publicImageOrNull(logo);
   const safeCoverImage = publicImageOrNull(coverImage);
 
