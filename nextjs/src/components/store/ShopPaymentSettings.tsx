@@ -107,6 +107,7 @@ export default function ShopPaymentSettings() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.error || 'Хадгалахад алдаа гарлаа');
       setEnabled(Boolean(body?.data?.enabled));
+      try { localStorage.setItem('esl-payment-ready', body?.data?.enabled ? '1' : '0'); } catch { /* ignore */ }
       toast.show('Төлбөр хүлээн авах тохиргоо хадгалагдлаа ✓', 'ok');
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');

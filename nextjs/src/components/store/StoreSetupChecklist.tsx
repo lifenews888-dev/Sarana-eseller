@@ -6,13 +6,20 @@ import { CheckCircle2, Circle, ArrowRight, Copy, Check } from 'lucide-react';
 import type { Product } from '@/lib/api';
 
 const SHARED_KEY = 'esl-shop-link-shared';
+const PAYMENT_KEY = 'esl-payment-ready';
 
 /**
  * Шинэ дэлгүүрийн эхний алхмууд. Бүгд дуусвал өөрөө нуугдана.
  * Төлбөр дэлгүүрт шууд ордог тул данс оруулах нь хамгийн эхний, заавал алхам.
  */
 export default function StoreSetupChecklist({ products, shopUrl, loading }: { products: Product[]; shopUrl: string; loading: boolean }) {
-  const [paymentReady, setPaymentReady] = useState<boolean | null>(null);
+  // Өмнөх хариуг санаж шууд харуулна — сервер 1–2 сек хариулахыг хүлээж хөтөч хожуу "үсрэн" гарч байв
+  const [paymentReady, setPaymentReady] = useState<boolean | null>(() => {
+    try {
+      const v = typeof window !== 'undefined' ? localStorage.getItem(PAYMENT_KEY) : null;
+      return v === '1' ? true : v === '0' ? false : null;
+    } catch { return null; }
+  });
   const [shared, setShared] = useState(() => {
     try { return typeof window !== 'undefined' && localStorage.getItem(SHARED_KEY) === '1'; } catch { return false; }
   });
@@ -22,8 +29,12 @@ export default function StoreSetupChecklist({ products, shopUrl, loading }: { pr
     const token = localStorage.getItem('token');
     fetch('/api/store/payment-info', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then((r) => r.json())
-      .then((j) => setPaymentReady(Boolean(j?.data?.enabled)))
-      .catch(() => setPaymentReady(false));
+      .then((j) => {
+        const ready = Boolean(j?.data?.enabled);
+        setPaymentReady(ready);
+        try { localStorage.setItem(PAYMENT_KEY, ready ? '1' : '0'); } catch { /* ignore */ }
+      })
+      .catch(() => setPaymentReady((prev) => prev ?? false));
   }, []);
 
   const copyLink = async () => {
