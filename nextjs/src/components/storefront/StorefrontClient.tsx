@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  BadgeCheck, CalendarDays, Clock, CreditCard, ExternalLink, Lock, Mail, MapPin, MessageCircle, Package,
-  Phone, RotateCcw, Search, Share2, Store, Truck, Users, X,
+  BadgeCheck, Clock, CreditCard, ExternalLink, Lock, Mail, MapPin, MessageCircle, Package,
+  Phone, RotateCcw, Search, Share2, Truck, Users, X,
 } from 'lucide-react';
 import { ShareModal } from '@/components/shared/ShareModal';
 import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
@@ -65,13 +65,6 @@ export function productCategoryName(value?: string | null): string {
   return last?.label || path?.label || categoryLabel(value);
 }
 
-function joinedLabel(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()} оны ${d.getMonth() + 1}-р сараас`;
-}
-
 export default function StorefrontClient({
   shop, products, totalProducts, payment, coverImage, workingHours = [], base,
 }: {
@@ -119,7 +112,7 @@ export default function StorefrontClient({
   const typeLabel = TYPE_LABELS[shop.industry || 'store'] || TYPE_LABELS.store;
   const verified = shop.locationStatus === 'verified';
   const hasShowroom = products.some((p) => readTryOn(p.metadata) !== null);
-  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/s/${shop.slug}` : `https://eseller.mn/s/${shop.slug}`;
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}${siteBase || '/'}` : `https://eseller.mn/s/${shop.slug}`;
 
   // Ангиллын шүүлтүүр — зөвхөн энэ дэлгүүрийн бараанд байгаа ангиллууд
   const categories = useMemo(() => {
@@ -187,136 +180,148 @@ export default function StorefrontClient({
 
   const todayHours = hydrated ? workingHours.find((h) => h.dayOfWeek === new Date().getDay()) : undefined;
 
+  // Hero-д харуулах дэлгүүрийн өөрийн барааны зураг (cover байхгүй үед)
+  const showcase = products.filter((p) => p.images?.[0]).slice(0, 4);
+  // Ангиллын хавтан: ангилал бүрийн эхний барааны зураг
+  const categoryTiles = categories.slice(0, 8).map((c) => ({
+    ...c,
+    image: products.find((p) => productCategoryName(p.category) === c.label && p.images?.[0])?.images?.[0] || null,
+  }));
+  const heroBg = coverImage
+    ? '#111'
+    : `linear-gradient(135deg, color-mix(in srgb, ${primaryColor} 88%, #000) 0%, color-mix(in srgb, ${primaryColor} 45%, #000) 55%, #0b0b0f 100%)`;
+  const pickCategory = (key: string) => {
+    setActiveCat(key);
+    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const aboutText = description || `${shop.name} — ${typeLabel.toLowerCase()}. Бараагаа онлайнаар захиалж, гэрээрээ хүлээн аваарай.`;
+
   return (
     <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth' }}>
-      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome />
       {announcement && (
         <div className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm" style={{ background: primaryColor }}>
           {announcement}
         </div>
       )}
+      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} base={siteBase} onHome />
 
-      {/* ═══ COVER ═══ */}
-      <div className="relative h-44 overflow-hidden sm:h-64 lg:h-80" style={{ background: `linear-gradient(120deg, #111 0%, #1c1c24 45%, ${primaryColor} 140%)` }}>
+      {/* ═══ HERO ═══ */}
+      <section className="relative overflow-hidden" style={{ background: heroBg }}>
         {coverImage ? (
           <>
-            <SafeImage src={coverImage} alt={`${shop.name} cover`} className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
+            <SafeImage src={coverImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
           </>
         ) : (
-          // Cover оруулаагүй дэлгүүрт брэндийн өнгөтэй цэвэр дэвсгэр (барааны зургийг баннер болгохгүй)
-          <div
-            className="absolute inset-0 opacity-[.18]"
-            style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.55) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
-          />
+          <div className="absolute inset-0 opacity-[.12]" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.6) 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
         )}
-      </div>
-
-      {/* ═══ ДЭЛГҮҮРИЙН МЭДЭЭЛЭЛ ═══ */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <section
-          className="relative -mt-12 rounded-2xl border p-5 sm:-mt-16 sm:p-6"
-          style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', boxShadow: 'var(--esl-shadow-card)' }}
-        >
-          <div className="flex flex-col gap-5 md:flex-row md:items-start">
-            <div className="flex min-w-0 flex-1 gap-4">
-              <div
-                className="-mt-12 flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 sm:-mt-14 sm:h-24 sm:w-24"
-                style={{ borderColor: 'var(--esl-bg-card)', background: logoUrl ? '#fff' : primaryColor }}
-              >
-                {logoUrl ? (
-                  <SafeImage src={logoUrl} alt={shop.name} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-3xl font-black text-white">{shop.name.charAt(0).toUpperCase()}</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-black leading-tight sm:text-2xl" style={{ color: 'var(--esl-text-primary)' }}>
-                    {heroTitle || shop.name}
-                  </h1>
-                  {verified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-500">
-                      <BadgeCheck className="h-3.5 w-3.5" /> Баталгаажсан
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-sm" style={{ color: 'var(--esl-text-muted)' }}>
-                  <Store className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />{typeLabel}
-                  {shop.joinedAt ? <> · eseller.mn-д {joinedLabel(shop.joinedAt)}</> : null}
+        <div className={`relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:py-24 ${!coverImage && showcase.length > 0 ? 'lg:grid-cols-[1.15fr_1fr]' : ''}`}>
+          <div className="max-w-2xl">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl ring-2 ring-white/25" style={{ background: logoUrl ? '#fff' : 'rgba(255,255,255,.15)' }}>
+                {logoUrl
+                  ? <SafeImage src={logoUrl} alt={shop.name} className="h-full w-full object-cover" />
+                  : <span className="text-2xl font-black text-white">{shop.name.charAt(0).toUpperCase()}</span>}
+              </span>
+              <div className="min-w-0">
+                <p className="m-0 truncate text-sm font-bold text-white">{shop.name}</p>
+                <p className="m-0 flex items-center gap-1 text-xs text-white/70">
+                  {typeLabel}
+                  {verified && <><span>·</span><BadgeCheck className="h-3.5 w-3.5 text-emerald-300" /> Байршил баталгаажсан</>}
                 </p>
-                {description && (
-                  <p className="mt-3 max-w-2xl text-sm leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{description}</p>
-                )}
               </div>
             </div>
-
-            <div className="flex flex-wrap gap-2 md:justify-end">
-              <button
-                type="button"
-                onClick={startChat}
-                disabled={chatLoading}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border-0 px-4 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
-                style={{ background: primaryColor }}
-              >
+            <h1 className="m-0 text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              {heroTitle || shop.name}
+            </h1>
+            <p className="m-0 mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{aboutText}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#products" className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold no-underline transition hover:brightness-95" style={{ color: '#111' }}>
+                <Package className="h-4 w-4" /> Бараа үзэх
+              </a>
+              <button type="button" onClick={startChat} disabled={chatLoading}
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-white/40 bg-white/10 px-6 text-sm font-bold text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-60">
                 <MessageCircle className="h-4 w-4" /> {chatLoading ? 'Нээж байна…' : 'Чатлах'}
               </button>
               {phone && (
-                <a
-                  href={`tel:${phone}`}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold no-underline transition hover:bg-[var(--esl-bg-section)]"
-                  style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
-                >
-                  <Phone className="h-4 w-4" /> Залгах
+                <a href={`tel:${phone}`} className="inline-flex h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-white/90 no-underline hover:text-white">
+                  <Phone className="h-4 w-4" /> {phone}
                 </a>
               )}
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                aria-label="Хуваалцах"
-                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border bg-transparent transition hover:bg-[var(--esl-bg-section)]"
-                style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
-          {/* Тоон үзүүлэлт */}
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4" style={{ borderColor: 'var(--esl-border)' }}>
-            <Stat icon={Package} label="Бараа" value={`${productTotal}`} />
-            <Stat icon={MapPin} label="Байршил" value={district || (shop.address ? 'Улаанбаатар' : '—')} />
-            <Stat icon={Clock} label="Өнөөдөр" value={todayHours ? (todayHours.isClosed ? 'Амарна' : `${todayHours.openTime}–${todayHours.closeTime}`) : 'Онлайн захиалга'} />
-            <Stat icon={CalendarDays} label="Нэгдсэн" value={shop.joinedAt ? `${new Date(shop.joinedAt).getFullYear()} он` : '—'} />
-          </div>
-
-          {(preorder || shop.allowSellers || hasShowroom) && (
-            <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-              {preorder?.sourceCountry && <Pill>Захиалах улс: {preorder.sourceCountry.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim()}</Pill>}
-              {preorder?.deliveryDays ? <Pill>~{preorder.deliveryDays} хоногт ирнэ</Pill> : null}
-              {preorder?.advancePaymentPct ? <Pill>Урьдчилгаа {preorder.advancePaymentPct}%</Pill> : null}
-              {shop.allowSellers && (
-                <Pill><Users className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />Борлуулагч болох боломжтой — {shop.sellerCommission || 10}% комисс</Pill>
-              )}
-              {hasShowroom && (
-                <Link href={`/s/${shop.slug}/showroom`} className="no-underline"><Pill>3D шоурум · өмсөж үзэх →</Pill></Link>
-              )}
+          {!coverImage && showcase.length > 0 && (
+            <div className="hidden grid-cols-2 gap-3 lg:grid">
+              {showcase.map((p, i) => (
+                <button key={p._id} type="button" onClick={() => router.push(`${siteBase}/p/${p._id}`)}
+                  className={`group relative cursor-pointer overflow-hidden rounded-2xl border-0 bg-white/10 p-0 ${i === 0 && showcase.length !== 2 ? 'row-span-2' : ''}`}
+                  style={{ aspectRatio: i === 0 && showcase.length !== 2 ? undefined : '1 / 1' }}>
+                  <SafeImage src={p.images![0]} alt={p.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <span className="absolute inset-x-2 bottom-2 truncate rounded-lg bg-black/55 px-2.5 py-1.5 text-left text-xs font-semibold text-white backdrop-blur">
+                    {p.name} · {(p.salePrice || p.price).toLocaleString()}₮
+                  </span>
+                </button>
+              ))}
             </div>
           )}
-        </section>
-      </div>
+        </div>
+      </section>
+
+      {/* ═══ ДАВУУ ТАЛ ═══ */}
+      <section className="border-b" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-card)' }}>
+        <div className="mx-auto grid max-w-6xl gap-px px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          {[...guarantees, todayHours && !todayHours.isClosed
+            ? { icon: Clock, title: 'Өнөөдөр нээлттэй', text: `${todayHours.openTime}–${todayHours.closeTime}` }
+            : null].filter(Boolean).slice(0, 4).map((g) => {
+            const { icon: Icon, title, text } = g as { icon: typeof Lock; title: string; text: string };
+            return (
+              <div key={title} className="flex items-start gap-3 py-5 sm:px-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${primaryColor} 14%, transparent)`, color: primaryColor }}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="m-0 text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
+                  <p className="m-0 mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--esl-text-muted)' }}>{text}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {banners.length > 0 && (
-        <div className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6">
           <BannerSlider banners={banners} primaryColor={primaryColor} />
         </div>
       )}
 
+      {/* ═══ АНГИЛАЛ ═══ */}
+      {categoryTiles.length > 1 && (
+        <section className="mx-auto max-w-6xl px-4 pt-12 sm:px-6">
+          <h2 className="m-0 mb-5 text-2xl font-black tracking-tight" style={{ color: 'var(--esl-text-primary)' }}>Ангилал</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {categoryTiles.map((c) => (
+              <button key={c.label} type="button" onClick={() => pickCategory(c.label)}
+                className="group relative h-32 cursor-pointer overflow-hidden rounded-2xl border p-0 text-left sm:h-40"
+                style={{ borderColor: 'var(--esl-border)', background: `color-mix(in srgb, ${primaryColor} 12%, var(--esl-bg-card))` }}>
+                {c.image && <SafeImage src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                <div className="absolute inset-x-3 bottom-3">
+                  <p className="m-0 truncate text-sm font-bold text-white sm:text-base">{c.label}</p>
+                  <p className="m-0 text-xs text-white/75">{c.count} бараа</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ═══ БАРАА ═══ */}
-      <section id="products" className="scroll-mt-16 mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6">
+      <section id="products" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>
-            Бүх бараа <span className="text-sm font-semibold" style={{ color: 'var(--esl-text-muted)' }}>({productTotal})</span>
+          <h2 className="m-0 text-2xl font-black tracking-tight" style={{ color: 'var(--esl-text-primary)' }}>
+            {activeCat === 'all' ? 'Манай бараа' : activeCat} <span className="text-sm font-semibold" style={{ color: 'var(--esl-text-muted)' }}>({activeCat === 'all' ? productTotal : visibleProducts.length})</span>
           </h2>
           {products.length > 0 && (
             <div className="flex gap-2">
@@ -327,7 +332,7 @@ export default function StorefrontClient({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Дэлгүүрээс хайх"
                   aria-label="Дэлгүүрээс бараа хайх"
-                  className="h-10 w-full rounded-xl border pl-9 pr-8 text-sm outline-none focus:border-[#E8242C]"
+                  className="h-10 w-full rounded-xl border pl-9 pr-8 text-sm outline-none "
                   style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}
                 />
                 {query && (
@@ -381,7 +386,7 @@ export default function StorefrontClient({
         ) : visibleProducts.length === 0 ? (
           <p className="py-12 text-center text-sm" style={{ color: 'var(--esl-text-muted)' }}>Хайлтад тохирох бараа олдсонгүй</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
             {visibleProducts.map((p) => {
               const id = p._id || p.id || '';
               return (
@@ -390,6 +395,7 @@ export default function StorefrontClient({
                   product={p as unknown as Product}
                   subtitle={productCategoryName(p.category)}
                   onClick={(pid) => router.push(`${siteBase}/p/${pid}`)}
+                  accent={primaryColor}
                   onQuickAdd={quickAdd}
                   isWished={wishlist.has(id)}
                   onToggleWish={toggleWish}
@@ -405,12 +411,31 @@ export default function StorefrontClient({
         )}
       </section>
 
-      {/* ═══ ДЭЛГҮҮРИЙН ТУХАЙ ═══ */}
+      {/* ═══ БИДНИЙ ТУХАЙ · ХОЛБОО БАРИХ ═══ */}
       <section id="about" className="scroll-mt-16 border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2">
           <div>
-            <h2 id="contact" className="scroll-mt-20 mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Бидний тухай · Холбоо барих</h2>
-            <div className="space-y-3 rounded-2xl border p-5 text-sm" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}>
+            <h2 className="m-0 mb-4 text-2xl font-black tracking-tight" style={{ color: 'var(--esl-text-primary)' }}>Бидний тухай</h2>
+            <p className="m-0 whitespace-pre-line text-base leading-relaxed" style={{ color: 'var(--esl-text-secondary)' }}>{aboutText}</p>
+            {(preorder || shop.allowSellers || hasShowroom) && (
+              <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+                {preorder?.sourceCountry && <Pill>Захиалах улс: {preorder.sourceCountry.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim()}</Pill>}
+                {preorder?.deliveryDays ? <Pill>~{preorder.deliveryDays} хоногт ирнэ</Pill> : null}
+                {preorder?.advancePaymentPct ? <Pill>Урьдчилгаа {preorder.advancePaymentPct}%</Pill> : null}
+                {shop.allowSellers && (
+                  <Pill><Users className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />Манай барааг зарж {shop.sellerCommission || 10}% комисс аваарай</Pill>
+                )}
+                {hasShowroom && (
+                  <Link href={`/s/${shop.slug}/showroom`} className="no-underline"><Pill>3D шоурум · өмсөж үзэх →</Pill></Link>
+                )}
+              </div>
+            )}
+            <div className="mt-5"><SocialLinks links={socialLinks} /></div>
+          </div>
+
+          <div id="contact" className="scroll-mt-20">
+            <h2 className="m-0 mb-4 text-2xl font-black tracking-tight" style={{ color: 'var(--esl-text-primary)' }}>Холбоо барих</h2>
+            <div className="space-y-4 rounded-2xl border p-5 text-sm sm:p-6" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}>
               {location && (
                 <InfoRow icon={MapPin}>
                   {location}
@@ -421,8 +446,8 @@ export default function StorefrontClient({
                   )}
                 </InfoRow>
               )}
-              {phone && <InfoRow icon={Phone}><a href={`tel:${phone}`} className="no-underline" style={{ color: 'var(--esl-text-primary)' }}>{phone}</a></InfoRow>}
-              {contactInfo.email && <InfoRow icon={Mail}>{contactInfo.email}</InfoRow>}
+              {phone && <InfoRow icon={Phone}><a href={`tel:${phone}`} className="font-semibold no-underline" style={{ color: 'var(--esl-text-primary)' }}>{phone}</a></InfoRow>}
+              {contactInfo.email && <InfoRow icon={Mail}><a href={`mailto:${contactInfo.email}`} className="no-underline" style={{ color: 'var(--esl-text-primary)' }}>{contactInfo.email}</a></InfoRow>}
               {workingHours.length > 0 ? (
                 <InfoRow icon={Clock}>
                   <ul className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-1 p-0">
@@ -441,26 +466,25 @@ export default function StorefrontClient({
               ) : contactInfo.workingHours ? (
                 <InfoRow icon={Clock}>{contactInfo.workingHours}</InfoRow>
               ) : null}
-              {shop.joinedAt && <InfoRow icon={CalendarDays}>eseller.mn-д {joinedLabel(shop.joinedAt)} худалдаалж байна</InfoRow>}
-              <SocialLinks links={socialLinks} />
+              <div className="flex flex-wrap gap-2 border-t pt-4" style={{ borderColor: 'var(--esl-border)' }}>
+                <button type="button" onClick={startChat} disabled={chatLoading}
+                  className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+                  style={{ background: primaryColor }}>
+                  <MessageCircle className="h-4 w-4" /> Чатлах
+                </button>
+                {phone && (
+                  <a href={`tel:${phone}`} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold no-underline"
+                    style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
+                    <Phone className="h-4 w-4" /> Залгах
+                  </a>
+                )}
+                <button type="button" onClick={() => setShareOpen(true)} aria-label="Хуваалцах"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border bg-transparent"
+                  style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
+                  <Share2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
-
-          <div>
-            <h2 className="mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Худалдан авалтын нөхцөл</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {guarantees.map(({ icon: Icon, title, text }) => (
-                <div key={title} className="rounded-2xl border p-4" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-                  <Icon className="mb-2 h-5 w-5" style={{ color: primaryColor }} />
-                  <p className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{title}</p>
-                  <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--esl-text-muted)' }}>{text}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs" style={{ color: 'var(--esl-text-muted)' }}>
-              Дэлгэрэнгүйг <Link href="/terms" className="underline" style={{ color: 'var(--esl-text-secondary)' }}>үйлчилгээний нөхцөл</Link>,{' '}
-              <Link href="/help" className="underline" style={{ color: 'var(--esl-text-secondary)' }}>тусламж</Link>-аас үзнэ үү.
-            </p>
           </div>
         </div>
       </section>
@@ -468,21 +492,7 @@ export default function StorefrontClient({
       <ShopSiteFooter name={shop.name} phone={phone} email={contactInfo.email} location={location} footerText={footerText} primaryColor={primaryColor} />
 
       <Toast />
-      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={`${shop.name} — eseller.mn дэлгүүр`} />
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value }: { icon: typeof Package; label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--esl-bg-section)', color: 'var(--esl-text-secondary)' }}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>{label}</p>
-        <p className="truncate text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{value}</p>
-      </div>
+      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={aboutText} />
     </div>
   );
 }

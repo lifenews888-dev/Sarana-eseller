@@ -79,7 +79,7 @@ export function ShopSiteFooter({
         </div>
       </div>
       <div className="border-t py-4 text-center text-xs" style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-muted)' }}>
-        © {year} {name} · <a href="https://eseller.mn" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>eseller.mn</a> платформ дээр ажилладаг · Төлбөр дэлгүүрт шууд
+        © {year} {name} · <a href="https://eseller.mn/terms" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>Үйлчилгээний нөхцөл</a> · <a href="https://eseller.mn" className="no-underline" style={{ color: 'var(--esl-text-muted)' }}>eseller.mn</a> дээр бүтээв
       </div>
     </footer>
   );
