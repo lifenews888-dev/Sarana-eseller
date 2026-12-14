@@ -52,6 +52,8 @@ export default function LoginPage() {
   const [otpCode, setOtpCode] = useState('');
   // Verify.MN: утсаар бүртгүүлэхэд хэрэглэгч 144773 руу SMS илгээж баталгаажуулна.
   const [verifyPhone, setVerifyPhone] = useState<string | null>(null);
+  // SMS (Verify.MN)-ээр нууц үггүй нэвтрэх
+  const [smsLoginPhone, setSmsLoginPhone] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [role, setRole] = useState('buyer');
   const [loading, setLoading] = useState(false);
@@ -146,7 +148,49 @@ export default function LoginPage() {
 
   const pw = pwStrength(password);
 
+  const phoneFromInput = () => {
+    const digits = email.trim().replace(/[\s-]/g, '').replace(/^\+?976/, '');
+    return /^\d{8}$/.test(digits) ? digits : null;
+  };
+
+  const startSmsLogin = () => {
+    const phone = phoneFromInput();
+    if (!phone) { setError('SMS-ээр нэвтрэхийн тулд 8 оронтой утасны дугаараа оруулна уу'); return; }
+    setError(''); setSuccess('');
+    setSmsLoginPhone(phone);
+  };
+
+  const finishSmsLogin = async (phoneVerificationId: string) => {
+    setLoading(true); setError('');
+    try {
+      const res = await fetch('/api/auth/phone-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneVerificationId }),
+      });
+      const body = await res.json().catch(() => ({}));
+      const data = body?.data ?? body;
+      if (!res.ok || !data?.token || !data?.user) {
+        setError(body?.error || 'Нэвтрэхэд алдаа гарлаа');
+        setSmsLoginPhone(null);
+        setLoading(false);
+        return;
+      }
+      login(data.token, data.user);
+      setSuccess('Амжилттай нэвтэрлээ!');
+      window.setTimeout(() => goAfterAuth(data.user.role), 250);
+    } catch {
+      setError('Нэвтрэхэд алдаа гарлаа');
+      setSmsLoginPhone(null);
+      setLoading(false);
+    }
+  };
+
   const doLogin = async () => {
+    if (email && !password && phoneFromInput()) {
+      setError('Нууц үгээ оруулна уу, эсвэл доорх "SMS-ээр нэвтрэх"-ийг дарна уу');
+      return;
+    }
     if (!email || !password) { setError('Имэйл/утас болон нууц үг оруулна уу'); return; }
     setLoading(true); setError(''); setSuccess('');
     try {
@@ -377,7 +421,7 @@ export default function LoginPage() {
                       type={showPw ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="Нууц үг"
                       className="w-full rounded-xl px-4 py-3 text-sm outline-none focus:border-brand focus:shadow-[0_0_0_3px_rgba(204,0,0,.12)] transition pr-12"
                       style={{ border: '1.5px solid var(--esl-border)', background: 'var(--esl-bg-card)', color: 'var(--esl-text-primary)' }}
                       onKeyDown={(e) => e.key === 'Enter' && doLogin()}
@@ -404,6 +448,25 @@ export default function LoginPage() {
                 >
                   {loading ? 'Нэвтрэх...' : 'Нэвтрэх'}
                 </button>
+
+                {smsLoginPhone ? (
+                  <PhoneSmsVerify
+                    phone={smsLoginPhone}
+                    purpose="login"
+                    onVerified={finishSmsLogin}
+                    onCancel={() => setSmsLoginPhone(null)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startSmsLogin}
+                    disabled={loading}
+                    className="w-full py-3 rounded-xl font-bold text-sm cursor-pointer transition-all hover:border-brand disabled:opacity-50"
+                    style={{ background: 'transparent', border: '1.5px solid var(--esl-border)', color: 'var(--esl-text-primary)' }}
+                  >
+                    📱 SMS-ээр нэвтрэх (нууц үггүй)
+                  </button>
+                )}
               </div>
 
               {/* DAN OAuth separator and button */}

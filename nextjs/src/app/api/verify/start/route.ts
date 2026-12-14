@@ -9,7 +9,7 @@ import { callbackUrlFor, createVerifySession, isVerifyConfigured, newVerifyRef, 
 const PER_PHONE_WINDOW_MS = 10 * 60 * 1000;
 const PER_PHONE_MAX = 5;
 
-// POST /api/verify/start { phone, purpose: 'register' | 'link' }
+// POST /api/verify/start { phone, purpose: 'register' | 'link' | 'login' }
 // Verify.MN session үүсгэнэ. Хэрэглэгч буцаж ирсэн текстийг 144773 руу илгээнэ.
 export async function POST(req: NextRequest) {
   if (checkRateLimit(req).limited) {
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const phone = normalizeMnPhone(body?.phone);
   if (!phone) return fail('Утасны дугаар буруу байна (8 оронтой)', 400);
-  const purpose: VerifyPurpose = body?.purpose === 'link' ? 'link' : 'register';
+  const purpose: VerifyPurpose = body?.purpose === 'link' ? 'link' : body?.purpose === 'login' ? 'login' : 'register';
 
   let userId: string | null = null;
   if (purpose === 'link') {
@@ -29,6 +29,11 @@ export async function POST(req: NextRequest) {
     userId = auth.id;
     const taken = await prisma.user.findFirst({ where: { phone, NOT: { id: auth.id } }, select: { id: true } });
     if (taken) return fail('Энэ дугаар өөр бүртгэлд холбогдсон байна', 409);
+  } else if (purpose === 'login') {
+    // SMS-ээр нэвтрэх — тухайн дугаартай бүртгэл байх ёстой
+    const owner = await prisma.user.findFirst({ where: { phone }, select: { id: true } });
+    if (!owner) return fail('Энэ дугаараар бүртгэл олдсонгүй. Эхлээд бүртгүүлнэ үү.', 404);
+    userId = owner.id;
   } else {
     const taken = await prisma.user.findFirst({ where: { phone }, select: { id: true } });
     if (taken) return fail('Энэ дугаараар бүртгэл үүссэн байна. Нэвтэрнэ үү.', 409);

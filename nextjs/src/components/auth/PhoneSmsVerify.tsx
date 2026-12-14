@@ -22,7 +22,7 @@ type Phase = 'starting' | 'waiting' | 'verified' | 'expired' | 'error';
 
 interface Props {
   phone: string;
-  purpose: 'register' | 'link';
+  purpose: 'register' | 'link' | 'login';
   onVerified: (verificationId: string) => void;
   onCancel?: () => void;
 }

@@ -20,7 +20,7 @@ const API = 'https://api.verify.mn';
 // Андуурагдах тэмдэгтгүй (0/O, 1/I/L, эгшиг — үг үүсэхгүй). 3 том үсэг + ':' нь Rule руу очдог тул ашиглахгүй.
 const CHARS = 'BCDFGHJKMNPQRSTVWXZ23456789';
 export const VERIFY_SHORTCODE = '144773';
-export type VerifyPurpose = 'register' | 'link';
+export type VerifyPurpose = 'register' | 'link' | 'login';
 /** Баталгаажсанаас хойш бүртгэл/холболтыг дуусгах хугацаа. */
 const USE_WINDOW_MS = 10 * 60 * 1000;
 
