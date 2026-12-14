@@ -40,6 +40,7 @@ export async function GET(
     primaryColor: (config.chatColor as string) || (config.primaryColor as string) || '#E8242C',
     welcomeText: (config.chatWelcome as string) || `${shop.name}-д тавтай морилно уу!`,
     aiEnabled: config.chatAiEnabled !== false,
+    welcomeEnabled: config.chatWelcomeEnabled !== false && typeof config.chatWelcome === 'string' && config.chatWelcome.trim() !== '',
     quickReplies: (config.chatQuickReplies as string[]) || ['Үнэ хэд вэ?', 'Хэзээ хүргэх вэ?', 'Захиалах'],
     botName: (config.chatBotName as string) || shop.name,
     shopName: shop.name,
@@ -87,11 +88,8 @@ export async function PUT(
     data: {
       storefrontConfig: {
         ...existing,
-        chatColor: body.primaryColor,
-        chatWelcome: body.welcomeText,
-        chatAiEnabled: body.aiEnabled,
-        chatQuickReplies: body.quickReplies,
-        chatBotName: body.botName,
+        ...(typeof body.welcomeText === 'string' ? { chatWelcome: body.welcomeText.trim().slice(0, 500) } : {}),
+        ...(typeof body.welcomeEnabled === 'boolean' ? { chatWelcomeEnabled: body.welcomeEnabled } : {}),
       },
     },
   });

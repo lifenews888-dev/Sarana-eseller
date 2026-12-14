@@ -67,15 +67,6 @@ const DEFAULT_CONFIG: StoreConfig = {
   metaDescription: '',
 };
 
-const CATEGORY_OPTIONS = [
-  { value: 'fashion', label: '👗 Хувцас' },
-  { value: 'electronics', label: '📱 Электроник' },
-  { value: 'beauty', label: '💄 Гоо сайхан' },
-  { value: 'food', label: '🍔 Хоол' },
-  { value: 'sports', label: '⚽ Спорт' },
-  { value: 'home', label: '🏡 Гэр ахуй' },
-  { value: 'other', label: '📦 Бусад' },
-];
 
 const COLOR_PRESETS = ['#CC0000', '#6366F1', '#059669', '#D97706', '#EC4899', '#0891B2', '#7C3AED', '#0F172A'];
 
@@ -146,7 +137,6 @@ export default function StoreSettingsPage() {
             ctaText: config.heroCTA,
             announcement: config.announcement,
             showAnnouncement: config.showAnnouncement,
-            featuredCategories: config.featuredCategories,
             socialLinks: { facebook: config.socialFacebook, instagram: config.socialInstagram, tiktok: config.socialTiktok },
             contactInfo: { phone: config.phone, email: config.email, address: config.address },
             footerText: config.footerText,
@@ -392,34 +382,9 @@ export default function StoreSettingsPage() {
               )}
             </div>
 
-            {/* Featured Categories */}
-            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-6">
-              <h3 className="text-base font-bold text-[var(--esl-text-primary)] mb-4 flex items-center gap-2"><FolderOpen className="w-4 h-4" /> Нүүрэнд гарах ангилалууд</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {CATEGORY_OPTIONS.map((cat) => {
-                  const isSelected = config.featuredCategories.includes(cat.value);
-                  return (
-                    <button
-                      key={cat.value}
-                      onClick={() => {
-                        const cats = isSelected
-                          ? config.featuredCategories.filter((c) => c !== cat.value)
-                          : [...config.featuredCategories, cat.value];
-                        update('featuredCategories', cats);
-                      }}
-                      className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border cursor-pointer transition-all ${
-                        isSelected
-                          ? 'bg-brand/8 border-brand/20 text-brand'
-                          : 'bg-[var(--esl-bg-section)] border-[var(--esl-border)] text-[var(--esl-text-secondary)] hover:border-brand/30'
-                      }`}
-                    >
-                      {cat.label}
-                      {isSelected && <span className="ml-auto">✓</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="m-0 text-xs text-[var(--esl-text-muted)]">
+              Дэлгүүрийн хуудасны ангиллын шүүлтүүр таны барааны ангиллаас автоматаар үүснэ.
+            </p>
           </div>
         )}
 

@@ -16,18 +16,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const shop = await prisma.shop.findFirst({
       where: { OR: [{ slug: shopSlug }, { storefrontSlug: shopSlug }] },
-      select: { name: true, address: true, logo: true, industry: true, slug: true },
+      select: { name: true, address: true, logo: true, industry: true, slug: true, storefrontConfig: true },
     });
     if (!shop) return { title: 'Олдсонгүй — eseller.mn' };
 
-    const title = `${shop.name} — eseller.mn`;
+    // SEO табын гарчиг/тайлбар (өмнө нь хадгалагддаг ч хэрэглэгддэггүй байв)
+    const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
+    const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+    const title = s(cfg.metaTitle) || `${shop.name} — eseller.mn`;
+    const description = (s(cfg.metaDescription) || s(cfg.description) || shop.address || shop.name).slice(0, 300);
+    const image = s(cfg.coverImage) || s(cfg.logoUrl) || shop.logo || '';
     return {
       title,
-      description: shop.address || shop.name,
+      description,
+      alternates: { canonical: `https://eseller.mn/s/${shop.slug}` },
       openGraph: {
         title,
+        description,
         url: `https://eseller.mn/s/${shop.slug}`,
-        images: shop.logo ? [{ url: shop.logo }] : [],
+        images: image ? [{ url: image }] : [],
       },
     };
   } catch {
