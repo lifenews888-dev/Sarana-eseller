@@ -1,269 +1,184 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { BadgeCheck, Check, Clock, Loader2, MousePointerClick, Search, ShoppingBag, Users, Wallet, X } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
 import { useToast } from '@/components/shared/Toast';
-import {
-  Users, Check, X, Clock, Search, ShoppingBag, Loader2,
-  BadgeCheck, Package, TrendingUp,
-} from 'lucide-react';
+import { DashboardPage, DashboardHeader, DashboardStatGrid } from '@/components/dashboard/DashboardShell';
 
-/* ═══ Types ═══ */
-interface SellerProduct {
-  id: string;
-  productName: string;
-  isApproved: boolean;
-  clicks: number;
-  conversions: number;
-}
-
-interface Seller {
+interface SellerRow {
   id: string;
   name: string;
   username: string;
-  avatar?: string;
-  email: string;
+  avatar?: string | null;
   isVerified: boolean;
-  commissionRate: number;
-  totalSales: number;
-  totalEarned: number;
-  products: SellerProduct[];
-  pendingCount: number;
-  approvedCount: number;
+  links: number;
+  clicks: number;
+  orders: number;
+  sales: number;
+  owed: number;
+  paid: number;
+  pending: number;
+  requests: { id: string; productName: string; isApproved: boolean; createdAt: string }[];
 }
 
-type Tab = 'pending' | 'approved' | 'all';
+function authHeaders(): Record<string, string> {
+  const t = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  return { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) };
+}
 
-const API = process.env.NEXT_PUBLIC_API_URL || '';
-
+/**
+ * Борлуулагчид — энэ дэлгүүрийн бараагаар зарж буй хүмүүс (холбоос, товшилт, захиалга, комисс)
+ * ба "дэлгүүртээ нэмэх" хүсэлтүүд.
+ */
 export default function SellersPage() {
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('pending');
-  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [rows, setRows] = useState<SellerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [acting, setActing] = useState<string | null>(null);
 
-  const headers = useCallback(() => ({
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-  }), []);
-
-  const fetchSellers = useCallback(async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const res = await fetch(`${API}/api/store/sellers`, { headers: headers() });
-      const json = await res.json();
-      if (json.success) setSellers(json.data);
-      else toast.show('Борлуулагчдыг ачаалж чадсангүй', 'error');
-    } catch {
-      toast.show('Сервертэй холбогдож чадсангүй', 'error');
+      const res = await fetch('/api/store/sellers', { headers: authHeaders() });
+      const j = await res.json();
+      if (!res.ok || j.success === false) throw new Error(j.error || 'Ачаалж чадсангүй');
+      setRows(Array.isArray(j.data) ? j.data : []);
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Ачаалж чадсангүй', 'error');
     } finally {
       setLoading(false);
     }
-  }, [headers, toast]);
+  }, [toast]);
 
-  useEffect(() => { fetchSellers(); }, [fetchSellers]);
+  useEffect(() => {
+    const t = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(t);
+  }, [load]);
 
-  const handleAction = async (productId: string, action: 'approve' | 'reject') => {
-    setActing(productId);
+  async function decide(requestId: string, action: 'approve' | 'reject') {
+    setActing(requestId);
     try {
-      const res = await fetch(`${API}/api/store/sellers/${productId}`, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify({ action }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        toast.show(action === 'approve' ? 'Зөвшөөрөгдлөө' : 'Татгалзлаа', 'ok');
-        fetchSellers();
-      } else {
-        toast.show(json.message || 'Алдаа гарлаа', 'error');
-      }
-    } catch {
-      toast.show('Сервертэй холбогдож чадсангүй', 'error');
+      const res = await fetch(`/api/store/sellers/${requestId}`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ action }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.success === false) throw new Error(j.error || 'Алдаа гарлаа');
+      toast.show(action === 'approve' ? 'Зөвшөөрлөө' : 'Татгалзлаа', 'ok');
+      void load();
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
     } finally {
       setActing(null);
     }
-  };
+  }
 
-  /* ═══ Derived data ═══ */
-  const q = search.toLowerCase();
-  const filtered = sellers.filter(s => !q || s.name.toLowerCase().includes(q) || s.username.toLowerCase().includes(q));
-  const pending = filtered.filter(s => s.pendingCount > 0);
-  const approved = filtered.filter(s => s.approvedCount > 0);
-  const visible = tab === 'pending' ? pending : tab === 'approved' ? approved : filtered;
+  const q = search.trim().toLowerCase();
+  const visible = rows.filter((r) => !q || r.name.toLowerCase().includes(q) || r.username.toLowerCase().includes(q));
+  const pendingRequests = rows.flatMap((r) => r.requests.filter((x) => !x.isApproved).map((x) => ({ ...x, seller: r })));
+  const totalSales = rows.reduce((s, r) => s + r.sales, 0);
+  const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
+  const totalPaid = rows.reduce((s, r) => s + r.paid, 0);
 
-  const totalEarned = sellers.reduce((s, x) => s + x.totalEarned, 0);
-  const totalPending = sellers.reduce((s, x) => s + x.pendingCount, 0);
-
-  /* ═══ Render ═══ */
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--esl-text-primary)' }}>Борлуулагчид</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--esl-text-muted)' }}>
-            Борлуулагчдын хүсэлт батлах, гүйцэтгэл хянах
-          </p>
-        </div>
-        {totalPending > 0 && (
-          <span className="flex items-center gap-1.5 px-3 py-1.5 bg-[rgba(232,36,44,0.1)] text-[#E8242C] text-xs font-bold rounded-full">
-            <Clock className="w-3 h-3" /> {totalPending} хүсэлт хүлээгдэж байна
-          </span>
-        )}
-      </div>
+    <DashboardPage>
+      <DashboardHeader
+        badge="Дэлгүүр"
+        title="Борлуулагчид"
+        subtitle="Таны барааг холбоос, QR-ээр зарж буй хүмүүс. Комисс зөвхөн зарагдсан захиалгаас бодогдоно."
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { icon: Users, label: 'Нийт борлуулагч', value: sellers.length },
-          { icon: TrendingUp, label: 'Нийт комисс олсон', value: formatPrice(totalEarned) },
-          { icon: Clock, label: 'Хүлээгдэж буй', value: totalPending },
-        ].map(s => (
-          <div key={s.label} className="flex items-center gap-3 p-4 rounded-2xl border" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-            <div className="w-10 h-10 rounded-xl bg-[rgba(232,36,44,0.1)] flex items-center justify-center">
-              <s.icon className="w-5 h-5 text-[#E8242C]" />
-            </div>
-            <div>
-              <p className="text-xs" style={{ color: 'var(--esl-text-muted)' }}>{s.label}</p>
-              <p className="text-lg font-bold" style={{ color: 'var(--esl-text-primary)' }}>{s.value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <DashboardStatGrid
+        cols={4}
+        items={[
+          { icon: Users, label: 'Борлуулагч', value: rows.length, tone: 'info' },
+          { icon: ShoppingBag, label: 'Тэдний борлуулалт', value: formatPrice(totalSales), tone: 'success' },
+          { icon: Clock, label: 'Төлөх комисс', value: formatPrice(totalOwed), tone: 'warning' },
+          { icon: Wallet, label: 'Төлсөн комисс', value: formatPrice(totalPaid), tone: 'neutral' },
+        ]}
+      />
 
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'var(--esl-bg-page)' }}>
-        {([
-          { key: 'pending' as Tab, label: `Хүлээгдэж буй (${pending.length})`, icon: Clock },
-          { key: 'approved' as Tab, label: `Зөвшөөрөгдсөн (${approved.length})`, icon: Check },
-          { key: 'all' as Tab, label: 'Бүгд', icon: Users },
-        ]).map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-sm font-semibold border-none cursor-pointer transition-all ${
-              tab === t.key ? 'bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] shadow-sm' : 'bg-transparent text-[var(--esl-text-muted)]'
-            }`}>
-            <t.icon className="w-4 h-4" /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--esl-text-muted)' }} />
-        <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Борлуулагч хайх..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm outline-none focus:border-[#E8242C]"
-          style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
-      </div>
-
-      {/* Loading */}
-      {loading && (
-        <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-[#E8242C] animate-spin" />
-          <p className="text-sm mt-3" style={{ color: 'var(--esl-text-muted)' }}>Ачааллаж байна...</p>
-        </div>
+      {pendingRequests.length > 0 && (
+        <section className="mb-5 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+          <h2 className="m-0 mb-1 text-sm font-bold text-[var(--esl-text-primary)]">Дэлгүүртээ нэмэх хүсэлт ({pendingRequests.length})</h2>
+          <p className="m-0 mb-3 text-xs text-[var(--esl-text-muted)]">Борлуулагч таны барааг өөрийн хуудсанд байршуулахыг хүсч байна.</p>
+          <ul className="m-0 list-none space-y-2 p-0">
+            {pendingRequests.map((r) => (
+              <li key={r.id} className="flex flex-col gap-2 rounded-xl bg-[var(--esl-bg-card)] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-sm text-[var(--esl-text-primary)]"><b>{r.seller.name}</b> — {r.productName}</span>
+                <span className="flex gap-2">
+                  <button type="button" disabled={acting === r.id} onClick={() => void decide(r.id, 'approve')}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border-none bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60 sm:flex-none">
+                    <Check className="h-3.5 w-3.5" /> Зөвшөөрөх
+                  </button>
+                  <button type="button" disabled={acting === r.id} onClick={() => void decide(r.id, 'reject')}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--esl-border)] bg-transparent px-3 py-2 text-xs font-bold text-[var(--esl-text-secondary)] disabled:opacity-60 sm:flex-none">
+                    <X className="h-3.5 w-3.5" /> Татгалзах
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      {/* Empty */}
-      {!loading && visible.length === 0 && (
-        <div className="text-center py-16">
-          <Users className="w-10 h-10 mx-auto mb-3" style={{ color: 'var(--esl-text-muted)' }} />
-          <p className="text-sm font-semibold" style={{ color: 'var(--esl-text-primary)' }}>Борлуулагч байхгүй байна</p>
-          <p className="text-xs mt-1" style={{ color: 'var(--esl-text-muted)' }}>
-            {tab === 'pending' ? 'Хүлээгдэж буй хүсэлт алга' : 'Борлуулагч олдсонгүй'}
-          </p>
+      <div className="mb-4 flex items-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3">
+        <Search className="h-4 w-4 text-[var(--esl-text-muted)]" />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Борлуулагч хайх…"
+          className="w-full border-none bg-transparent py-3 text-sm text-[var(--esl-text-primary)] outline-none" />
+      </div>
+
+      {loading ? (
+        <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-[var(--esl-text-muted)]" /></div>
+      ) : visible.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-8 text-center">
+          <Users className="mx-auto mb-3 h-10 w-10 text-[var(--esl-text-muted)]" />
+          <p className="m-0 text-sm font-bold text-[var(--esl-text-primary)]">{rows.length ? 'Хайлтад тохирох борлуулагч алга' : 'Одоогоор борлуулагч алга'}</p>
+          {!rows.length && (
+            <p className="m-0 mx-auto mt-1 max-w-md text-xs text-[var(--esl-text-muted)]">
+              Бараандаа борлуулагчийн комисс тохируулбал eseller-ийн борлуулагчид таны барааг олж хуваалцана.{' '}
+              <Link href="/dashboard/store/products" className="font-bold text-[#E8242C] no-underline">Бараа руу очих →</Link>
+            </p>
+          )}
         </div>
-      )}
-
-      {/* Seller cards */}
-      {!loading && visible.length > 0 && (
-        <div className="space-y-4">
-          {visible.map(seller => {
-            const pendingProducts = seller.products.filter(p => !p.isApproved);
-            const approvedProducts = seller.products.filter(p => p.isApproved);
-
-            return (
-              <div key={seller.id} className="rounded-2xl border overflow-hidden" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
-                {/* Seller info */}
-                <div className="p-5 flex items-start gap-4">
-                  {seller.avatar ? (
-                    <img src={seller.avatar} alt={seller.name} className="w-12 h-12 rounded-full object-cover shrink-0" />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-[rgba(232,36,44,0.1)] flex items-center justify-center text-lg font-bold text-[#E8242C] shrink-0">
-                      {seller.name.charAt(0)}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <h3 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>{seller.name}</h3>
-                      {seller.isVerified && <BadgeCheck className="w-4 h-4 text-[#E8242C]" />}
-                      <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: 'var(--esl-bg-page)', color: 'var(--esl-text-muted)' }}>@{seller.username}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-3 mt-1.5 text-xs" style={{ color: 'var(--esl-text-muted)' }}>
-                      <span>Комисс: <strong className="text-[#E8242C]">{seller.commissionRate}%</strong></span>
-                      <span>Борлуулалт: <strong style={{ color: 'var(--esl-text-primary)' }}>{seller.totalSales}</strong></span>
-                      <span>Олсон: <strong className="text-[#E8242C]">{formatPrice(seller.totalEarned)}</strong></span>
-                    </div>
-                  </div>
+      ) : (
+        <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-2">
+          {visible.map((r) => (
+            <li key={r.id} className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E8242C]/10 text-sm font-bold text-[#E8242C]">
+                  {r.avatar ? <img src={r.avatar} alt="" className="h-full w-full object-cover" /> : (r.name || '?').slice(0, 1).toUpperCase()}
                 </div>
-
-                {/* Approved products */}
-                {approvedProducts.length > 0 && (
-                  <div className="px-5 pb-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--esl-text-muted)' }}>
-                      <Package className="w-3 h-3 inline mr-1" />Зөвшөөрөгдсөн ({approvedProducts.length})
-                    </p>
-                    <div className="flex gap-2 flex-wrap">
-                      {approvedProducts.map(p => (
-                        <span key={p.id} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border" style={{ background: 'var(--esl-bg-page)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
-                          <ShoppingBag className="w-3 h-3" /> {p.productName}
-                          <span style={{ color: 'var(--esl-text-muted)' }}>· {p.clicks} клик · {p.conversions} борлуулалт</span>
-                        </span>
-                      ))}
-                    </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-sm font-bold text-[var(--esl-text-primary)]">
+                    <span className="truncate">{r.name}</span>
+                    {r.isVerified && <BadgeCheck className="h-4 w-4 shrink-0 text-blue-500" />}
                   </div>
-                )}
-
-                {/* Pending products with actions */}
-                {pendingProducts.length > 0 && (
-                  <div className="px-5 pb-4 border-t" style={{ borderColor: 'var(--esl-border)' }}>
-                    <p className="text-[10px] font-bold uppercase tracking-wider mb-2 mt-3" style={{ color: 'var(--esl-text-muted)' }}>
-                      <Clock className="w-3 h-3 inline mr-1" />Хүлээгдэж буй ({pendingProducts.length})
-                    </p>
-                    <div className="space-y-2">
-                      {pendingProducts.map(p => (
-                        <div key={p.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border" style={{ background: 'var(--esl-bg-page)', borderColor: 'var(--esl-border)' }}>
-                          <div className="flex items-center gap-2 min-w-0">
-                            <ShoppingBag className="w-4 h-4 shrink-0 text-[#E8242C]" />
-                            <span className="text-sm font-medium truncate" style={{ color: 'var(--esl-text-primary)' }}>{p.productName}</span>
-                          </div>
-                          <div className="flex gap-2 shrink-0">
-                            <button
-                              disabled={acting === p.id}
-                              onClick={() => handleAction(p.id, 'approve')}
-                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8242C] text-white border-none cursor-pointer hover:bg-[#C41E25] transition disabled:opacity-50">
-                              {acting === p.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} Зөвшөөрөх
-                            </button>
-                            <button
-                              disabled={acting === p.id}
-                              onClick={() => handleAction(p.id, 'reject')}
-                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer hover:bg-[var(--esl-bg-page)] transition disabled:opacity-50"
-                              style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-muted)' }}>
-                              <X className="w-3 h-3" /> Татгалзах
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                  <div className="text-xs text-[var(--esl-text-muted)]">@{r.username}</div>
+                </div>
               </div>
-            );
-          })}
-        </div>
+              <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+                {[
+                  { icon: MousePointerClick, label: 'Товшилт', value: r.clicks.toLocaleString() },
+                  { icon: ShoppingBag, label: 'Захиалга', value: r.orders.toLocaleString() },
+                  { icon: Clock, label: 'Төлөх', value: formatPrice(r.owed + r.pending) },
+                  { icon: Wallet, label: 'Төлсөн', value: formatPrice(r.paid) },
+                ].map((m) => (
+                  <div key={m.label} className="rounded-xl bg-[var(--esl-bg-section)] px-1 py-2">
+                    <div className="text-sm font-black text-[var(--esl-text-primary)]">{m.value}</div>
+                    <div className="text-[10px] text-[var(--esl-text-muted)]">{m.label}</div>
+                  </div>
+                ))}
+              </div>
+              {r.owed > 0 && (
+                <Link href="/dashboard/store/commissions" className="mt-3 block rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-600 no-underline">
+                  {formatPrice(r.owed)} комисс төлөх хугацаа болсон → Комисс хэсэгт «Төлсөн» гэж тэмдэглэнэ үү
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+    </DashboardPage>
   );
 }

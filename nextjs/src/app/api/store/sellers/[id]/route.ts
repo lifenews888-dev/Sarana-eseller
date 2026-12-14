@@ -1,22 +1,24 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireSeller, json, errorJson } from '@/lib/api-auth';
+import { NextResponse } from 'next/server';
+import { requireShopForRequest, json, errorJson } from '@/lib/api-auth';
 
 // POST /api/store/sellers/[id] — approve or reject seller product
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = requireSeller(req);
-  if (user instanceof Response) return user;
+  const ctx = await requireShopForRequest(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const user = ctx.user;
 
   const { id } = await params;
   const { action } = await req.json(); // 'approve' | 'reject'
 
   const sp = await prisma.sellerProduct.findUnique({
     where: { id },
-    include: { product: { select: { userId: true } } },
+    include: { product: { select: { userId: true, shopId: true } } },
   });
 
   if (!sp) return errorJson('Олдсонгүй', 404);
-  if (sp.product.userId !== user.id) return errorJson('Зөвшөөрөлгүй', 403);
+  if (sp.product.shopId ? sp.product.shopId !== ctx.shopId : sp.product.userId !== user.id) return errorJson('Зөвшөөрөлгүй', 403);
 
   if (action === 'approve') {
     await prisma.sellerProduct.update({
