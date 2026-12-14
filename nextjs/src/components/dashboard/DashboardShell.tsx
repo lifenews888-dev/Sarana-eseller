@@ -160,7 +160,7 @@ export function DashboardQuickLinks({
           );
         }
         return (
-          <Link key={item.href + item.label} href={item.href} className={className}>
+          <Link key={item.href + item.label} href={item.href} prefetch={false} className={className}>
             {body}
           </Link>
         );
@@ -201,7 +201,7 @@ export function DashboardPrimaryButton({
   className?: string;
 }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       className={cn(
         'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#E8242C] px-4 text-sm font-bold text-white no-underline shadow-sm transition hover:bg-[#C41E25]',
@@ -223,7 +223,7 @@ export function DashboardSecondaryButton({
   className?: string;
 }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       className={cn(
         'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-4 text-sm font-bold text-[var(--esl-text-primary)] no-underline transition hover:border-[#E8242C]/40',
