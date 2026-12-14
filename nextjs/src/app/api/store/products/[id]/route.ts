@@ -51,6 +51,14 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
       stock: body.stock !== undefined ? Number(body.stock) || 0 : undefined,
       commission: body.commission !== undefined ? Number(body.commission) || 0 : undefined,
       deliveryFee: body.deliveryFee !== undefined ? (body.deliveryFee ? Number(body.deliveryFee) : null) : undefined,
+      estimatedMins: body.estimatedMins !== undefined ? (body.estimatedMins ? Number(body.estimatedMins) : null) : undefined,
+      allowAffiliate: typeof body.allowAffiliate === 'boolean' ? body.allowAffiliate : undefined,
+      affiliateCommission: body.affiliateCommission !== undefined
+        ? Math.min(50, Math.max(0, Number(body.affiliateCommission) || 0))
+        : undefined,
+      metadata: body.metadata && typeof body.metadata === 'object'
+        ? { ...((loaded.product.metadata as Record<string, unknown> | null) || {}), ...body.metadata }
+        : undefined,
       isActive: typeof body.isActive === 'boolean' ? body.isActive : undefined,
       // shopId-гүй хуучин барааг идэвхтэй дэлгүүрт холбоно
       shopId: loaded.product.shopId || loaded.session.shopId,

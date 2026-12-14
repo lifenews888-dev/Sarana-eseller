@@ -75,7 +75,14 @@ const ENTITY_DEFS: Record<EntityType, {
   },
 };
 
-const STEPS = ['Төрөл сонгох', 'Үндсэн мэдээлэл', 'Баталгаажуулалт', 'Профайл тохируулах', 'Үнийн төлөвлөгөө'];
+const STEPS = ['Төрөл сонгох', 'Үндсэн мэдээлэл', 'Баталгаажуулалт', 'Профайл & төлбөр', 'Үнийн төлөвлөгөө'];
+
+// Утсаар бүртгүүлсэн хэрэглэгчийн системийн дотоод имэйлийг (…@phone.eseller.mn) олон нийтэд харуулахгүй
+function publicEmail(email?: string | null): string {
+  return email && !email.endsWith('@phone.eseller.mn') ? email : '';
+}
+
+const PAY_BANKS = ['Хаан банк', 'Голомт банк', 'ХХБ', 'Төрийн банк', 'Хас банк', 'Капитрон банк', 'Ариг банк', 'Богд банк', 'М банк', 'Транс банк'];
 const DISTRICTS = ['СБД', 'ЧД', 'БЗД', 'ХУД', 'СХД', 'БГД', 'НД', 'Хан-Уул', 'Налайх', 'Багануур'];
 
 function toSellerSlug(value: string): string {
@@ -112,13 +119,15 @@ export default function BecomeSellerPage() {
   const [selectedPlan, setSelectedPlan] = useState('free');
 
   const [form, setForm] = useState({
-    name: '', slug: '', phone: '', email: user?.email || '',
+    name: '', slug: '', phone: '', email: publicEmail(user?.email),
     category: '', description: '', address: '', district: '',
     socialFb: '', socialIg: '', website: '',
     regNumber: '', licenseNumber: '',
     logo: '', coverImage: '',
     // Pre-order specific
     sourceCountry: '', deliveryDays: '', minimumOrderQty: '', advancePaymentPct: '30',
+    // Төлбөр хүлээн авах данс (захиалгын төлбөр дэлгүүрт шууд ордог)
+    payBank: '', payAccount: '', payHolder: '',
   });
 
   // Нэвтрээгүй бол login руу redirect.
@@ -134,7 +143,7 @@ export default function BecomeSellerPage() {
     if (!user) return;
     setForm((prev) => ({
       ...prev,
-      email: prev.email || user.email || '',
+      email: prev.email || publicEmail(user.email),
       phone: prev.phone || user.phone || '',
     }));
   }, [user]);
@@ -199,7 +208,7 @@ export default function BecomeSellerPage() {
           plan: selectedPlan,
           // Самбарын "Шинэ дэлгүүр нээх"-ээс ирсэн бол одоо байгаа дэлгүүрийг засахгүй, шинээр үүсгэнэ
           createNew: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1',
-          ...form,
+          ...Object.fromEntries(Object.entries(form).filter(([k]) => !k.startsWith('pay'))),
           slug: safeSlug,
           phone: phoneDigits,
         }),
@@ -210,6 +219,14 @@ export default function BecomeSellerPage() {
         throw new Error(payload?.error || data?.error || 'Бүртгэл амжилтгүй боллоо');
       }
       if (data?.token && data?.user) login(data.token, data.user);
+      // Данс бөглөсөн бол шинэ дэлгүүрт хадгална (алдаа гарвал самбарын жагсаалтаас дахин оруулж болно)
+      if (form.payBank && form.payAccount.trim() && form.payHolder.trim()) {
+        await fetch('/api/store/payment-info', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data?.token || token}` },
+          body: JSON.stringify({ bankName: form.payBank, accountNumber: form.payAccount.trim(), accountHolder: form.payHolder.trim() }),
+        }).catch(() => null);
+      }
       setSubmitted(true);
       // Soft continue into dashboard after a short success pause
       const next = typeof data?.next === 'string' ? data.next : roleHome('seller');
@@ -322,7 +339,7 @@ export default function BecomeSellerPage() {
                 <div>
                   <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Slug (URL)</label>
                   <div className="flex">
-                    <span className="px-4 py-3 bg-[var(--esl-bg-elevated)] border border-r-0 border-[var(--esl-border)] rounded-l-xl text-xs text-[var(--esl-text-muted)]">eseller.mn/</span>
+                    <span className="px-4 py-3 bg-[var(--esl-bg-elevated)] border border-r-0 border-[var(--esl-border)] rounded-l-xl text-xs text-[var(--esl-text-muted)]">eseller.mn/s/</span>
                     <input type="text" value={form.slug} onChange={(e) => updateForm('slug', toSellerSlug(e.target.value))}
                       className="flex-1 px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-r-xl text-sm font-mono text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
                   </div>
@@ -472,6 +489,25 @@ export default function BecomeSellerPage() {
                     </div>
                   </>
                 )}
+                {(entityType === 'store' || entityType === 'pre_order' || entityType === 'digital' || entityType === 'service') && (
+                  <div className="rounded-xl border border-[#16A34A]/30 bg-[#16A34A]/5 p-4 space-y-3">
+                    <div>
+                      <p className="text-sm font-bold text-[var(--esl-text-primary)] m-0">Төлбөр хүлээн авах данс</p>
+                      <p className="text-xs text-[var(--esl-text-muted)] m-0 mt-1">Худалдан авагч захиалгын төлбөрийг энэ дансанд шууд шилжүүлнэ. Дараа нь &quot;Мөнгө &amp; комисс&quot; хэсгээс өөрчилж болно.</p>
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-3">
+                      <select value={form.payBank} onChange={(e) => updateForm('payBank', e.target.value)}
+                        className="w-full px-3 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none cursor-pointer">
+                        <option value="">Банк сонгох</option>
+                        {PAY_BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                      <input type="text" inputMode="numeric" value={form.payAccount} onChange={(e) => updateForm('payAccount', e.target.value)} placeholder="Дансны дугаар"
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)]" />
+                      <input type="text" value={form.payHolder} onChange={(e) => updateForm('payHolder', e.target.value)} placeholder="Эзэмшигчийн нэр"
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)]" />
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block"><Globe className="w-3 h-3 inline mr-1" />Вэбсайт</label>
@@ -535,7 +571,7 @@ export default function BecomeSellerPage() {
                   {[
                     ['Төрөл', `${def.label}`],
                     ['Нэр', form.name],
-                    ['URL', `eseller.mn/${form.slug}`],
+                    ['URL', `eseller.mn/s/${form.slug}`],
                     ['Утас', form.phone],
                     ['Төлөвлөгөө', PLANS[selectedPlan].name + ' — ' + PLANS[selectedPlan].price],
                     ...(form.district ? [['Дүүрэг', form.district]] : []),

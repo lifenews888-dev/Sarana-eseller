@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import {
   getCurrentPlan,
   getRemainingDays,
-  getUsagePercent,
+
 } from '@/lib/subscription';
 import { LocationCoordReminder } from '@/components/seller/LocationCoordReminder';
 import VatStatusWidget from '@/components/store/VatStatusWidget';
@@ -25,7 +25,7 @@ import {
 import {
   Wallet, ClipboardList, Package, TrendingUp, BarChart3,
   CheckCircle, Trophy, Link as LinkIcon, FolderOpen, Palette,
-  LineChart, Settings, Building2, Car, Home, MessageCircle, Zap,
+  LineChart, Building2, Car, Home, MessageCircle, Zap,
 } from 'lucide-react';
 
 type AnalyticsData = {
@@ -157,26 +157,19 @@ export default function SellerDashboardPage() {
 
   // Date
   const today = new Date();
-  const dateStr = today.toLocaleDateString('mn-MN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  });
+  // Хөтөч mn-MN локалийг дэмждэггүй тул англиар ("Monday, December 14") гарч байсан
+  const MN_WEEKDAYS = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
+  const dateStr = `${today.getFullYear()} оны ${today.getMonth() + 1}-р сарын ${today.getDate()}, ${MN_WEEKDAYS[today.getDay()]}`;
 
   const storeName = user?.store?.name || 'Миний дэлгүүр';
   const storeSlug = user?.store?.slug || user?.username || 'mystore';
   const entityActions = getEntityActions(user?.entityType);
 
-  // Usage bars
-  const usages = [
-    { label: 'Бараа', pct: getUsagePercent('products'), color: 'bg-[#E8242C]' },
-    { label: 'Ажилчид', pct: getUsagePercent('staff'), color: 'bg-[#16A34A]' },
-    { label: 'Хадгалах зай', pct: getUsagePercent('storage'), color: 'bg-[#2563EB]' },
-    { label: 'AI кредит', pct: getUsagePercent('aiCredits'), color: 'bg-[#D97706]' },
-  ];
+  // Багцын ашиглалт — зөвхөн бодит тоо (өмнө нь localStorage-ийн хуурамч "Ажилчид 100%" гэх мэт харагддаг байв)
+  const productLimit = plan.limits.maxProducts;
+  const productPct = productLimit > 0 ? Math.min(100, Math.round((products.length / productLimit) * 100)) : -1;
 
-  const weeklySales: number[] = analytics?.daily?.map((d) => d.revenue) || [48000, 72000, 35000, 91000, 64000, 110000, 85000];
+  const weeklySales: number[] = analytics?.daily?.map((d) => d.revenue) || [0, 0, 0, 0, 0, 0, 0];
   const weeklyTotal = weeklySales.reduce((a: number, b: number) => a + b, 0);
   const maxWeekly = Math.max(...weeklySales, 1);
 
@@ -186,7 +179,6 @@ export default function SellerDashboardPage() {
     { icon: ClipboardList, label: 'Захиалга', desc: 'Удирдлага', href: '/dashboard/store/orders', color: '#D97706' },
     { icon: Palette, label: 'AI Постер', desc: 'Маркетинг', href: '/dashboard/store/ai-poster', color: '#DB2777' },
     { icon: LineChart, label: 'Аналитик', desc: 'Тайлан', href: '/dashboard/store/analytics', color: '#2563EB' },
-    { icon: Settings, label: 'Тохиргоо', desc: 'Дэлгүүр', href: '/dashboard/store/store-settings', color: '#64748B' },
   ];
 
   const firstName = user?.name?.split(' ')[0] || user?.name || 'Худалдагч';
@@ -213,7 +205,7 @@ export default function SellerDashboardPage() {
 
   return (
     <DashboardPage>
-      <div className="space-y-5 sm:space-y-6">
+      <div className="space-y-5 sm:space-y-6 pb-24 lg:pb-0">
         <LocationCoordReminder />
         <VatStatusWidget />
 
@@ -260,8 +252,7 @@ export default function SellerDashboardPage() {
             {totalOrders === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-[var(--esl-text-muted)]">
                 <BarChart3 className="w-8 h-8 mb-2" />
-                <p className="text-sm font-medium">Анхны захиалга ирэхэд chart харагдана</p>
-                <Link href="/dashboard/store/products" className="text-xs text-[#E8242C] font-semibold mt-2 no-underline hover:underline">+ Бараа нэмэх</Link>
+                <p className="text-sm font-medium">Анхны захиалга ирэхэд график энд гарна</p>
               </div>
             ) : (
               <div className="flex items-end gap-2 h-40">
@@ -300,10 +291,7 @@ export default function SellerDashboardPage() {
             {activeOrders.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-[var(--esl-text-muted)]">
                 <ClipboardList className="w-8 h-8 mb-2" />
-                <p className="text-sm mb-3">Идэвхтэй захиалга байхгүй</p>
-                <Link href="/dashboard/store/products" className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#E8242C] text-white text-xs font-bold rounded-lg no-underline hover:bg-[#C41E25] transition">
-                  + Бараа нэмэх
-                </Link>
+                <p className="text-sm">Идэвхтэй захиалга байхгүй</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -441,33 +429,36 @@ export default function SellerDashboardPage() {
               )}
             </div>
             <div className="flex items-center gap-4">
-              <span className="text-sm text-[var(--esl-text-secondary)]">
-                {daysLeft > 0 ? `${daysLeft} хоног үлдсэн` : 'Хугацаа дууссан'}
-              </span>
+              {plan.id !== 'free' && (
+                <span className="text-sm text-[var(--esl-text-secondary)]">
+                  {daysLeft > 0 ? `${daysLeft} хоног үлдсэн` : 'Хугацаа дууссан'}
+                </span>
+              )}
               <Link
                 href="/dashboard/store/package"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#E8242C] text-white text-sm font-bold rounded-xl hover:bg-[#C41E25] transition-colors shadow-sm no-underline"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#E8242C] text-white text-sm font-bold rounded-xl hover:bg-[#C41E25] transition-colors no-underline"
               >
-                <Zap className="w-4 h-4" /> Pro болох
+                <Zap className="w-4 h-4" /> Багц сайжруулах
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {usages.map((u) => (
-              <div key={u.label} className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-[var(--esl-text-secondary)]">{u.label}</span>
-                  <span className="text-sm font-semibold text-[var(--esl-text-primary)]">{u.pct < 0 ? 'Хязгааргүй' : `${u.pct}%`}</span>
-                </div>
-                <div className="h-2 bg-[var(--esl-bg-section)] rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-700 ${u.color}`}
-                    style={{ width: `${u.pct < 0 ? 0 : Math.max(u.pct, 2)}%` }}
-                  />
-                </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-[var(--esl-text-secondary)]">Бараа</span>
+              <span className="text-sm font-semibold text-[var(--esl-text-primary)]">
+                {productLimit > 0 ? `${products.length} / ${productLimit}` : `${products.length} · хязгааргүй`}
+              </span>
+            </div>
+            {productPct >= 0 && (
+              <div className="h-2 bg-[var(--esl-bg-section)] rounded-full overflow-hidden">
+                <div className={`h-full rounded-full transition-all duration-700 ${productPct >= 90 ? 'bg-[#E8242C]' : 'bg-[#16A34A]'}`}
+                  style={{ width: `${Math.max(productPct, 2)}%` }} />
               </div>
-            ))}
+            )}
+            {productPct >= 90 && (
+              <p className="m-0 text-xs text-[#E8242C]">Барааны хязгаар дүүрэх дөхлөө — багцаа сайжруулбал илүү бараа нэмнэ.</p>
+            )}
           </div>
         </div>
 
