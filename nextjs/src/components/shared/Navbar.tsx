@@ -15,6 +15,7 @@ const NAV_LINKS = [
   { href: '/store', label: 'Дэлгүүр', show: 'hidden sm:inline-flex' },
   { href: '/shops', label: 'Дэлгүүрүүд', show: 'hidden md:inline-flex' },
   { href: '/feed', label: 'Зарын булан', show: 'hidden sm:inline-flex' },
+  { href: '/earn', label: 'Зараад ол', show: 'hidden md:inline-flex' },
   { href: '/open-shop', label: 'Дэлгүүр нээх', show: 'hidden xl:inline-flex' },
 ] as const;
 
