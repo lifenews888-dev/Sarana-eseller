@@ -7,6 +7,8 @@ import { SERVICE_INDUSTRIES } from '@/lib/types/service';
 import ServiceProfileClient from '@/components/service-profile/ServiceProfileClient';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
 import { resolveShopSlug as resolveSlug } from '@/lib/shop-site';
+import { loadSellerSite, sellerStoreProducts } from '@/lib/seller-site';
+import SellerStoreHome from '@/components/storefront/SellerStoreHome';
 import { postExcerpt } from '@/lib/shop-posts';
 import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
@@ -21,7 +23,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       where: { OR: [{ slug: shopSlug }, { storefrontSlug: shopSlug }] },
       select: { name: true, address: true, logo: true, industry: true, slug: true, storefrontConfig: true },
     });
-    if (!shop) return { title: 'Олдсонгүй — eseller.mn' };
+    if (!shop) {
+      const seller = await loadSellerSite((await params).shopSlug);
+      if (!seller) return { title: 'Олдсонгүй — eseller.mn' };
+      const title = seller.site.name;
+      const description = seller.site.about || `${seller.site.name} — баталгаажсан дэлгүүрүүдийн сонгосон бараа`;
+      return { title: { absolute: title }, description, openGraph: { title, description, images: seller.site.logoUrl ? [{ url: seller.site.logoUrl }] : [] } };
+    }
 
     // SEO табын гарчиг/тайлбар (өмнө нь хадгалагддаг ч хэрэглэгддэггүй байв)
     const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
@@ -62,8 +70,21 @@ export default async function ShopProfilePage({ params }: Props) {
     notFound();
   }
 
+  // Ижил нэртэй дэлгүүр байхгүй бол батлагдсан борлуулагчийн дэлгүүр
+  if (!shop) {
+    const seller = await loadSellerSite(slugParam);
+    if (!seller) notFound();
+    const products = await sellerStoreProducts(seller.profile);
+    return (
+      <SellerStoreHome
+        site={seller.site}
+        products={JSON.parse(JSON.stringify(products))}
+        shopCount={new Set(products.map((p) => p.shopId).filter(Boolean)).size}
+      />
+    );
+  }
   // Хаагдсан дэлгүүрийг нийтэд харуулахгүй
-  if (!shop || shop.isBlocked) notFound();
+  if (shop.isBlocked) notFound();
 
   // Detect service shop by industry
   const serviceIndustries = ['salon', 'service', 'clinic', 'gym', 'spa', 'beauty'];

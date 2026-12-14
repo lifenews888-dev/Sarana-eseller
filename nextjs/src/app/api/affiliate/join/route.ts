@@ -6,6 +6,8 @@ import { isVerifyConfigured } from '@/lib/verifyMn';
 import { parseShopPaymentInfo } from '@/lib/shop-payment';
 import { kycStatusOf, maskRegister, normalizeRegisterNumber } from '@/lib/affiliate-kyc';
 
+const RESERVED = new Set(['www', 'api', 'admin', 'dashboard', 'cdn', 'mail', 'dev', 'staging', 'app', 'help', 'support', 'blog']);
+
 // Борлуулагч болох — шалгууртай:
 //  1. Утас Verify.MN-ээр баталгаажсан байх
 //  2. Овог нэр, регистр, шимтгэл авах данс бөглөнө → kycStatus = pending
@@ -108,7 +110,13 @@ export async function POST(req: NextRequest) {
     const base = (user.username || user.email?.split('@')[0] || user.phone || `aff${user.id.slice(-6)}`)
       .toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || `aff${user.id.slice(-6)}`;
     let username = base.length >= 3 ? base : `aff${base}${user.id.slice(-4)}`;
-    for (let i = 1; await prisma.sellerProfile.findUnique({ where: { username } }); i++) username = `${base}${i}`;
+    // Нэр нь нэр.eseller.mn хаяг болно — борлуулагч болон дэлгүүрийн нэртэй давхцахгүй
+    const taken = async (u: string) => Boolean(
+      await prisma.sellerProfile.findUnique({ where: { username: u }, select: { id: true } })
+      || await prisma.shop.findFirst({ where: { OR: [{ slug: u }, { storefrontSlug: u }] }, select: { id: true } })
+      || RESERVED.has(u),
+    );
+    for (let i = 1; await taken(username); i++) username = `${base}${i}`;
     await prisma.sellerProfile.create({
       data: { userId: user.id, username, displayName: user.name || legalName, isActive: true, commissionRate: 10, sellerType: 'REGULAR', ...kyc },
     });

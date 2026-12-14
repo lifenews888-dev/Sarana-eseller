@@ -57,6 +57,16 @@ export async function POST(req: NextRequest) {
       where: { affiliateId: auth.id, productId },
     });
 
+    // Борлуулагчийн дэлгүүрт (нэр.eseller.mn) нэмнэ — дэлгүүр бараагаа нээсэн тул автоматаар зөвшөөрөгдөнө
+    if (sellerProfile && isApprovedAffiliate(sellerProfile)) {
+      const row = await prisma.sellerProduct.findFirst({ where: { sellerProfileId: sellerProfile.id, productId } });
+      if (row) {
+        if (!row.isApproved) await prisma.sellerProduct.update({ where: { id: row.id }, data: { isApproved: true, approvedAt: new Date() } });
+      } else {
+        await prisma.sellerProduct.create({ data: { sellerProfileId: sellerProfile.id, productId, isApproved: true, approvedAt: new Date() } });
+      }
+    }
+
     if (existing) {
       return json({
         code: existing.code,

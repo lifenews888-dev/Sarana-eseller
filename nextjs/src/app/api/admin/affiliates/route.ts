@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, after } from 'next/server';
+import { ensureShopSubdomain } from '@/lib/vercel-domains';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
 
   const profile = await prisma.sellerProfile.findUnique({
     where: { id },
-    select: { id: true, userId: true, legalName: true, registerNumber: true, payoutInfo: true, user: { select: { role: true, phoneVerifiedAt: true } } },
+    select: { id: true, userId: true, username: true, legalName: true, registerNumber: true, payoutInfo: true, user: { select: { role: true, phoneVerifiedAt: true } } },
   });
   if (!profile) return errorJson('Олдсонгүй', 404);
 
@@ -69,6 +70,9 @@ export async function POST(req: NextRequest) {
       where: { id },
       data: { kycStatus: 'approved', kycReviewedAt: new Date(), kycReviewedById: admin.id, kycNote: null, isActive: true },
     });
+    // Борлуулагчийн дэлгүүрийн хаяг: нэр.eseller.mn (ижил нэртэй дэлгүүр байхгүй бол)
+    const clash = await prisma.shop.findFirst({ where: { OR: [{ slug: profile.username }, { storefrontSlug: profile.username }] }, select: { id: true } });
+    if (!clash) after(() => ensureShopSubdomain(profile.username).then(() => undefined));
     if (!canSeeAffiliateSalesTools(profile.user?.role)) {
       await prisma.user.update({ where: { id: profile.userId }, data: { role: 'affiliate' } });
     }
