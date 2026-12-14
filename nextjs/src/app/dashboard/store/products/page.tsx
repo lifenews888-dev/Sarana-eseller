@@ -35,7 +35,7 @@ interface ProductForm {
 }
 
 const EMPTY_FORM: ProductForm = {
-  name: '', description: '', price: '', salePrice: '', category: 'other',
+  name: '', description: '', price: '', salePrice: '', category: '',
   stock: '10', commission: '10', emoji: '📦', images: [], videoUrl: '',
   specs: [], sections: [], deliveryFee: '', estimatedMins: '', allowAffiliate: true,
 };
@@ -109,6 +109,12 @@ export default function ProductsPage() {
 
   async function handleSave() {
     if (!form.name || !form.price) { toast.show('Нэр, үнэ заавал', 'warn'); return; }
+    // Ангилалгүй бараа ангиллаар хайхад, нүүрний ангилалд огт гарахгүй
+    if (!form.category || form.category === 'other') {
+      toast.show('Ангилал сонгоно уу — худалдан авагч ангиллаар хайж олно', 'warn');
+      setModalTab('info');
+      return;
+    }
     setSaving(true);
     const listPrice = Number(form.price) || 0;
     const rawSale = form.salePrice === '' || form.salePrice == null ? null : Number(form.salePrice);

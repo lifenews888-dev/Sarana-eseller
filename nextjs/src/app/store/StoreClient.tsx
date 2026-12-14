@@ -246,9 +246,12 @@ function AnnouncementMarquee() {
 export default function StoreClient({
   initialProducts = null,
   initialHeroBanners = null,
+  listingCounts = {},
 }: {
   initialProducts?: MarketplaceItem[] | null;
   initialHeroBanners?: ActiveBanner[] | null;
+  /** Ангилал бүрийн зарын тоо — бараагүй ангилалд зарын булан руу чиглүүлэхэд */
+  listingCounts?: Record<string, number>;
 }) {
   // Серверээс ирсэн каталогоор шууд эхэлнэ (skeleton-гүй), дараа нь клиент талд шинэчилнэ.
   const [products, setProducts] = useState<Product[]>(() =>
@@ -602,6 +605,7 @@ export default function StoreClient({
               wishlist={wishlist}
               onToggleWish={toggleWL}
               dealOnly={dealOnly}
+              listingCounts={listingCounts}
               searchQuery={search}
               catalogEmpty={!loading && products.length === 0 && services.length === 0}
               availableCategoryKeys={availableCategoryKeys}
