@@ -15,6 +15,9 @@ import CategoryIcons from '@/components/home/CategoryIcons';
 import FeedPreview from '@/components/home/FeedPreview';
 import PromoSection from '@/components/home/PromoSection';
 import FeaturedShops from '@/components/home/FeaturedShops';
+import HomeNewProducts from '@/components/home/HomeNewProducts';
+import { getSafeImageList } from '@/lib/image-url';
+import type { Product } from '@/lib/api';
 import GoldPromoBanner from '@/components/home/GoldPromoBanner';
 import SellerSection from '@/components/home/SellerSection';
 import StatsBar from '@/components/home/StatsBar';
@@ -85,6 +88,24 @@ async function getHomeData() {
       prisma.homepageConfig.findMany(),
     ]);
 
+    // Нүүрний "Шинэ бараа": бүх дэлгүүрийн хамгийн сүүлийн бодит бараа
+    const newRows = await prisma.product.findMany({
+      where: publicProductWhere(),
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: { shop: { select: { name: true } } },
+    }).catch(() => []);
+    const newProducts = newRows
+      .filter(isSellableProduct)
+      .map((p) => normalizePublicPricing(p))
+      .filter((p) => getSafeImageList(p.images).length > 0)
+      .slice(0, 10)
+      .map((p) => JSON.parse(JSON.stringify({
+        _id: p.id, id: p.id, name: p.name, price: p.price, salePrice: p.salePrice, images: getSafeImageList(p.images),
+        stock: p.stock, rating: p.rating, reviewCount: p.reviewCount, createdAt: p.createdAt,
+        store: { name: (p as { shop?: { name?: string } | null }).shop?.name || '' },
+      })) as Product);
+
     // Бараа/зартай үндсэн ангиллууд — нүүрний ангилал, хайлтын товчинд зөвхөн эдгээрийг онцолно
     const [productCats, feedCats] = await Promise.all([
       prisma.product.groupBy({ by: ['category'], where: publicProductWhere(), _count: { _all: true } }).catch(() => []),
@@ -124,6 +145,23 @@ async function getHomeData() {
         })
       : [];
     const countByShop = new Map(productCounts.map((c) => [c.shopId, c._count._all]));
+    // Дэлгүүрийн картад харуулах барааны 3 зураг
+    const thumbRows = candidateShopIds.length
+      ? await prisma.product.findMany({
+          where: { shopId: { in: candidateShopIds }, isActive: true, isDemo: false },
+          orderBy: { createdAt: 'desc' },
+          take: 200,
+          select: { shopId: true, images: true },
+        }).catch(() => [])
+      : [];
+    const thumbsByShop = new Map<string, string[]>();
+    for (const r of thumbRows) {
+      if (!r.shopId) continue;
+      const img = getSafeImageList(r.images)[0];
+      if (!img) continue;
+      const list = thumbsByShop.get(r.shopId) || [];
+      if (list.length < 3) { list.push(img); thumbsByShop.set(r.shopId, list); }
+    }
 
     const mappedShops = shops
       .filter((s) => isPublicShopName(s.name) && (countByShop.get(s.id) || 0) > 0)
@@ -135,6 +173,7 @@ async function getHomeData() {
         storefrontSlug: s.storefrontSlug || s.slug,
         rating: null,
         _count: { products: countByShop.get(s.id) || 0 },
+        thumbs: thumbsByShop.get(s.id) || [],
       }));
 
     // Map products — зөвхөн бодит хямдралтай, тест биш бараа
@@ -199,6 +238,7 @@ async function getHomeData() {
           storefrontSlug: s.storefrontSlug || s.slug,
           rating: null,
           _count: { products: countByShop.get(s.id) || 0 },
+          thumbs: thumbsByShop.get(s.id) || [],
         };
       })
       .filter((s): s is NonNullable<typeof s> => s !== null);
@@ -233,12 +273,13 @@ async function getHomeData() {
       featuredProducts,
       featuredShopsMapped,
       stats,
+      newProducts,
     };
   } catch {
     return {
       feedPosts: [], entities: [], products: [],
       heroBanners: [], activeCategoryKeys: [] as string[], sections: [], sectionMap: new Map(),
-      featuredProducts: [], featuredShopsMapped: [], stats: null,
+      featuredProducts: [], featuredShopsMapped: [], stats: null, newProducts: [] as Product[],
     };
   }
 }
@@ -247,7 +288,7 @@ export default async function HomePage() {
   const {
     feedPosts, entities, products,
     heroBanners, activeCategoryKeys, sections, sectionMap,
-    featuredProducts, featuredShopsMapped, stats,
+    featuredProducts, featuredShopsMapped, stats, newProducts,
   } = await getHomeData();
   const hasDatabaseConfig = Boolean(process.env.DATABASE_URL);
 
@@ -264,7 +305,8 @@ export default async function HomePage() {
       case 'hero':
         return <HeroVideoSlider key="hero" banners={heroBanners} />;
       case 'categories':
-        return <CategoryIcons key="categories" activeKeys={activeCategoryKeys} />;
+        // Ангиллын дараа шууд бодит бараа
+        return [<CategoryIcons key="categories" activeKeys={activeCategoryKeys} />, <HomeNewProducts key="new_products" products={newProducts} />];
       case 'featured_products':
         return featuredProducts.length > 0
           ? <PromoSection key="featured_products" products={featuredProducts} title="Онцлох бараа" />
@@ -309,6 +351,7 @@ export default async function HomePage() {
             <TrustBadges />
             {hasDatabaseConfig ? <LiveSection /> : null}
             <CategoryIcons activeKeys={activeCategoryKeys} />
+            <HomeNewProducts products={newProducts} />
             <SocialFeedSection />
             <FeedPreview posts={feedPosts} />
             <HerderSection />
