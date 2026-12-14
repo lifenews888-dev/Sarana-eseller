@@ -109,7 +109,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
 
     if (!token) {
       toast.show('Чатлахын тулд нэвтэрнэ үү', 'warn');
-      router.push(`/login?redirect=${encodeURIComponent(returnTo)}`);
+      router.push(`${sitePath('/login')}?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
 
@@ -145,7 +145,9 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
         id?: string;
       };
       if (!res.ok) throw new Error(data.error || data.message || 'Чат үүсгэж чадсангүй');
-      router.push(data.id ? `/dashboard/chat?c=${data.id}` : '/dashboard/chat');
+      // Дэлгүүрийн сайт дээр чат сайт дотроо нээгдэнэ
+      if (site) router.push(data.id ? `${sitePath('/chat')}?c=${data.id}` : sitePath('/chat'));
+      else router.push(data.id ? `/dashboard/chat?c=${data.id}` : '/dashboard/chat');
     } catch (error) {
       toast.show(error instanceof Error ? error.message : 'Чат үүсгэж чадсангүй', 'error');
     } finally {

@@ -35,7 +35,7 @@ export function useSitePath(): (path: string) => string {
     if (path === '/store' || path === '/') return site.base || '/';
     const m = path.match(/^\/product\/(.+)$/);
     if (m) return `${site.base}/p/${m[1]}`;
-    if (path === '/cart' || path === '/checkout') return `${site.base}${path}`;
+    if (path === '/cart' || path === '/checkout' || path === '/login' || path === '/chat') return `${site.base}${path}`;
     return path;
   };
 }

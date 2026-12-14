@@ -160,29 +160,11 @@ export default function StorefrontClient({
     });
   }, []);
 
-  const startChat = useCallback(async () => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      toast.show('Чатлахын тулд нэвтэрнэ үү', 'warn');
-      router.push(`/login?redirect=${encodeURIComponent(`/s/${shop.slug}`)}`);
-      return;
-    }
+  // Чат дэлгүүрийн сайт дотроо нээгдэнэ (нэвтрээгүй бол сайтын нэвтрэх хуудас руу)
+  const startChat = useCallback(() => {
     setChatLoading(true);
-    try {
-      const res = await fetch('/api/chat/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ shopId: shop.id, customerName: 'Хэрэглэгч' }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!res.ok) throw new Error(data.error || 'Чат үүсгэж чадсангүй');
-      router.push(data.id ? `/dashboard/chat?c=${data.id}` : '/dashboard/chat');
-    } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Чат үүсгэж чадсангүй', 'error');
-    } finally {
-      setChatLoading(false);
-    }
-  }, [router, shop.id, shop.slug, toast]);
+    router.push(`${siteBase}/chat`);
+  }, [router, siteBase]);
 
   // Баталгааны мэдээлэл — дэлгүүрийн бодит төлбөрийн аргаас хамаарна (худал амлалт өгөхгүй)
   const payMethods = [
