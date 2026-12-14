@@ -89,28 +89,28 @@ export default function SellerDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [analyticsPeriod] = useState('7d');
 
   useEffect(() => {
     let mounted = true;
-    async function load() {
-      try {
-        const token = localStorage.getItem('token');
-        const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const [prodRes, ordRes, analyticsRes] = await Promise.allSettled([
-          ProductsAPI.list(),
-          OrdersAPI.list(),
-          fetch(`/api/seller/analytics?period=${analyticsPeriod}`, { headers: authHeaders }).then(r => r.json()),
-        ]);
-        if (!mounted) return;
-        if (prodRes.status === 'fulfilled') setProducts(prodRes.value.products || []);
-        if (ordRes.status === 'fulfilled') setOrders(ordRes.value.orders || []);
-        if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.data) setAnalytics(analyticsRes.value.data as AnalyticsData);
-      } catch {}
-      finally { if (mounted) setLoading(false); }
-    }
-    load();
+    const token = localStorage.getItem('token');
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    // Самбарыг бараа ирмэгц харуулна. Захиалга, аналитик (2–4 сек) тус тусдаа ирж нөхөгдөнө —
+    // өмнө нь бүгдийг хүлээж 6–8 сек хоосон саарал хайрцаг харагддаг байв.
+    ProductsAPI.list()
+      .then((res) => { if (mounted) setProducts(res.products || []); })
+      .catch(() => {})
+      .finally(() => { if (mounted) setLoading(false); });
+    OrdersAPI.list()
+      .then((res) => { if (mounted) setOrders(res.orders || []); })
+      .catch(() => {})
+      .finally(() => { if (mounted) setOrdersLoading(false); });
+    fetch(`/api/seller/analytics?period=${analyticsPeriod}`, { headers: authHeaders })
+      .then((r) => r.json())
+      .then((res) => { if (mounted && res?.data) setAnalytics(res.data as AnalyticsData); })
+      .catch(() => {});
     return () => { mounted = false; };
   }, [analyticsPeriod]);
 
@@ -281,14 +281,18 @@ export default function SellerDashboardPage() {
           <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-6">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-semibold text-[var(--esl-text-primary)]">Идэвхтэй захиалгууд</h2>
-              <Link
+              <Link prefetch={false}
                 href="/dashboard/store/orders"
                 className="text-sm text-[#E8242C] hover:text-[#C41E25] font-medium"
               >
                 Бүгдийг харах →
               </Link>
             </div>
-            {activeOrders.length === 0 ? (
+            {ordersLoading ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-[var(--esl-bg-section)]" />)}
+              </div>
+            ) : activeOrders.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-[var(--esl-text-muted)]">
                 <ClipboardList className="w-8 h-8 mb-2" />
                 <p className="text-sm">Идэвхтэй захиалга байхгүй</p>
@@ -434,7 +438,7 @@ export default function SellerDashboardPage() {
                   {daysLeft > 0 ? `${daysLeft} хоног үлдсэн` : 'Хугацаа дууссан'}
                 </span>
               )}
-              <Link
+              <Link prefetch={false}
                 href="/dashboard/store/package"
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#E8242C] text-white text-sm font-bold rounded-xl hover:bg-[#C41E25] transition-colors no-underline"
               >
