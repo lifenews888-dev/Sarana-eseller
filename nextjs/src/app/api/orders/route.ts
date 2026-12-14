@@ -45,6 +45,18 @@ function mapOrder(order: {
   };
 }
 
+// Prisma-ийн DeliveryInfo төрөлд байхгүй талбар ирвэл (жишээ нь өмнө нь `note`) захиалга бүхэлдээ
+// "Unknown argument" алдаагаар унаж байсан — зөвхөн мэдэгдэх талбаруудыг авна.
+function sanitizeDelivery(raw: unknown): Prisma.DeliveryInfoCreateInput | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const d = raw as Record<string, unknown>;
+  const str = (v: unknown, n = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
+  const a = d.address && typeof d.address === 'object' ? d.address as Record<string, unknown> : null;
+  const address = a ? { district: str(a.district, 80), street: str(a.street, 160), building: str(a.building, 300) } : undefined;
+  const out: Prisma.DeliveryInfoCreateInput = { phone: str(d.phone, 20), address, note: str(d.note, 500) };
+  return out.phone || out.address || out.note ? out : undefined;
+}
+
 export async function GET(req: NextRequest) {
   const user = getAuthUser(req);
   if (!user) {
@@ -124,7 +136,7 @@ export async function POST(req: NextRequest) {
       status: 'pending',
       referralCode: referral?.referralCode ?? null,
       sellerProfileId: referral?.sellerProfileId ?? null,
-      delivery: body.delivery || undefined,
+      delivery: sanitizeDelivery(body.delivery),
       paymentMethod,
       deliveryAddress: typeof body.deliveryAddress === 'string' ? body.deliveryAddress : null,
       statusHistory: [{ status: 'pending', at: new Date().toISOString(), by: user.id }],
