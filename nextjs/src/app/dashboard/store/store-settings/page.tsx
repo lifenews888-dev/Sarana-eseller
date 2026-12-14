@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
 import ImageUpload from '@/components/shared/ImageUpload';
+import SafeImage from '@/components/ui/SafeImage';
 import {
-  Palette, Store, Smartphone, Search, Image, Megaphone, FolderOpen,
+  Palette, Store, Smartphone, Search, Image as ImageIcon, Megaphone,
   Phone, Save,
 } from 'lucide-react';
 
@@ -74,7 +75,7 @@ export default function StoreSettingsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [config, setConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
-  const [activeTab, setActiveTab] = useState<'general' | 'storefront' | 'social' | 'seo'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'storefront' | 'social' | 'seo'>('storefront');
 
   const [slug, setSlug] = useState('');
   const [saving, setSaving] = useState(false);
@@ -163,8 +164,8 @@ export default function StoreSettingsPage() {
   };
 
   const tabs = [
-    { id: 'general' as const, label: 'Ерөнхий', icon: <Store className="w-4 h-4 inline" /> },
-    { id: 'storefront' as const, label: 'Нүүр хуудас', icon: <Palette className="w-4 h-4 inline" /> },
+    { id: 'storefront' as const, label: 'Сайтын нүүр', icon: <Palette className="w-4 h-4 inline" /> },
+    { id: 'general' as const, label: 'Мэдээлэл', icon: <Store className="w-4 h-4 inline" /> },
     { id: 'social' as const, label: 'Сошиал & Холбоо', icon: <Smartphone className="w-4 h-4 inline" /> },
     { id: 'seo' as const, label: 'SEO', icon: <Search className="w-4 h-4 inline" /> },
   ];
@@ -211,183 +212,118 @@ export default function StoreSettingsPage() {
       </div>
 
       <div className="p-4 sm:p-8 max-w-4xl">
-        {/* ═══ GENERAL TAB ═══ */}
-        {activeTab === 'general' && (
+        {/* ═══ САЙТЫН НҮҮР ═══ — талбар бүр сайт дээр хаана гарахыг тайлбартай */}
+        {activeTab === 'storefront' && (
           <div className="space-y-6">
-            {/* Store Preview Card */}
-            <div className="bg-gradient-to-br from-[#E8242C] to-purple-50 border border-[var(--esl-brand-border)] rounded-2xl p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-[var(--esl-bg-card)] shadow-sm border border-[var(--esl-border)] flex items-center justify-center text-2xl overflow-hidden">
-                  {config.logo ? (
-                    <img loading="lazy" src={config.logo} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <Store className="w-8 h-8 text-[var(--esl-text-muted)]" />
-                  )}
+            {/* Бодит сайтын нүүртэй ижил урьдчилан харах */}
+            <div className="overflow-hidden rounded-2xl border border-[var(--esl-border)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-4 py-2.5">
+                <span className="text-xs font-bold text-[var(--esl-text-secondary)]">Таны сайтын нүүр ингэж харагдана</span>
+                <a href={storePreviewUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-brand no-underline">Сайтаа нээх ↗</a>
+              </div>
+              <div className="relative overflow-hidden" style={{ background: config.banner ? '#111' : `linear-gradient(135deg, color-mix(in srgb, ${config.primaryColor} 88%, #000) 0%, color-mix(in srgb, ${config.primaryColor} 45%, #000) 55%, #0b0b0f 100%)` }}>
+                {config.banner && (
+                  <>
+                    <SafeImage src={config.banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
+                  </>
+                )}
+                <div className="relative px-5 py-8 sm:px-8 sm:py-10">
+                  <div className="mb-3 flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl ring-2 ring-white/25" style={{ background: config.logo ? '#fff' : 'rgba(255,255,255,.15)' }}>
+                      {config.logo ? <SafeImage src={config.logo} alt="" className="h-full w-full object-cover" /> : <span className="text-lg font-black text-white">{(config.storeName || 'Д').charAt(0).toUpperCase()}</span>}
+                    </span>
+                    <span className="text-xs font-bold text-white">{config.storeName || 'Миний дэлгүүр'}</span>
+                  </div>
+                  <p className="m-0 text-2xl font-black leading-tight text-white sm:text-3xl">{config.heroTitle || config.storeName || 'Миний дэлгүүр'}</p>
+                  <p className="m-0 mt-2 max-w-md text-sm text-white/80">{config.heroSubtitle || config.storeDescription || 'Энд юу зардгаа 1-2 өгүүлбэрээр бичнэ'}</p>
+                  <div className="mt-4 flex gap-2">
+                    <span className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-[#111]">{config.heroCTA || 'Бараа үзэх'}</span>
+                    <span className="rounded-lg border border-white/40 px-4 py-2 text-xs font-bold text-white">Чатлах</span>
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <h3 className="text-lg font-black text-[var(--esl-text-primary)]">{config.storeName || 'Миний дэлгүүр'}</h3>
-                  <p className="text-sm text-[var(--esl-text-secondary)]">{storeUrl}</p>
-                </div>
-                <a
-                  href={storePreviewUrl}
-                  target="_blank"
-                  className="bg-[var(--esl-bg-card)] text-[var(--esl-text-secondary)] px-4 py-2 rounded-xl text-xs font-bold border border-[var(--esl-border)] no-underline hover:border-brand hover:text-brand transition-all"
-                >
-                  Дэлгүүр лүү зочлох ↗
-                </a>
+              </div>
+              {config.showAnnouncement && config.announcement && (
+                <div className="px-4 py-2 text-center text-xs font-semibold text-white" style={{ background: config.primaryColor }}>{config.announcement}</div>
+              )}
+            </div>
+
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-4 text-base font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><ImageIcon className="w-4 h-4" /> Зураг ба өнгө</h3>
+              <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+                <ImageUpload label="Лого" hint="Дөрвөлжин, 200×200 px — сайтын толгойд" value={config.logo} onUpload={(url) => update('logo', url)} onRemove={() => update('logo', '')} />
+                <ImageUpload label="Нүүр зураг" hint="1600×700 px — сайтын нүүрний ард. Оруулаагүй бол брэндийн өнгө" value={config.banner} onUpload={(url) => update('banner', url)} onRemove={() => update('banner', '')} />
+              </div>
+              <p className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1 mt-5">Брэндийн өнгө</p>
+              <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Нүүрний дэвсгэр, товч, хямдралын тэмдэгт энэ өнгөөр гарна</p>
+              <div className="flex flex-wrap items-center gap-3">
+                {COLOR_PRESETS.map((c) => (
+                  <button key={c} type="button" onClick={() => update('primaryColor', c)} aria-label={c}
+                    className={`w-9 h-9 rounded-xl border-2 cursor-pointer transition-all ${config.primaryColor === c ? 'border-[var(--esl-text-primary)] scale-110 shadow-lg' : 'border-[var(--esl-border)] hover:scale-105'}`}
+                    style={{ background: c }} />
+                ))}
+                <input type="color" value={config.primaryColor} onChange={(e) => update('primaryColor', e.target.value)} className="w-9 h-9 rounded-xl border border-[var(--esl-border)] cursor-pointer p-0.5" />
               </div>
             </div>
 
-            {/* Store Info */}
-            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-6">
-              <h3 className="text-base font-bold text-[var(--esl-text-primary)] mb-5">Дэлгүүрийн мэдээлэл</h3>
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-4 text-base font-bold text-[var(--esl-text-primary)]">Нүүрний бичиг</h3>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Дэлгүүрийн нэр</label>
-                  <input
-                    value={config.storeName}
-                    onChange={(e) => update('storeName', e.target.value)}
-                    className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                    placeholder="Миний дэлгүүр"
-                  />
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Том гарчиг</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын хамгийн том бичиг. Хоосон бол дэлгүүрийн нэр гарна</p>
+                  <input value={config.heroTitle} onChange={(e) => update('heroTitle', e.target.value)} maxLength={60} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition" placeholder={config.storeName || 'Жишээ: Солонгос гоо сайхны бараа'} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Тайлбар</label>
-                  <textarea
-                    value={config.storeDescription}
-                    onChange={(e) => update('storeDescription', e.target.value)}
-                    rows={3}
-                    className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none"
-                    placeholder="Дэлгүүрийн тухай товч тайлбар..."
-                  />
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Товч танилцуулга</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Гарчгийн доор. Юу зардгаа, яагаад танаас авах ёстойг 1–2 өгүүлбэрээр</p>
+                  <textarea value={config.heroSubtitle} onChange={(e) => update('heroSubtitle', e.target.value)} rows={2} maxLength={200} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none" placeholder="Жишээ: Солонгосоос шууд оруулж ирсэн жинхэнэ гоо сайхны бараа. 50,000₮-өөс дээш үнэгүй хүргэнэ." />
                 </div>
-                <div className="grid sm:grid-cols-[200px_1fr] gap-4">
-                  <ImageUpload
-                    label="Лого"
-                    hint="200×200 px"
-                    value={config.logo}
-                    onUpload={(url) => update('logo', url)}
-                    onRemove={() => update('logo', '')}
-                  />
-                  <ImageUpload
-                    label="Cover зураг"
-                    hint="1200×400 px — дэлгүүрийн хуудас, дэлгүүрүүдийн жагсаалтад харагдана"
-                    value={config.banner}
-                    onUpload={(url) => update('banner', url)}
-                    onRemove={() => update('banner', '')}
-                  />
+                <div>
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Гол товчны бичиг</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Барааны жагсаалт руу аваачих товч</p>
+                  <input value={config.heroCTA} onChange={(e) => update('heroCTA', e.target.value)} maxLength={24} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition" placeholder="Бараа үзэх" />
                 </div>
               </div>
             </div>
 
-            {/* Brand Color */}
-            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-6">
-              <h3 className="text-base font-bold text-[var(--esl-text-primary)] mb-3">Брэндийн өнгө</h3>
-              <p className="text-sm text-[var(--esl-text-muted)] mb-4">Дэлгүүрийн гол өнгийг сонгоно уу</p>
-              <div className="flex items-center gap-3">
-                {COLOR_PRESETS.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => update('primaryColor', c)}
-                    className={`w-9 h-9 rounded-xl border-2 cursor-pointer transition-all ${
-                      config.primaryColor === c ? 'border-gray-900 scale-110 shadow-lg' : 'border-[var(--esl-border)] hover:scale-105'
-                    }`}
-                    style={{ background: c }}
-                  />
-                ))}
-                <input
-                  type="color"
-                  value={config.primaryColor}
-                  onChange={(e) => update('primaryColor', e.target.value)}
-                  className="w-9 h-9 rounded-xl border border-[var(--esl-border)] cursor-pointer p-0.5"
-                />
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="m-0 text-base font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><Megaphone className="w-4 h-4" /> Зарлал</h3>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={config.showAnnouncement} onChange={(e) => update('showAnnouncement', e.target.checked)} className="w-4 h-4 accent-brand" />
+                  <span className="text-xs font-semibold text-[var(--esl-text-secondary)]">Харуулах</span>
+                </label>
               </div>
+              <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын хамгийн дээр өнгөтэй мөр. Жишээ: «Шинэ жилийн хямдрал 20% — 12/31 хүртэл»</p>
+              <input value={config.announcement} onChange={(e) => update('announcement', e.target.value)} maxLength={120} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition" placeholder="Зарлалын текст" />
             </div>
           </div>
         )}
 
-        {/* ═══ STOREFRONT TAB ═══ */}
-        {activeTab === 'storefront' && (
+        {/* ═══ МЭДЭЭЛЭЛ ═══ */}
+        {activeTab === 'general' && (
           <div className="space-y-6">
-            {/* Hero Section */}
-            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-6">
-              <h3 className="text-base font-bold text-[var(--esl-text-primary)] mb-5 flex items-center gap-2"><Image className="w-4 h-4" /> Нүүр хуудасны Hero</h3>
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-4 text-base font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><Store className="w-4 h-4" /> Дэлгүүрийн мэдээлэл</h3>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Гарчиг</label>
-                  <input
-                    value={config.heroTitle}
-                    onChange={(e) => update('heroTitle', e.target.value)}
-                    className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                  />
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Дэлгүүрийн нэр</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын толгой, хөл, хөтчийн табд</p>
+                  <input value={config.storeName} onChange={(e) => update('storeName', e.target.value)} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition" placeholder="Миний дэлгүүр" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Дэд гарчиг</label>
-                  <input
-                    value={config.heroSubtitle}
-                    onChange={(e) => update('heroSubtitle', e.target.value)}
-                    className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                  />
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Бидний тухай</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын «Бидний тухай» хэсэгт. Хэн бэ, хэдэн жил ажиллаж байна, бараагаа хаанаас авдаг вэ</p>
+                  <textarea value={config.storeDescription} onChange={(e) => update('storeDescription', e.target.value)} rows={5} maxLength={1500} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-y" placeholder="Дэлгүүрийнхээ тухай..." />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] uppercase tracking-wider mb-1.5">Товчлуурын текст</label>
-                  <input
-                    value={config.heroCTA}
-                    onChange={(e) => update('heroCTA', e.target.value)}
-                    className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                  />
-                </div>
-              </div>
-
-              {/* Hero Preview */}
-              <div className="mt-5 rounded-xl overflow-hidden border border-[var(--esl-border)]">
-                <div
-                  className="py-10 px-4 sm:py-12 sm:px-8 text-center text-white relative"
-                  style={{
-                    background: config.banner
-                      ? `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.5)), url(${config.banner}) center/cover`
-                      : `linear-gradient(135deg, ${config.primaryColor}, ${config.primaryColor}cc)`,
-                  }}
-                >
-                  <h2 className="text-2xl font-black mb-2">{config.heroTitle || 'Гарчиг'}</h2>
-                  <p className="text-sm text-white/70 mb-4">{config.heroSubtitle || 'Дэд гарчиг'}</p>
-                  <button className="bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] px-6 py-2 rounded-xl text-sm font-bold border-none">
-                    {config.heroCTA || 'Товчлуур'}
-                  </button>
+                  <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Хөлийн бичиг</label>
+                  <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Сайтын хамгийн доод хэсэгт, дэлгүүрийн нэрийн доор</p>
+                  <textarea value={config.footerText} onChange={(e) => update('footerText', e.target.value)} rows={2} maxLength={300} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none" placeholder="Жишээ: Даваа–Баасан 10:00–19:00 ажиллана" />
                 </div>
               </div>
             </div>
-
-            {/* Announcement */}
-            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-[var(--esl-text-primary)] flex items-center gap-2"><Megaphone className="w-4 h-4" /> Зарлал (Announcement)</h3>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={config.showAnnouncement}
-                    onChange={(e) => update('showAnnouncement', e.target.checked)}
-                    className="w-4 h-4 rounded border-[var(--esl-border-strong)] accent-brand"
-                  />
-                  <span className="text-xs font-semibold text-[var(--esl-text-secondary)]">Идэвхтэй</span>
-                </label>
-              </div>
-              <input
-                value={config.announcement}
-                onChange={(e) => update('announcement', e.target.value)}
-                className="w-full border border-[var(--esl-border)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition"
-                placeholder="Зарлалын текст..."
-              />
-              {config.showAnnouncement && config.announcement && (
-                <div className="mt-3 bg-brand/5 border border-brand/10 text-brand text-xs font-semibold px-4 py-2 rounded-lg text-center">
-                  {config.announcement}
-                </div>
-              )}
-            </div>
-
-            <p className="m-0 text-xs text-[var(--esl-text-muted)]">
-              Дэлгүүрийн хуудасны ангиллын шүүлтүүр таны барааны ангиллаас автоматаар үүснэ.
-            </p>
           </div>
         )}
 

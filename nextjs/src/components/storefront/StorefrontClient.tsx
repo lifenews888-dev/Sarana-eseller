@@ -93,7 +93,9 @@ export default function StorefrontClient({
   const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
   const primaryColor = (typeof cfg.primaryColor === 'string' && cfg.primaryColor) || '#E8242C';
   const heroTitle = typeof cfg.heroTitle === 'string' ? cfg.heroTitle : '';
-  const description = (typeof cfg.heroSubtitle === 'string' && cfg.heroSubtitle) || (typeof cfg.description === 'string' ? cfg.description : '');
+  const heroSubtitle = typeof cfg.heroSubtitle === 'string' ? cfg.heroSubtitle.trim() : '';
+  const aboutRaw = typeof cfg.description === 'string' ? cfg.description.trim() : '';
+  const ctaText = (typeof cfg.ctaText === 'string' && cfg.ctaText.trim()) || 'Бараа үзэх';
   const banners = Array.isArray(cfg.banners) ? (cfg.banners as StorefrontBannerData[]) : [];
   const socialLinks = (cfg.socialLinks as Record<string, string>) || {};
   const contactInfo = (cfg.contactInfo as Record<string, string>) || {};
@@ -194,7 +196,10 @@ export default function StorefrontClient({
     setActiveCat(key);
     document.getElementById('products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  const aboutText = description || `${shop.name} — ${typeLabel.toLowerCase()}. Бараагаа онлайнаар захиалж, гэрээрээ хүлээн аваарай.`;
+  const fallbackText = `${shop.name} — ${typeLabel.toLowerCase()}. Бараагаа онлайнаар захиалж, гэрээрээ хүлээн аваарай.`;
+  // Нүүр: товч танилцуулга; "Бидний тухай": дэлгэрэнгүй тайлбар (байхгүй бол нөгөөг нь)
+  const heroText = heroSubtitle || aboutRaw || fallbackText;
+  const aboutText = aboutRaw || heroSubtitle || fallbackText;
 
   return (
     <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth' }}>
@@ -234,10 +239,10 @@ export default function StorefrontClient({
             <h1 className="m-0 text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
               {heroTitle || shop.name}
             </h1>
-            <p className="m-0 mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{aboutText}</p>
+            <p className="m-0 mt-5 line-clamp-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">{heroText}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#products" className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold no-underline transition hover:brightness-95" style={{ color: '#111' }}>
-                <Package className="h-4 w-4" /> Бараа үзэх
+                <Package className="h-4 w-4" /> {ctaText}
               </a>
               <button type="button" onClick={startChat} disabled={chatLoading}
                 className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-white/40 bg-white/10 px-6 text-sm font-bold text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-60">
@@ -492,7 +497,7 @@ export default function StorefrontClient({
       <ShopSiteFooter name={shop.name} phone={phone} email={contactInfo.email} location={location} footerText={footerText} primaryColor={primaryColor} />
 
       <Toast />
-      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={aboutText} />
+      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={heroText} />
     </div>
   );
 }

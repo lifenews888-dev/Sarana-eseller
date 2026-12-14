@@ -87,6 +87,9 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
   const ctaMode = resolveCtaMode(et);
   const ownerPhoneHref = phoneHref(product.user?.phone);
   const isContactListing = ctaMode === 'contact';
+  // Энгийн бараа (дэлгүүрийн бараа): тайлбар, үзүүлэлтийг доор өргөн хэсэгт харуулна
+  const isGoods = !['REAL_ESTATE', 'AUTO', 'SERVICE', 'CONSTRUCTION', 'PRE_ORDER', 'DIGITAL'].includes(et);
+  const accent = site?.primaryColor || config.color;
 
   const media: MediaItem[] = product.media && product.media.length > 0
     ? product.media.filter((m) => isValidPublicImageUrl(m.url))
@@ -266,15 +269,15 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
           <div className="lg:sticky lg:top-20 lg:self-start">
             <MediaCarousel
               media={media}
-              layout={media.length >= 3 ? 'grid' : 'carousel'}
-              aspectRatio="aspect-[4/3] sm:aspect-[5/4]"
+              layout={isContactListing && media.length >= 3 ? 'grid' : 'carousel'}
+              aspectRatio={isContactListing ? 'aspect-[4/3] sm:aspect-[5/4]' : 'aspect-square'}
               mediaLabel={product.name}
             />
           </div>
 
           <div className="space-y-4 sm:space-y-5">
-            {et === 'STORE' && (
-              <StoreLayout product={product} price={price} hasDiscount={hasDiscount} discount={discount} config={config} />
+            {isGoods && (
+              <StoreLayout product={product} price={price} hasDiscount={hasDiscount} discount={discount} accent={accent} />
             )}
             {et === 'REAL_ESTATE' && (
               <RealEstateLayout product={product} price={price} config={config} contactHref={ownerPhoneHref} />
@@ -294,34 +297,26 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
             {et === 'DIGITAL' && (
               <DigitalLayout product={product} price={price} config={config} />
             )}
-            {!['STORE', 'REAL_ESTATE', 'AUTO', 'SERVICE', 'CONSTRUCTION', 'PRE_ORDER', 'DIGITAL'].includes(et) && (
-              <StoreLayout product={product} price={price} hasDiscount={hasDiscount} discount={discount} config={config} />
-            )}
 
             {!site && <SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} />}
 
-            <ShareWishlistBar title={product.name} productId={product._id || product.id} />
-
-            {/* Desktop secondary actions */}
-            <div className={cn('hidden gap-2 sm:grid', isContactListing && ownerPhoneHref ? 'sm:grid-cols-2' : 'sm:grid-cols-1')}>
+            {/* Нэмэлт үйлдэл: чатлах, (зар бол) залгах, хуваалцах, хадгалах — нэг мөрөнд */}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleSellerChat}
                 disabled={chatLoading}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] text-sm font-semibold text-[var(--esl-text-primary)] transition hover:border-[#E8242C]/40 disabled:opacity-60"
+                className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-4 text-sm font-semibold text-[var(--esl-text-primary)] transition hover:border-[var(--esl-text-muted)] disabled:opacity-60"
               >
-                <MessageCircle size={18} />
-                {chatLoading ? 'Чат нээж байна...' : 'Чатлах'}
+                <MessageCircle size={16} />
+                {chatLoading ? 'Нээж байна…' : 'Асуух / Чатлах'}
               </button>
               {isContactListing && ownerPhoneHref && (
-                <a
-                  href={ownerPhoneHref}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white no-underline"
-                  style={{ background: config.color }}
-                >
-                  <Phone size={18} /> Залгах
+                <a href={ownerPhoneHref} className="flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white no-underline" style={{ background: config.color }}>
+                  <Phone size={16} /> Залгах
                 </a>
               )}
+              <ShareWishlistBar title={product.name} productId={product._id || product.id} />
             </div>
 
             {product.allowAffiliate && !site && (
@@ -331,6 +326,8 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
             )}
           </div>
         </div>
+
+        {isGoods && <ProductAbout product={product} />}
 
         {relatedProducts.length > 0 && (
           <div className="mt-10 sm:mt-12">
@@ -677,73 +674,110 @@ function TrustBadges({ accent, purchase }: { accent: string; purchase?: { escrow
 }
 
 /* ═══════════════════════════════════════════
-   STORE / DEFAULT
+   STORE / DEFAULT — энгийн бараа
+   Нэр → үнэ → нөөц → сагслах → хүргэлт/төлбөр/буцаалт. Тайлбар, үзүүлэлт нь доор (ProductAbout).
    ═══════════════════════════════════════════ */
-function StoreLayout({ product, price, hasDiscount, discount, config }: {
+function StoreLayout({ product, price, hasDiscount, discount, accent }: {
   product: DetailProduct;
   price: number;
   hasDiscount: boolean;
   discount: number;
-  config: { color: string; primaryCta: string; badge: string };
+  accent: string;
 }) {
-  const chips = [
-    { label: config.badge, color: config.color },
-    ...(readableCategory(product)
-      ? [{ label: readableCategory(product), outline: true }]
-      : []),
-  ];
+  const category = readableCategory(product);
+  const stock = product.stock;
+  const stockLine = stock === undefined || stock === null
+    ? null
+    : stock <= 0
+      ? { text: 'Дууссан', color: '#ef4444' }
+      : stock <= 5
+        ? { text: `Цөөн үлдсэн — ${stock} ширхэг`, color: '#f59e0b' }
+        : { text: `Бэлэн байгаа · ${stock} ширхэг`, color: '#10b981' };
+  const shortDesc = (product.description || '').trim();
 
-  const info: { icon: React.ReactNode; label: string; value: string }[] = [];
-  // Захиалгын үнэд бодогдох бодит дүрэм (order-pricing) — "Үнэгүй" гэж худал бичихгүй
-  info.push({
-    icon: <Truck size={16} />,
-    label: 'Хүргэлт',
-    value: price >= FREE_DELIVERY_THRESHOLD
-      ? 'Үнэгүй'
-      : `${formatPrice(DELIVERY_FEE)} · ${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш үнэгүй`,
-  });
-  if (product.estimatedMins) {
-    info.push({
-      icon: <Clock size={16} />,
-      label: 'Хугацаа',
-      value: `~${product.estimatedMins} мин`,
-    });
+  const facts: { icon: React.ReactNode; title: string; text: string }[] = [
+    {
+      icon: <Truck size={18} />,
+      title: price >= FREE_DELIVERY_THRESHOLD ? 'Үнэгүй хүргэлт' : `Хүргэлт ${formatPrice(DELIVERY_FEE)}`,
+      text: price >= FREE_DELIVERY_THRESHOLD
+        ? 'Энэ барааны хүргэлт үнэгүй'
+        : `${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш захиалгад үнэгүй`,
+    },
+  ];
+  if (product.purchase?.escrow) {
+    facts.push({ icon: <ShieldCheck size={18} />, title: 'Аюулгүй төлбөр', text: 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана' });
+    facts.push({ icon: <Package size={18} />, title: 'Буцаалт', text: 'Хүлээн авснаас хойш 72 цагийн дотор буцаалт хүсэх боломжтой' });
+  } else if (product.purchase?.direct) {
+    facts.push({ icon: <ShieldCheck size={18} />, title: 'Төлбөр', text: 'Захиалга өгсний дараа дэлгүүрт шууд төлнө' });
   }
-  if (product.stock !== undefined) {
-    info.push({
-      icon: <Package size={16} />,
-      label: 'Үлдэгдэл',
-      value: product.stock <= 0 ? 'Дууссан' : `${product.stock} ширхэг`,
-    });
-  }
-  if (product.district) {
-    info.push({
-      icon: <MapPin size={16} />,
-      label: 'Байршил',
-      value: product.district,
-    });
-  }
+  if (product.district) facts.push({ icon: <MapPin size={18} />, title: 'Байршил', text: product.district });
 
   return (
     <>
-      <ProductTitle name={product.name} chips={chips} />
-      <RatingRow rating={product.rating} reviewCount={product.reviewCount} />
-      <PriceBlock
-        price={price}
-        originalPrice={product.price}
-        hasDiscount={hasDiscount}
-        discount={discount}
-        accent={config.color}
-        subtitle={hasDiscount ? 'Хямдралтай үнэ' : null}
-      />
-      <InfoStrip items={info} />
-      <DescriptionCard text={product.description} accent={config.color} />
-      <SpecsCard metadata={(product as { metadata?: unknown }).metadata} />
-      <TrustBadges accent={config.color} purchase={product.purchase} />
+      <div>
+        {category && <p className="m-0 mb-1.5 text-sm text-[var(--esl-text-muted)]">{category}</p>}
+        <h1 className="m-0 text-2xl font-black leading-tight tracking-tight text-[var(--esl-text-primary)] sm:text-3xl">{product.name}</h1>
+        {product.rating && product.reviewCount ? (
+          <div className="mt-2"><RatingRow rating={product.rating} reviewCount={product.reviewCount} /></div>
+        ) : null}
+        {/* Тайлбарын эхний хэсэг — юу зарж байгааг шууд ойлгуулна */}
+        {shortDesc && (
+          <p className="m-0 mt-3 line-clamp-3 whitespace-pre-line text-[15px] leading-relaxed text-[var(--esl-text-secondary)]">{shortDesc}</p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+        <p className="m-0 text-4xl font-black leading-none tracking-tight" style={{ color: hasDiscount ? accent : 'var(--esl-text-primary)' }}>{formatPrice(price)}</p>
+        {hasDiscount && (
+          <>
+            <span className="text-lg text-[var(--esl-text-muted)] line-through">{formatPrice(product.price)}</span>
+            <span className="rounded-full px-2.5 py-0.5 text-sm font-bold text-white" style={{ background: accent }}>-{discount}%</span>
+          </>
+        )}
+      </div>
+
+      {stockLine && (
+        <p className="m-0 flex items-center gap-2 text-sm font-semibold" style={{ color: stockLine.color }}>
+          <span className="h-2 w-2 rounded-full" style={{ background: stockLine.color }} /> {stockLine.text}
+        </p>
+      )}
+
       <div className="hidden sm:block">
         <AddToCartButton product={product} label="Сагсанд нэмэх" buyNow />
       </div>
+
+      <ul className="m-0 list-none divide-y divide-[var(--esl-border)] rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-0">
+        {facts.map((f) => (
+          <li key={f.title} className="flex items-start gap-3 px-4 py-3">
+            <span className="mt-0.5 shrink-0" style={{ color: accent }}>{f.icon}</span>
+            <div className="min-w-0">
+              <p className="m-0 text-sm font-semibold text-[var(--esl-text-primary)]">{f.title}</p>
+              <p className="m-0 text-xs leading-relaxed text-[var(--esl-text-muted)]">{f.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </>
+  );
+}
+
+/** Энгийн барааны бүрэн тайлбар ба үзүүлэлт — зургийн доор өргөн хэсэгт */
+function ProductAbout({ product }: { product: DetailProduct }) {
+  const text = (product.description || '').trim();
+  const meta = (product as { metadata?: unknown }).metadata;
+  const raw = meta && typeof meta === 'object' ? (meta as { specs?: unknown }).specs : null;
+  const hasSpecs = Array.isArray(raw) && raw.some((x) => x && typeof x === 'object' && String((x as { value?: unknown }).value || '').trim());
+  if (!text && !hasSpecs) return null;
+  return (
+    <section className="mt-10 grid gap-6 border-t border-[var(--esl-border)] pt-8 sm:mt-12 lg:grid-cols-[1.4fr_1fr]">
+      <div>
+        <h2 className="m-0 mb-3 text-xl font-black text-[var(--esl-text-primary)]">Барааны тухай</h2>
+        {text
+          ? <p className="m-0 whitespace-pre-line text-[15px] leading-7 text-[var(--esl-text-secondary)]">{text}</p>
+          : <p className="m-0 text-sm text-[var(--esl-text-muted)]">Дэлгүүр тайлбар оруулаагүй байна. Асуух зүйлээ чатаар бичээрэй.</p>}
+      </div>
+      {hasSpecs && <div><SpecsCard metadata={meta} /></div>}
+    </section>
   );
 }
 
