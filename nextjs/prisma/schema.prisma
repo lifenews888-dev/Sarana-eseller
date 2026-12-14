@@ -315,6 +315,7 @@ model Order {
   // Refund / void
   refundReason  String?
   refundedAt    DateTime?
+  stockAppliedAt DateTime? // Төлбөр баталгаажихад барааны үлдэгдэл хасагдсан огноо (цуцлахад буцаана)
   refundedById  String?  @db.ObjectId
 
   createdAt        DateTime         @default(now())
