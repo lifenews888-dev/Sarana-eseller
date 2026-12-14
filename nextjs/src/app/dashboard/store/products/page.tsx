@@ -42,10 +42,10 @@ const EMOJIS = ['📦', '👕', '👟', '🧢', '👜', '🍕', '🍔', '📱', 
 type ModalTab = 'info' | 'media' | 'desc' | 'price' | 'settings';
 
 const TABS: { key: ModalTab; label: string; icon: React.ElementType }[] = [
-  { key: 'info', label: 'Үндсэн', icon: Package },
+  { key: 'info', label: 'Нэр & Үнэ', icon: Package },
   { key: 'media', label: 'Медиа', icon: ImageIcon },
   { key: 'desc', label: 'Тайлбар', icon: FileText },
-  { key: 'price', label: 'Үнэ & Тоо', icon: DollarSign },
+  { key: 'price', label: 'Нөөц & Комисс', icon: DollarSign },
   { key: 'settings', label: 'Тохиргоо', icon: Settings },
 ];
 
@@ -294,10 +294,10 @@ export default function ProductsPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex border-b border-[var(--esl-border)] px-6 shrink-0">
+            <div className="flex overflow-x-auto border-b border-[var(--esl-border)] px-4 sm:px-6 shrink-0">
               {TABS.map((t) => (
                 <button key={t.key} onClick={() => setModalTab(t.key)}
-                  className={cn('flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer bg-transparent border-none -mb-px',
+                  className={cn('flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer bg-transparent border-none -mb-px',
                     modalTab === t.key ? 'border-b-indigo-600 text-[#E8242C]' : 'border-transparent text-[var(--esl-text-muted)] hover:text-[var(--esl-text-secondary)]')}>
                   <t.icon className="w-3.5 h-3.5" /> {t.label}
                 </button>
@@ -309,18 +309,6 @@ export default function ProductsPage() {
               {/* Tab 1: Info */}
               {modalTab === 'info' && (
                 <>
-                  <div>
-                    <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Дүрс</label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {EMOJIS.map((e) => (
-                        <button key={e} onClick={() => setForm({ ...form, emoji: e })}
-                          className={cn('w-9 h-9 rounded-lg text-lg flex items-center justify-center cursor-pointer border transition',
-                            form.emoji === e ? 'bg-[var(--esl-brand-bg)] ring-2 ring-[#E8242C]/40 border-transparent' : 'bg-[var(--esl-bg-section)] border-[var(--esl-border)] hover:bg-[var(--esl-bg-section)]')}>
-                          {e}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                   <div>
                     <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Нэр *</label>
                     <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Бүтээгдэхүүний нэр"
@@ -334,6 +322,35 @@ export default function ProductsPage() {
                       label="Ангилал"
                     />
                   </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Үнэ (₮) *</label>
+                      <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="0"
+                        className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Хямдрал үнэ (₮)</label>
+                      <input type="number" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: e.target.value })} placeholder="Хоосон = хямдралгүй"
+                        className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                    </div>
+                  </div>
+                  {form.salePrice && Number(form.salePrice) < Number(form.price) && (
+                    <div className="bg-green-50 rounded-lg p-3 text-sm text-green-700">
+                      -{Math.round((1 - Number(form.salePrice) / Number(form.price)) * 100)}% хямдрал · Хэмнэлт: {formatPrice(Number(form.price) - Number(form.salePrice))}
+                    </div>
+                  )}
+                  <details>
+                    <summary className="cursor-pointer text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5">Зураггүй үед харагдах дүрс: {form.emoji}</summary>
+                    <div className="flex flex-wrap gap-1.5">
+                      {EMOJIS.map((e) => (
+                        <button key={e} onClick={() => setForm({ ...form, emoji: e })}
+                          className={cn('w-9 h-9 rounded-lg text-lg flex items-center justify-center cursor-pointer border transition',
+                            form.emoji === e ? 'bg-[var(--esl-brand-bg)] ring-2 ring-[#E8242C]/40 border-transparent' : 'bg-[var(--esl-bg-section)] border-[var(--esl-border)] hover:bg-[var(--esl-bg-section)]')}>
+                          {e}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
                 </>
               )}
 
@@ -400,23 +417,6 @@ export default function ProductsPage() {
               {/* Tab 4: Price & Stock */}
               {modalTab === 'price' && (
                 <>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Үнэ (₮) *</label>
-                      <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="0"
-                        className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Хямдрал үнэ (₮)</label>
-                      <input type="number" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: e.target.value })} placeholder="Хоосон = хямдралгүй"
-                        className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
-                    </div>
-                  </div>
-                  {form.salePrice && Number(form.salePrice) < Number(form.price) && (
-                    <div className="bg-green-50 rounded-lg p-3 text-sm text-green-700">
-                      -{Math.round((1 - Number(form.salePrice) / Number(form.price)) * 100)}% хямдрал · Хэмнэлт: {formatPrice(Number(form.price) - Number(form.salePrice))}
-                    </div>
-                  )}
                   <div>
                     <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Нөөц (ширхэг)</label>
                     <input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })}
@@ -481,6 +481,12 @@ export default function ProductsPage() {
               <div className="text-[10px] text-[var(--esl-text-muted)]">{modalTab === 'info' ? '1/5' : modalTab === 'media' ? '2/5' : modalTab === 'desc' ? '3/5' : modalTab === 'price' ? '4/5' : '5/5'}</div>
               <div className="flex gap-2">
                 <button onClick={() => setShowModal(false)} className="px-4 py-2.5 text-sm font-semibold text-[var(--esl-text-primary)] bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-lg hover:bg-[var(--esl-bg-section)] cursor-pointer transition">Болих</button>
+                {modalTab !== 'settings' && (
+                  <button type="button" onClick={() => { const i = TABS.findIndex((t) => t.key === modalTab); setModalTab(TABS[Math.min(i + 1, TABS.length - 1)].key); }}
+                    className="px-4 py-2.5 text-sm font-semibold text-[var(--esl-text-primary)] bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-lg cursor-pointer transition">
+                    Дараах →
+                  </button>
+                )}
                 <button onClick={handleSave} disabled={saving || !form.name || !form.price}
                   className={cn('px-5 py-2.5 text-sm font-semibold text-white rounded-lg border-none cursor-pointer transition',
                     !form.name || !form.price ? 'bg-gray-300 cursor-not-allowed' : 'bg-[#E8242C] hover:bg-[#C41E25]')}>
