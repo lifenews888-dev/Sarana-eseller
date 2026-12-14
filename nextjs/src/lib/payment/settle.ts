@@ -17,6 +17,7 @@ import { checkPayment, isDemoMode } from '@/lib/payment/qpay';
 import { recordAffiliateCommission } from '@/lib/affiliate-attribution';
 import { notifyUser } from '@/lib/notify';
 import { openEscrow } from '@/lib/escrow';
+import { applyOrderStock } from '@/lib/order-stock';
 
 export type SettleResult = {
   paid: boolean;
@@ -93,6 +94,8 @@ async function applyPaidEffects(tx: { orderId: string; metadata: unknown }) {
   if (confirmed.count > 0) {
     await applyOrderRedemptions(order).catch((e) => console.error('[settle] redemptions failed:', e));
   }
+  // Төлбөр орсон бараа нөөцөөс хасагдана — "N ширхэг бэлэн" үргэлж бодит байна
+  await applyOrderStock(order.id).catch((e) => console.error('[settle] stock failed:', e));
   await recordAffiliateCommission(order.id).catch((e) => console.error('[settle] commission failed:', e));
   // Төлбөр дундын дансанд хадгалагдана — хүргэгдэж, худалдан авагч баталгаажуулсны дараа дэлгүүрт шилжинэ
   await openEscrow(order.id).catch((e) => console.error('[settle] escrow open failed:', e));

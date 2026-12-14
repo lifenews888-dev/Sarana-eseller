@@ -12,6 +12,7 @@
  */
 import type { Order, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { restoreOrderStock } from '@/lib/order-stock';
 import { getOrCreateWallet } from '@/lib/wallet-escrow';
 import { notifyUser } from '@/lib/notify';
 
@@ -199,6 +200,7 @@ export async function refundEscrow(orderId: string, reason: string): Promise<boo
   const label = order ? orderLabel(order) : orderId.slice(-6);
 
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'REFUNDED', status: 'cancelled', refundedAt: new Date(), refundReason: reason } });
+  await restoreOrderStock(orderId).catch((e) => console.error('[escrow] stock restore:', e));
 
   const sellerWallet = await prisma.wallet.findUnique({ where: { userId: escrow.sellerId }, select: { pending: true } });
   if (sellerWallet) {

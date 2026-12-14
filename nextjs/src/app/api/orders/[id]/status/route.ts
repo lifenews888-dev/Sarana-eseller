@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth, getAuthUser } from '@/lib/api-auth';
 import { ensureEscrow, markDelivered, refundEscrow } from '@/lib/escrow';
 import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
+import { restoreOrderStock } from '@/lib/order-stock';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -73,6 +74,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       await markDelivered(id).catch((e) => console.error('[orders/status] escrow:', e));
       await confirmAffiliateCommission(id);
     }
+    if (status === 'cancelled') await restoreOrderStock(id).catch((e) => console.error('[orders/status] stock:', e));
     if (status === 'cancelled') await voidAffiliateCommission(id).catch((e) => console.error('[orders/status] commission:', e));
     if (status === 'cancelled' && order.status !== 'pending') {
       await ensureEscrow(id).then(() => refundEscrow(id, 'Захиалга цуцлагдсан')).catch((e) => console.error('[orders/status] refund:', e));
