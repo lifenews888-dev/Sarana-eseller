@@ -147,6 +147,8 @@ export async function getShopForUser(
   // Олон дэлгүүртэй эзэн: header/query өгөөгүй бол сонгосон идэвхтэй дэлгүүрийн
   // cookie-г ашиглана. Өмнө нь бүх seller API үргэлж хамгийн эхний дэлгүүр дээр ажилладаг байв.
   if (!preferredShopId) preferredShopId = await readActiveShopCookie();
+  // ObjectId биш утга (slug, "me" гэх мэт)-аар id хайвал Prisma алдаа шиддэг тул алгасна
+  if (preferredShopId && !/^[a-f0-9]{24}$/i.test(preferredShopId)) preferredShopId = null;
   if (preferredShopId) {
     const owned = await prisma.shop.findFirst({
       where: { id: preferredShopId, userId },

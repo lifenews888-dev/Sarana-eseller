@@ -14,13 +14,14 @@ export async function GET(
 ) {
   const { entityId } = await params;
 
+  // ObjectId биш утгыг (slug, "me") id талбараар хайвал Prisma алдаа өгч 500 болдог байв
+  const isObjectId = /^[a-f0-9]{24}$/i.test(entityId);
   const shop = await prisma.shop.findFirst({
     where: {
       OR: [
-        { id: entityId },
+        ...(isObjectId ? [{ id: entityId }, { userId: entityId }] : []),
         { slug: entityId },
         { storefrontSlug: entityId },
-        { userId: entityId },
       ],
     },
     select: { id: true, name: true, storefrontConfig: true },
@@ -67,7 +68,7 @@ export async function PUT(
     const owned = await prisma.shop.findFirst({
       where: {
         userId: user.id,
-        OR: [{ id: entityId }, { slug: entityId }, { storefrontSlug: entityId }],
+        OR: [...(/^[a-f0-9]{24}$/i.test(entityId) ? [{ id: entityId }] : []), { slug: entityId }, { storefrontSlug: entityId }],
       },
       select: { id: true },
     });
