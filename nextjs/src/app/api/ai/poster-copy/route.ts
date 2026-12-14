@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { getAuthUser } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { aiErrorReason } from '@/lib/ai/error-reason';
 
 const client = new Anthropic();
 const SELLER_ROLES = ['seller', 'agent', 'company', 'auto_dealer', 'service', 'admin', 'superadmin'];
@@ -74,7 +75,8 @@ ${goal ? `Зорилго: ${goal}` : ''}
     if (!options.length) throw new Error('empty');
     return NextResponse.json({ success: true, options });
   } catch (err) {
-    console.error('[AI] poster-copy', err);
-    return NextResponse.json({ success: false, error: 'AI текст бичиж чадсангүй. Дахин оролдоно уу.' }, { status: 502 });
+    const reason = aiErrorReason(err);
+    console.error('[AI] poster-copy', reason.code, err);
+    return NextResponse.json({ success: false, error: reason.message, code: reason.code }, { status: 502 });
   }
 }
