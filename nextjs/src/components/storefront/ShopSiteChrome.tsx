@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { useState } from 'react';
 import SafeImage from '@/components/ui/SafeImage';
 
@@ -11,53 +11,77 @@ import SafeImage from '@/components/ui/SafeImage';
  * eseller-ийн ерөнхий цэсний оронд тухайн дэлгүүрийн брэндтэй бие даасан сайт шиг харагдана.
  */
 export function ShopSiteHeader({
-  name, logoUrl, primaryColor, cartCount, base, onHome = false,
-}: { name: string; logoUrl?: string | null; primaryColor: string; cartCount: number; base: string; onHome?: boolean }) {
+  name, logoUrl, primaryColor, cartCount, base, onHome = false, announcement, hasSale = false,
+}: {
+  name: string; logoUrl?: string | null; primaryColor: string; cartCount: number; base: string; onHome?: boolean;
+  /** Дээд талын гүйдэг зарлал */
+  announcement?: string;
+  /** Хямдралтай бараа байвал цэсэнд "Хямдрал" */
+  hasSale?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   // Нүүр дээр хэсэг рүү гүйлгэнэ; бараа/сагс/төлбөрийн хуудаснаас нүүрний тухайн хэсэг рүү буцна
   const home = base || '/';
   const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
   const links = [
-    { href: anchor('products'), label: 'Бараа' },
-    { href: anchor('about'), label: 'Бидний тухай' },
-    { href: anchor('contact'), label: 'Холбоо барих' },
+    { href: anchor('products'), label: 'Бүтээгдэхүүн', sale: false },
+    ...(hasSale ? [{ href: onHome ? '?tab=sale#products' : `${home}?tab=sale#products`, label: 'Хямдрал', sale: true }] : []),
+    { href: anchor('about'), label: 'Бидний тухай', sale: false },
+    { href: anchor('contact'), label: 'Холбоо барих', sale: false },
   ];
+  const iconBtn = 'relative flex h-10 w-10 items-center justify-center rounded-full no-underline transition hover:bg-[var(--esl-bg-section)]';
   return (
-    <header className="sticky top-0 z-40 border-b backdrop-blur" style={{ background: 'color-mix(in srgb, var(--esl-bg-card) 92%, transparent)', borderColor: 'var(--esl-border)' }}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <a href={onHome ? '#top' : home} className="flex min-w-0 items-center gap-2.5 no-underline">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl" style={{ background: logoUrl ? '#fff' : primaryColor }}>
-            {logoUrl ? <SafeImage src={logoUrl} alt={name} className="h-full w-full object-cover" /> : <span className="text-lg font-black text-white">{name.charAt(0).toUpperCase()}</span>}
-          </span>
-          <span className="truncate text-base font-black sm:text-lg" style={{ color: 'var(--esl-text-primary)' }}>{name}</span>
-        </a>
-        <nav className="ml-auto hidden items-center gap-6 md:flex">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm font-semibold no-underline" style={{ color: 'var(--esl-text-secondary)' }}>{l.label}</a>
-          ))}
-        </nav>
-        <Link href={`${base}/cart`} prefetch={false} aria-label="Сагс"
-          className="relative ml-auto flex h-10 w-10 items-center justify-center rounded-xl no-underline md:ml-2" style={{ background: primaryColor, color: '#fff' }}>
-          <ShoppingBag className="h-5 w-5" />
-          {cartCount > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-black" style={{ color: primaryColor, boxShadow: '0 0 0 2px ' + primaryColor }}>
-              {cartCount}
-            </span>
-          )}
-        </Link>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Цэс"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border bg-transparent md:hidden" style={{ borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }}>
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-      {open && (
-        <nav className="border-t px-4 py-2 md:hidden" style={{ borderColor: 'var(--esl-border)' }}>
-          {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="block py-3 text-sm font-semibold no-underline" style={{ color: 'var(--esl-text-primary)' }}>{l.label}</a>
-          ))}
-        </nav>
+    <>
+      {announcement && (
+        <div className="overflow-hidden py-2 text-xs font-semibold text-white sm:text-sm" style={{ background: `color-mix(in srgb, ${primaryColor} 70%, #000)` }}>
+          <div className="esl-marquee flex w-max gap-16 whitespace-nowrap">
+            {Array.from({ length: 6 }).map((_, i) => <span key={i} aria-hidden={i > 0}>✦ {announcement}</span>)}
+          </div>
+          <style>{`@keyframes eslMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}.esl-marquee{animation:eslMarquee 40s linear infinite}@media (prefers-reduced-motion:reduce){.esl-marquee{animation:none}}`}</style>
+        </div>
       )}
-    </header>
+      <header className="sticky top-0 z-40 border-b backdrop-blur" style={{ background: 'color-mix(in srgb, var(--esl-bg-page) 88%, transparent)', borderColor: 'var(--esl-border)' }}>
+        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 px-4 sm:h-[72px] sm:px-6 md:grid-cols-[1fr_auto_1fr]">
+          <a href={onHome ? '#top' : home} className="flex min-w-0 items-center gap-2.5 no-underline">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[var(--esl-border)]" style={{ background: logoUrl ? '#fff' : primaryColor }}>
+              {logoUrl ? <SafeImage src={logoUrl} alt={name} className="h-full w-full object-cover" /> : <span className="text-lg font-black text-white">{name.charAt(0).toUpperCase()}</span>}
+            </span>
+            <span className="truncate text-base font-black sm:text-lg" style={{ color: 'var(--esl-text-primary)' }}>{name}</span>
+          </a>
+          <nav className="hidden items-center gap-7 md:flex">
+            {links.map((l) => (
+              <a key={l.label} href={l.href} className="text-sm font-semibold no-underline transition hover:opacity-100"
+                style={{ color: l.sale ? `color-mix(in srgb, ${primaryColor} 45%, #ff8f8f)` : 'var(--esl-text-secondary)' }}>{l.label}</a>
+            ))}
+          </nav>
+          <div className="flex items-center justify-end gap-1" style={{ color: 'var(--esl-text-primary)' }}>
+            <a href={onHome ? '#products' : `${home}?focus=search#products`} aria-label="Хайх" className={iconBtn} style={{ color: 'inherit' }}
+              onClick={() => { if (onHome) window.setTimeout(() => document.getElementById('shop-search')?.focus(), 400); }}>
+              <Search className="h-5 w-5" />
+            </a>
+            <Link href={`${base}/cart`} prefetch={false} aria-label="Сагс" className={iconBtn} style={{ color: 'inherit' }}>
+              <ShoppingBag className="h-5 w-5" />
+              {cartCount > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-black text-white" style={{ background: primaryColor }}>
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Цэс"
+              className={`${iconBtn} cursor-pointer border-0 bg-transparent md:hidden`} style={{ color: 'inherit' }}>
+              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+        {open && (
+          <nav className="border-t px-4 py-2 md:hidden" style={{ borderColor: 'var(--esl-border)' }}>
+            {links.map((l) => (
+              <a key={l.label} href={l.href} onClick={() => setOpen(false)} className="block py-3 text-sm font-semibold no-underline" style={{ color: 'var(--esl-text-primary)' }}>{l.label}</a>
+            ))}
+          </nav>
+        )}
+      </header>
+    </>
   );
 }
 

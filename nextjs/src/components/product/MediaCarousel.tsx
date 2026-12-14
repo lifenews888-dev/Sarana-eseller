@@ -29,6 +29,8 @@ interface MediaCarouselProps {
   aspectRatio?: string;
   className?: string;
   mediaLabel?: string;
+  /** Сонгогдсон жижиг зургийн хүрээний өнгө */
+  accent?: string;
 }
 
 export default function MediaCarousel({
@@ -37,6 +39,7 @@ export default function MediaCarousel({
   aspectRatio = 'aspect-[4/3]',
   className,
   mediaLabel,
+  accent = '#E8242C',
 }: MediaCarouselProps) {
   const [active, setActive] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -241,16 +244,16 @@ export default function MediaCarousel({
       </div>
 
       {visualCount > 1 ? (
-        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="mt-3 flex justify-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           {visualMedia.map((item, index) => (
             <button
               key={`${item.type}-${item.url}-${index}`}
               type="button"
               onClick={() => setActive(index)}
               className={cn(
-                'relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 bg-black transition-colors',
-                index === safeActive ? 'border-[#E8242C]' : 'border-transparent'
+                'relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-black transition-colors',
               )}
+              style={{ borderColor: index === safeActive ? accent : 'transparent' }}
               aria-label={`${mediaAlt(item, index)} сонгох`}
             >
               <MediaTile item={item} alt={mediaAlt(item, index)} compact />

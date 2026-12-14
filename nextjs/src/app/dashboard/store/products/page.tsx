@@ -27,6 +27,8 @@ interface ProductForm {
   category: string; stock: string; commission: string; emoji: string;
   images: string[]; videoUrl: string;
   specs: { key: string; value: string }[];
+  /** Барааны хуудсанд нээгддэг нэмэлт хэсгүүд: хэрэглэх заавар, анхааруулга гэх мэт */
+  sections: { title: string; body: string }[];
   deliveryFee: string; estimatedMins: string;
   /** Борлуулагчид нээх эсэх — commission нь борлуулагчийн комисс (%) */
   allowAffiliate: boolean;
@@ -35,7 +37,7 @@ interface ProductForm {
 const EMPTY_FORM: ProductForm = {
   name: '', description: '', price: '', salePrice: '', category: 'other',
   stock: '10', commission: '10', emoji: '📦', images: [], videoUrl: '',
-  specs: [], deliveryFee: '', estimatedMins: '', allowAffiliate: true,
+  specs: [], sections: [], deliveryFee: '', estimatedMins: '', allowAffiliate: true,
 };
 
 const EMOJIS = ['📦', '👕', '👟', '🧢', '👜', '🍕', '🍔', '📱', '🎧', '💄', '✨', '🌿', '🧘', '⚽', '🎮', '📚', '🎁', '🧸', '🖨️', '🔧', '💇', '🎨'];
@@ -96,6 +98,9 @@ export default function ProductsPage() {
       specs: Array.isArray((p as { metadata?: { specs?: unknown } }).metadata?.specs)
         ? ((p as { metadata?: { specs?: { key: string; value: string }[] } }).metadata!.specs!)
         : [],
+      sections: Array.isArray((p as { metadata?: { sections?: unknown } }).metadata?.sections)
+        ? ((p as { metadata?: { sections?: { title: string; body: string }[] } }).metadata!.sections!)
+        : [],
       deliveryFee: p.deliveryFee ? String(p.deliveryFee) : '',
       estimatedMins: p.estimatedMins ? String(p.estimatedMins) : '',
     });
@@ -124,7 +129,11 @@ export default function ProductsPage() {
       estimatedMins: form.estimatedMins === '' ? undefined : Number(form.estimatedMins),
     };
     const specs = form.specs.filter((sp) => sp.key.trim() && sp.value.trim());
-    (data as Partial<Product> & { metadata?: unknown }).metadata = { specs, videoUrl: form.videoUrl.trim() || null };
+    const sections = form.sections
+      .map((x) => ({ title: x.title.trim().slice(0, 60), body: x.body.trim().slice(0, 3000) }))
+      .filter((x) => x.title && x.body)
+      .slice(0, 8);
+    (data as Partial<Product> & { metadata?: unknown }).metadata = { specs, sections, videoUrl: form.videoUrl.trim() || null };
     try {
       if (editingId) {
         const updated = await ProductsAPI.update(editingId, data);
@@ -191,6 +200,9 @@ export default function ProductsPage() {
   const addSpec = () => setForm((prev) => ({ ...prev, specs: [...prev.specs, { key: '', value: '' }] }));
   const updateSpec = (idx: number, field: 'key' | 'value', val: string) => setForm((prev) => ({ ...prev, specs: prev.specs.map((s, i) => i === idx ? { ...s, [field]: val } : s) }));
   const removeSpec = (idx: number) => setForm((prev) => ({ ...prev, specs: prev.specs.filter((_, i) => i !== idx) }));
+  const addSection = (title = '') => setForm((prev) => ({ ...prev, sections: [...prev.sections, { title, body: '' }] }));
+  const updateSection = (idx: number, field: 'title' | 'body', val: string) => setForm((prev) => ({ ...prev, sections: prev.sections.map((x, i) => i === idx ? { ...x, [field]: val } : x) }));
+  const removeSection = (idx: number) => setForm((prev) => ({ ...prev, sections: prev.sections.filter((_, i) => i !== idx) }));
 
   return (
     <DashboardPage className="space-y-5 sm:space-y-6">
@@ -409,6 +421,38 @@ export default function ProductsPage() {
                       <button onClick={addSpec} className="text-sm text-[#E8242C] font-semibold bg-transparent border-none cursor-pointer hover:underline">
                         + Үзүүлэлт нэмэх
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Нэмэлт мэдээллийн хэсгүүд — барааны хуудсанд нээгддэг жагсаалтаар гарна */}
+                  <div>
+                    <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-0.5 block">Нэмэлт мэдээлэл</label>
+                    <p className="m-0 mb-2 text-[11px] text-[var(--esl-text-muted)]">Барааны хуудсанд тус бүр нээгддэг хэсэг болж гарна</p>
+                    <div className="space-y-3">
+                      {form.sections.map((sec, i) => (
+                        <div key={i} className="space-y-2 rounded-xl border border-[var(--esl-border)] p-3">
+                          <div className="flex gap-2">
+                            <input placeholder="Гарчиг (жш: Хэрэглэх заавар)" value={sec.title} maxLength={60} onChange={(e) => updateSection(i, 'title', e.target.value)}
+                              className="flex-1 px-3 py-2 border border-[var(--esl-border)] rounded-lg text-sm font-semibold focus:outline-none focus:ring-1 focus:ring-[#E8242C]/40" />
+                            <button onClick={() => removeSection(i)} aria-label="Хасах" className="text-red-400 hover:text-red-600 bg-transparent border-none cursor-pointer px-2">✕</button>
+                          </div>
+                          <textarea placeholder="Агуулга" value={sec.body} rows={3} maxLength={3000} onChange={(e) => updateSection(i, 'body', e.target.value)}
+                            className="w-full px-3 py-2 border border-[var(--esl-border)] rounded-lg text-sm resize-y focus:outline-none focus:ring-1 focus:ring-[#E8242C]/40" />
+                        </div>
+                      ))}
+                      {form.sections.length < 8 && (
+                        <div className="flex flex-wrap gap-2">
+                          {['Хэрэглэх заавар', 'Найрлага', 'Хадгалах нөхцөл', 'Анхааруулга', 'Баталгаа'].filter((t) => !form.sections.some((x) => x.title === t)).map((t) => (
+                            <button key={t} type="button" onClick={() => addSection(t)}
+                              className="rounded-full border border-[var(--esl-border)] bg-transparent px-3 py-1 text-xs font-semibold text-[var(--esl-text-secondary)] cursor-pointer hover:border-[#E8242C]/50">
+                              + {t}
+                            </button>
+                          ))}
+                          <button type="button" onClick={() => addSection()} className="rounded-full border border-dashed border-[var(--esl-border)] bg-transparent px-3 py-1 text-xs font-semibold text-[#E8242C] cursor-pointer">
+                            + Өөр хэсэг
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>

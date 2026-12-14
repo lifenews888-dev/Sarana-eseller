@@ -272,10 +272,11 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               layout={isContactListing && media.length >= 3 ? 'grid' : 'carousel'}
               aspectRatio={isContactListing ? 'aspect-[4/3] sm:aspect-[5/4]' : 'aspect-square'}
               mediaLabel={product.name}
+              accent={accent}
             />
           </div>
 
-          <div className="space-y-4 sm:space-y-5">
+          <div className={isGoods ? 'space-y-5 self-start rounded-3xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-5 sm:p-7' : 'space-y-4 sm:space-y-5'}>
             {isGoods && (
               <StoreLayout product={product} price={price} hasDiscount={hasDiscount} discount={discount} accent={accent} />
             )}
@@ -470,7 +471,7 @@ function PriceBlock({
 }
 
 /** Худалдагчийн барааны маягтад оруулсан үзүүлэлтүүд (metadata.specs) — өмнө нь хадгалагддаггүй, харагддаггүй байв */
-function SpecsCard({ metadata }: { metadata?: unknown }) {
+function SpecsCard({ metadata, bare = false }: { metadata?: unknown; bare?: boolean }) {
   const raw = (metadata && typeof metadata === 'object' ? (metadata as { specs?: unknown }).specs : null);
   const specs = Array.isArray(raw)
     ? raw.filter((x): x is { key: string; value: string } =>
@@ -479,8 +480,8 @@ function SpecsCard({ metadata }: { metadata?: unknown }) {
     : [];
   if (!specs.length) return null;
   return (
-    <div className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4">
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">Үзүүлэлт</p>
+    <div className={bare ? '' : 'rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4'}>
+      {!bare && <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">Үзүүлэлт</p>}
       <dl className="m-0 divide-y divide-[var(--esl-border)]">
         {specs.map((sp, i) => (
           <div key={i} className="flex justify-between gap-4 py-2 text-sm">
@@ -726,6 +727,10 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
         )}
       </div>
 
+      <div className="border-y border-[var(--esl-border)] py-4">
+      {hasDiscount && (
+        <p className="m-0 mb-1.5 text-sm font-bold" style={{ color: accent }}>Хэмнэлт: {formatPrice(product.price - price)}</p>
+      )}
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
         <p className="m-0 text-4xl font-black leading-none tracking-tight" style={{ color: hasDiscount ? accent : 'var(--esl-text-primary)' }}>{formatPrice(price)}</p>
         {hasDiscount && (
@@ -734,6 +739,7 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
             <span className="rounded-full px-2.5 py-0.5 text-sm font-bold text-white" style={{ background: accent }}>-{discount}%</span>
           </>
         )}
+      </div>
       </div>
 
       {stockLine && (
@@ -761,23 +767,41 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
   );
 }
 
-/** Энгийн барааны бүрэн тайлбар ба үзүүлэлт — зургийн доор өргөн хэсэгт */
+/** Барааны нэмэлт мэдээллийн хэсгүүд (metadata.sections) — дэлгүүр өөрөө нэмдэг: хэрэглэх заавар, анхааруулга гэх мэт */
+export function readInfoSections(metadata: unknown): { title: string; body: string }[] {
+  const raw = metadata && typeof metadata === 'object' ? (metadata as { sections?: unknown }).sections : null;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is { title: string; body: string } =>
+      !!x && typeof (x as { title?: unknown }).title === 'string' && typeof (x as { body?: unknown }).body === 'string'
+      && Boolean((x as { title: string }).title.trim()) && Boolean((x as { body: string }).body.trim()))
+    .slice(0, 8);
+}
+
+/** Энгийн барааны дэлгэрэнгүй — нээгддэг/хаагддаг хэсгүүд (тайлбар, үзүүлэлт, дэлгүүрийн нэмсэн хэсгүүд) */
 function ProductAbout({ product }: { product: DetailProduct }) {
   const text = (product.description || '').trim();
   const meta = (product as { metadata?: unknown }).metadata;
-  const raw = meta && typeof meta === 'object' ? (meta as { specs?: unknown }).specs : null;
-  const hasSpecs = Array.isArray(raw) && raw.some((x) => x && typeof x === 'object' && String((x as { value?: unknown }).value || '').trim());
+  const rawSpecs = meta && typeof meta === 'object' ? (meta as { specs?: unknown }).specs : null;
+  const hasSpecs = Array.isArray(rawSpecs) && rawSpecs.some((x) => x && typeof x === 'object' && String((x as { value?: unknown }).value || '').trim());
+  const sections = readInfoSections(meta);
+  const items: { key: string; title: string; content: React.ReactNode }[] = [];
   // Богино тайлбар дээд хэсэгт бүтнээрээ харагдсан тул доор давтахгүй
-  if (!hasSpecs && text.length <= 180) return null;
+  if (text.length > 180) items.push({ key: 'desc', title: 'Барааны тайлбар', content: <p className="m-0 whitespace-pre-line text-[15px] leading-7 text-[var(--esl-text-secondary)]">{text}</p> });
+  if (hasSpecs) items.push({ key: 'specs', title: 'Үзүүлэлт', content: <SpecsCard metadata={meta} bare /> });
+  sections.forEach((sec, i) => items.push({ key: `s${i}`, title: sec.title, content: <p className="m-0 whitespace-pre-line text-[15px] leading-7 text-[var(--esl-text-secondary)]">{sec.body}</p> }));
+  if (items.length === 0) return null;
   return (
-    <section className="mt-10 grid gap-6 border-t border-[var(--esl-border)] pt-8 sm:mt-12 lg:grid-cols-[1.4fr_1fr]">
-      <div>
-        <h2 className="m-0 mb-3 text-xl font-black text-[var(--esl-text-primary)]">Барааны тухай</h2>
-        {text
-          ? <p className="m-0 whitespace-pre-line text-[15px] leading-7 text-[var(--esl-text-secondary)]">{text}</p>
-          : <p className="m-0 text-sm text-[var(--esl-text-muted)]">Дэлгүүр тайлбар оруулаагүй байна. Асуух зүйлээ чатаар бичээрэй.</p>}
-      </div>
-      {hasSpecs && <div><SpecsCard metadata={meta} /></div>}
+    <section className="mt-10 rounded-3xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-5 sm:mt-12 sm:px-7">
+      {items.map((it, i) => (
+        <details key={it.key} open={i === 0} className="group border-b border-[var(--esl-border)] last:border-b-0">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-base font-bold text-[var(--esl-text-primary)] [&::-webkit-details-marker]:hidden">
+            {it.title}
+            <span className="text-xl leading-none text-[var(--esl-text-muted)] transition group-open:rotate-45">+</span>
+          </summary>
+          <div className="pb-5">{it.content}</div>
+        </details>
+      ))}
     </section>
   );
 }

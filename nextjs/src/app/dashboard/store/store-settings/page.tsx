@@ -31,6 +31,8 @@ interface StoreConfig {
   footerText: string;
   metaTitle: string;
   metaDescription: string;
+  siteTheme: 'light' | 'brand';
+  heroMode: 'auto' | 'products' | 'cover';
 }
 
 type ServerConfig = Record<string, unknown> & {
@@ -66,6 +68,8 @@ const DEFAULT_CONFIG: StoreConfig = {
   footerText: '',
   metaTitle: '',
   metaDescription: '',
+  siteTheme: 'light',
+  heroMode: 'auto',
 };
 
 
@@ -116,6 +120,8 @@ export default function StoreSettingsPage() {
           footerText: str(c.footerText),
           metaTitle: str(c.metaTitle),
           metaDescription: str(c.metaDescription),
+          siteTheme: c.siteTheme === 'brand' ? 'brand' : 'light',
+          heroMode: c.heroMode === 'products' || c.heroMode === 'cover' ? c.heroMode : 'auto',
         });
         setLoaded(true);
       })
@@ -146,6 +152,8 @@ export default function StoreSettingsPage() {
             footerText: config.footerText,
             metaTitle: config.metaTitle,
             metaDescription: config.metaDescription,
+            siteTheme: config.siteTheme,
+            heroMode: config.heroMode === 'auto' ? null : config.heroMode,
           },
         }),
       });
@@ -218,7 +226,7 @@ export default function StoreSettingsPage() {
             {/* Бодит сайтын нүүртэй ижил урьдчилан харах */}
             <div className="overflow-hidden rounded-2xl border border-[var(--esl-border)]">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-4 py-2.5">
-                <span className="text-xs font-bold text-[var(--esl-text-secondary)]">Таны сайтын нүүр ингэж харагдана</span>
+                <span className="text-xs font-bold text-[var(--esl-text-secondary)]">{config.heroMode === 'products' ? 'Нүүр зураг сонгосон үеийн харагдац (одоо: онцлох бараа)' : 'Таны сайтын нүүр ингэж харагдана'}</span>
                 <a href={storePreviewUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-brand no-underline">Сайтаа нээх ↗</a>
               </div>
               <div className="relative overflow-hidden" style={{ background: config.banner ? '#111' : `linear-gradient(135deg, color-mix(in srgb, ${config.primaryColor} 88%, #000) 0%, color-mix(in srgb, ${config.primaryColor} 45%, #000) 55%, #0b0b0f 100%)` }}>
@@ -246,6 +254,40 @@ export default function StoreSettingsPage() {
               {config.showAnnouncement && config.announcement && (
                 <div className="px-4 py-2 text-center text-xs font-semibold text-white" style={{ background: config.primaryColor }}>{config.announcement}</div>
               )}
+            </div>
+
+            <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
+              <h3 className="m-0 mb-4 text-base font-bold text-[var(--esl-text-primary)]">Сайтын загвар</h3>
+              <p className="m-0 mb-2 text-xs font-bold text-[var(--esl-text-secondary)]">Өнгө</p>
+              <div className="mb-5 grid gap-2 sm:grid-cols-2">
+                {([
+                  { v: 'light', t: 'Цагаан, цэвэр', d: 'Ихэнх онлайн дэлгүүрийн хэв маяг — бараа тод харагдана' },
+                  { v: 'brand', t: 'Брэндийн өнгөтэй бараан', d: 'Бүх сайт таны брэндийн өнгөөр будагдана' },
+                ] as const).map((o) => (
+                  <button key={o.v} type="button" onClick={() => update('siteTheme', o.v)}
+                    className="cursor-pointer rounded-xl border-2 bg-transparent p-3 text-left transition"
+                    style={{ borderColor: config.siteTheme === o.v ? config.primaryColor : 'var(--esl-border)' }}>
+                    <span className="mb-2 block h-8 rounded-lg" style={{ background: o.v === 'light' ? '#fff' : `color-mix(in srgb, ${config.primaryColor} 26%, #111)`, border: '1px solid var(--esl-border)' }} />
+                    <span className="block text-sm font-bold text-[var(--esl-text-primary)]">{o.t}</span>
+                    <span className="block text-[11px] text-[var(--esl-text-muted)]">{o.d}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="m-0 mb-2 text-xs font-bold text-[var(--esl-text-secondary)]">Нүүрний эхний хэсэг</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {([
+                  { v: 'auto', t: 'Автомат', d: 'Нүүр зураг байвал зураг, үгүй бол онцлох бараа' },
+                  { v: 'products', t: 'Онцлох бараа', d: 'Хямдралтай, их зарагдсан 3 бараа солигдож гарна' },
+                  { v: 'cover', t: 'Нүүр зураг + гарчиг', d: 'Доорх нүүр зураг, гарчиг, танилцуулга' },
+                ] as const).map((o) => (
+                  <button key={o.v} type="button" onClick={() => update('heroMode', o.v)}
+                    className="cursor-pointer rounded-xl border-2 bg-transparent p-3 text-left transition"
+                    style={{ borderColor: config.heroMode === o.v ? config.primaryColor : 'var(--esl-border)' }}>
+                    <span className="block text-sm font-bold text-[var(--esl-text-primary)]">{o.t}</span>
+                    <span className="block text-[11px] text-[var(--esl-text-muted)]">{o.d}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-2xl p-5 sm:p-6">
