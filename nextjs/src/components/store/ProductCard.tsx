@@ -9,8 +9,7 @@ import type { Product } from '@/lib/api';
 import { Heart, Plus, Star, Truck } from 'lucide-react';
 import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
 import SafeImage from '@/components/ui/SafeImage';
-import { useAuth } from '@/lib/auth';
-import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
+import { useShopSite } from '@/components/storefront/ShopSiteContext';
 
 interface ProductCardProps {
   product: Product;
@@ -71,10 +70,11 @@ export default function ProductCard({
   const rating = p.rating && p.rating > 0 ? Math.min(5, p.rating) : 0;
   const freeShip = px >= FREE_DELIVERY_THRESHOLD && !soldOut;
   const caption = subtitle || p.store?.name;
-  // Борлуулагчид: дэлгүүр энэ барааг борлуулагчдад нээсэн бол нэг борлуулалтаас олох шимтгэл
-  const { user, isLoggedIn } = useAuth();
+  // Дэлгүүр энэ барааг борлуулагчдад нээсэн бол нэг борлуулалтаас олох шимтгэл — хүн бүрт ил тод.
+  // Дэлгүүрийн өөрийн вэбсайт дээр харуулахгүй (тэнд зөвхөн худалдан авагч).
+  const shopSite = useShopSite();
   const affRate = (p as Product & { allowAffiliate?: boolean }).allowAffiliate ? Math.min(Number(p.affiliateCommission) || 0, 50) : 0;
-  const earn = isLoggedIn && affRate > 0 && canSeeAffiliateSalesTools(user?.role) ? Math.round((px * affRate) / 100) : 0;
+  const earn = !shopSite && affRate > 0 ? Math.round((px * affRate) / 100) : 0;
 
   const quickAdd = () => {
     if (!onQuickAdd || soldOut) return;

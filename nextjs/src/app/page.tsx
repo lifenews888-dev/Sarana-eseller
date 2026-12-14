@@ -16,6 +16,8 @@ import FeedPreview from '@/components/home/FeedPreview';
 import PromoSection from '@/components/home/PromoSection';
 import FeaturedShops from '@/components/home/FeaturedShops';
 import HomeNewProducts from '@/components/home/HomeNewProducts';
+import HomeEarnSection from '@/components/home/HomeEarnSection';
+import { getEarnCatalog } from '@/lib/earn-catalog';
 import { getCategoryCounts, type CategoryCount } from '@/lib/category-counts';
 import { getSafeImageList } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
@@ -104,6 +106,7 @@ async function getHomeData() {
       .map((p) => JSON.parse(JSON.stringify({
         _id: p.id, id: p.id, name: p.name, price: p.price, salePrice: p.salePrice, images: getSafeImageList(p.images),
         stock: p.stock, rating: p.rating, reviewCount: p.reviewCount, createdAt: p.createdAt,
+        allowAffiliate: p.allowAffiliate, affiliateCommission: p.allowAffiliate ? p.affiliateCommission : 0,
         store: { name: (p as { shop?: { name?: string } | null }).shop?.name || '' },
       })) as Product);
 
@@ -283,6 +286,8 @@ export default async function HomePage() {
     heroBanners, activeCategoryKeys, sections, sectionMap,
     featuredProducts, featuredShopsMapped, stats, newProducts, categoryCounts,
   } = await getHomeData();
+  // Зараад орлого ол — борлуулагчдад нээсэн бодит бараа
+  const earn = process.env.DATABASE_URL ? await getEarnCatalog(5).catch(() => null) : null;
   const hasDatabaseConfig = Boolean(process.env.DATABASE_URL);
 
   // Helper to check if section is active
@@ -299,7 +304,7 @@ export default async function HomePage() {
         return <HeroVideoSlider key="hero" banners={heroBanners} />;
       case 'categories':
         // Ангиллын дараа шууд бодит бараа
-        return [<CategoryIcons key="categories" activeKeys={activeCategoryKeys} counts={categoryCounts} />, <HomeNewProducts key="new_products" products={newProducts} />];
+        return [<CategoryIcons key="categories" activeKeys={activeCategoryKeys} counts={categoryCounts} />, <HomeNewProducts key="new_products" products={newProducts} />, <HomeEarnSection key="earn" earn={earn} />];
       case 'featured_products':
         return featuredProducts.length > 0
           ? <PromoSection key="featured_products" products={featuredProducts} title="Онцлох бараа" />
@@ -345,6 +350,7 @@ export default async function HomePage() {
             {hasDatabaseConfig ? <LiveSection /> : null}
             <CategoryIcons activeKeys={activeCategoryKeys} counts={categoryCounts} />
             <HomeNewProducts products={newProducts} />
+            <HomeEarnSection earn={earn} />
             <SocialFeedSection />
             <FeedPreview posts={feedPosts} />
             <HerderSection />
