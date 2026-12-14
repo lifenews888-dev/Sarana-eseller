@@ -1,2 +1,5 @@
-import { redirect } from 'next/navigation';
-export default function () { redirect('/dashboard/delivery?filter=confirmed'); }
+import DriverDashboard from '@/components/delivery/DriverDashboard';
+
+export default function DeliveryActivePage() {
+  return <DriverDashboard tab="mine" />;
+}

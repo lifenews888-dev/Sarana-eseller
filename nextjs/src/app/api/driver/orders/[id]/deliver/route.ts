@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDriver, json, errorJson } from '@/lib/api-auth';
 import { notifyUser } from '@/lib/notify';
 import { markDelivered } from '@/lib/escrow';
+import { confirmAffiliateCommission } from '@/lib/affiliate-attribution';
 
 // POST /api/driver/orders/[id]/deliver
 export async function POST(
@@ -27,9 +28,15 @@ export async function POST(
   // Нэг л удаа: давхар дарсан ч дэлгүүрт хоёр удаа мөнгө орохгүй
   const marked = await prisma.order.updateMany({
     where: { id, driverId: user.id, status: { not: 'delivered' } },
-    data: { status: 'delivered' },
+    data: {
+      status: 'delivered',
+      statusHistory: { push: { status: 'delivered', at: new Date().toISOString(), by: user.id, note: 'Жолооч хүргэсэн' } },
+    },
   });
   if (marked.count === 0) return json({ success: true });
+
+  // Хүргэгдсэн тул борлуулагчийн комисс баталгаажна (захиалгын төлөвийн API-тай адил)
+  await confirmAffiliateCommission(id).catch((e) => console.error('[driver/deliver] commission:', e));
 
   // Төлбөр дундын дансанд үлдэнэ: худалдан авагч баталгаажуулах эсвэл 72 цагийн дараа дэлгүүрт шилжинэ
   await markDelivered(id).catch((e) => console.error('[driver/deliver] escrow:', e));

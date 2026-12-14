@@ -21,7 +21,11 @@ export async function POST(
   // Хоёр жолооч зэрэг дарвал зөвхөн нэг нь авна
   const taken = await prisma.order.updateMany({
     where: { id, status: 'ready', OR: [{ driverId: null }, { driverId: { isSet: false } }] },
-    data: { driverId: user.id, status: 'delivering' },
+    data: {
+      driverId: user.id,
+      status: 'delivering',
+      statusHistory: { push: { status: 'delivering', at: new Date().toISOString(), by: user.id, note: 'Жолооч авсан' } },
+    },
   });
   if (taken.count === 0) return errorJson('Захиалгыг өөр жолооч авсан', 409);
   const updated = (await prisma.order.findUnique({ where: { id } }))!;

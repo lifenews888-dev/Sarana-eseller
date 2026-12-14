@@ -1,2 +1,6 @@
 import { redirect } from 'next/navigation';
-export default function () { redirect('/dashboard/delivery'); }
+
+// Жолоочийн "орлого" нь зохиомол тоо байсан тул хүргэлтийн түүх рүү шилжүүлнэ
+export default function DeliveryEarningsPage() {
+  redirect('/dashboard/delivery/history');
+}
