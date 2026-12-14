@@ -8,8 +8,7 @@ import {
   Phone, RotateCcw, Search, Share2, Store, Truck, Users, X,
 } from 'lucide-react';
 import { ShareModal } from '@/components/shared/ShareModal';
-import Navbar from '@/components/shared/Navbar';
-import MobileNav from '@/components/shared/MobileNav';
+import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
 import Toast, { useToast } from '@/components/shared/Toast';
 import ProductCard from '@/components/store/ProductCard';
 import SafeImage from '@/components/ui/SafeImage';
@@ -204,9 +203,8 @@ export default function StorefrontClient({
   const todayHours = hydrated ? workingHours.find((h) => h.dayOfWeek === new Date().getDay()) : undefined;
 
   return (
-    <div className="min-h-screen pb-20 md:pb-0" style={{ background: 'var(--esl-bg-page)' }}>
-      <Navbar />
-      <div className="h-16" aria-hidden />
+    <div id="top" className="min-h-screen" style={{ background: 'var(--esl-bg-page)', scrollBehavior: 'smooth' }}>
+      <ShopSiteHeader name={shop.name} logoUrl={logoUrl} primaryColor={primaryColor} cartCount={hydrated ? cart.items.reduce((n, i) => n + (i.qty || 1), 0) : 0} />
       {announcement && (
         <div className="px-4 py-2 text-center text-xs font-semibold text-white sm:text-sm" style={{ background: primaryColor }}>
           {announcement}
@@ -214,7 +212,7 @@ export default function StorefrontClient({
       )}
 
       {/* ═══ COVER ═══ */}
-      <div className="relative h-36 overflow-hidden sm:h-52 lg:h-60" style={{ background: `linear-gradient(120deg, #111 0%, #1c1c24 45%, ${primaryColor} 140%)` }}>
+      <div className="relative h-44 overflow-hidden sm:h-64 lg:h-80" style={{ background: `linear-gradient(120deg, #111 0%, #1c1c24 45%, ${primaryColor} 140%)` }}>
         {coverImage ? (
           <>
             <SafeImage src={coverImage} alt={`${shop.name} cover`} className="absolute inset-0 h-full w-full object-cover" />
@@ -330,7 +328,7 @@ export default function StorefrontClient({
       )}
 
       {/* ═══ БАРАА ═══ */}
-      <section id="products" className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6">
+      <section id="products" className="scroll-mt-16 mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-6">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>
             Бүх бараа <span className="text-sm font-semibold" style={{ color: 'var(--esl-text-muted)' }}>({productTotal})</span>
@@ -424,10 +422,10 @@ export default function StorefrontClient({
       </section>
 
       {/* ═══ ДЭЛГҮҮРИЙН ТУХАЙ ═══ */}
-      <section className="border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
+      <section id="about" className="scroll-mt-16 border-t" style={{ borderColor: 'var(--esl-border)', background: 'var(--esl-bg-section)' }}>
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
           <div>
-            <h2 className="mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Дэлгүүрийн тухай</h2>
+            <h2 id="contact" className="scroll-mt-20 mb-4 text-lg font-black" style={{ color: 'var(--esl-text-primary)' }}>Бидний тухай · Холбоо барих</h2>
             <div className="space-y-3 rounded-2xl border p-5 text-sm" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-secondary)' }}>
               {location && (
                 <InfoRow icon={MapPin}>
@@ -483,13 +481,8 @@ export default function StorefrontClient({
         </div>
       </section>
 
-      {footerText && (
-        <p className="mx-auto max-w-6xl whitespace-pre-line px-4 pb-8 text-center text-xs" style={{ color: 'var(--esl-text-muted)' }}>
-          {footerText}
-        </p>
-      )}
+      <ShopSiteFooter name={shop.name} phone={phone} email={contactInfo.email} location={location} footerText={footerText} primaryColor={primaryColor} />
 
-      <MobileNav />
       <Toast />
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} url={shareUrl} title={shop.name} description={`${shop.name} — eseller.mn дэлгүүр`} />
     </div>
