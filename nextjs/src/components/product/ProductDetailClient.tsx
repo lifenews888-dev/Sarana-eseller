@@ -462,6 +462,30 @@ function PriceBlock({
   );
 }
 
+/** Худалдагчийн барааны маягтад оруулсан үзүүлэлтүүд (metadata.specs) — өмнө нь хадгалагддаггүй, харагддаггүй байв */
+function SpecsCard({ metadata }: { metadata?: unknown }) {
+  const raw = (metadata && typeof metadata === 'object' ? (metadata as { specs?: unknown }).specs : null);
+  const specs = Array.isArray(raw)
+    ? raw.filter((x): x is { key: string; value: string } =>
+        !!x && typeof (x as { key?: unknown }).key === 'string' && typeof (x as { value?: unknown }).value === 'string'
+        && Boolean((x as { key: string }).key.trim()) && Boolean((x as { value: string }).value.trim())).slice(0, 20)
+    : [];
+  if (!specs.length) return null;
+  return (
+    <div className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">Үзүүлэлт</p>
+      <dl className="m-0 divide-y divide-[var(--esl-border)]">
+        {specs.map((sp, i) => (
+          <div key={i} className="flex justify-between gap-4 py-2 text-sm">
+            <dt className="text-[var(--esl-text-muted)]">{sp.key}</dt>
+            <dd className="m-0 text-right font-medium text-[var(--esl-text-primary)]">{sp.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function DescriptionCard({
   text,
   accent,
@@ -704,6 +728,7 @@ function StoreLayout({ product, price, hasDiscount, discount, config }: {
       />
       <InfoStrip items={info} />
       <DescriptionCard text={product.description} accent={config.color} />
+      <SpecsCard metadata={(product as { metadata?: unknown }).metadata} />
       <TrustBadges accent={config.color} purchase={product.purchase} />
       <div className="hidden sm:block">
         <AddToCartButton product={product} label="Сагсанд нэмэх" buyNow />

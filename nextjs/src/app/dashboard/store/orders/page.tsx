@@ -30,6 +30,15 @@ const FILTER_TABS: { key: OrderFilter; label: string; icon?: LucideIcon }[] = [
   { key: 'delivered', label: 'Хүргэгдсэн', icon: CheckCircle },
 ];
 
+// Захиалгын дараагийн алхам (гар утасны нэг товч)
+const NEXT_STEP: Record<string, { status: string; label: string } | undefined> = {
+  pending: { status: 'confirmed', label: 'Баталгаажуулах' },
+  confirmed: { status: 'preparing', label: 'Бэлтгэж эхлэх' },
+  preparing: { status: 'ready', label: 'Бэлэн болсон' },
+  ready: { status: 'delivering', label: 'Хүргэлтэд гаргах' },
+  delivering: { status: 'delivered', label: 'Хүргэгдсэн' },
+};
+
 const LIGHT_STATUS: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-700',
   confirmed: 'bg-green-100 text-green-700',
@@ -196,7 +205,45 @@ export default function OrdersPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Гар утас: карт хэлбэр — 7 баганатай хүснэгт утсан дээр хажуу тийш гүйлгэх шаардлагатай байв */}
+          <div className="md:hidden divide-y divide-[var(--esl-border)]">
+            {filtered.map((order) => {
+              const next = NEXT_STEP[order.status];
+              const waitingPayment = order.paymentMethod === 'direct' && order.status === 'pending';
+              return (
+                <div key={order._id} className="p-4" onClick={() => setSelectedOrder(order)}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-mono text-sm font-bold text-[#E8242C]">#{order.orderNumber || order._id.slice(-6).toUpperCase()}</div>
+                      <div className="text-sm text-[var(--esl-text-primary)] truncate">{order.user?.name || order.buyer?.name || 'Хэрэглэгч'}</div>
+                      <div className="text-xs text-[var(--esl-text-muted)]">{timeAgo(order.createdAt)}{order.referralCode ? ' · борлуулагчаар' : ''}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-black text-[var(--esl-text-primary)]">{formatPrice(order.total || 0)}</div>
+                      <span className={`mt-1 inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${LIGHT_STATUS[order.status] || 'bg-[var(--esl-bg-section)] text-[var(--esl-text-secondary)]'}`}>
+                        {statusLabel(order.status)}
+                      </span>
+                    </div>
+                  </div>
+                  {waitingPayment ? (
+                    <p className={`mt-2 mb-0 text-xs font-semibold ${order.buyerPaidAt ? 'text-blue-600' : 'text-[var(--esl-text-muted)]'}`}>
+                      {order.buyerPaidAt ? '💸 Худалдан авагч шилжүүлсэн гэж мэдэгдсэн — дансаа шалгаад баталгаажуулна уу' : 'Төлбөр хүлээж байна'}
+                    </p>
+                  ) : null}
+                  {next && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); void handleStatusChange(order._id, next.status); }}
+                      className="mt-3 w-full rounded-xl border-none bg-[#E8242C] py-2.5 text-sm font-bold text-white cursor-pointer"
+                    >
+                      {waitingPayment ? 'Төлбөр орсон — баталгаажуулах' : next.label}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="bg-[var(--esl-bg-section)] border-b border-[var(--esl-border)]">
@@ -261,6 +308,7 @@ export default function OrdersPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

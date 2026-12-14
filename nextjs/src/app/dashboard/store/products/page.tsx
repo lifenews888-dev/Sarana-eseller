@@ -57,6 +57,7 @@ export default function ProductsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
   const [modalTab, setModalTab] = useState<ModalTab>('info');
+  const [aiWriting, setAiWriting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tryonFor, setTryonFor] = useState<Product | null>(null);
   const toast = useToast();
@@ -89,7 +90,8 @@ export default function ProductsPage() {
       stock: String(p.stock || 0),
       commission: String(p.affiliateCommission ?? 10),
       allowAffiliate: Boolean(p.allowAffiliate),
-      emoji: p.emoji || '📦', images: p.images || [], videoUrl: '',
+      emoji: p.emoji || '📦', images: p.images || [],
+      videoUrl: String((p as { metadata?: { videoUrl?: unknown } }).metadata?.videoUrl || ''),
       specs: Array.isArray((p as { metadata?: { specs?: unknown } }).metadata?.specs)
         ? ((p as { metadata?: { specs?: { key: string; value: string }[] } }).metadata!.specs!)
         : [],
@@ -121,7 +123,7 @@ export default function ProductsPage() {
       estimatedMins: form.estimatedMins === '' ? undefined : Number(form.estimatedMins),
     };
     const specs = form.specs.filter((sp) => sp.key.trim() && sp.value.trim());
-    (data as Partial<Product> & { metadata?: unknown }).metadata = { specs };
+    (data as Partial<Product> & { metadata?: unknown }).metadata = { specs, videoUrl: form.videoUrl.trim() || null };
     try {
       if (editingId) {
         const updated = await ProductsAPI.update(editingId, data);
@@ -159,6 +161,32 @@ export default function ProductsPage() {
   };
 
   const removeImage = (idx: number) => setForm((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }));
+  async function generateDescription() {
+    if (!form.name.trim()) { toast.show('Эхлээд барааны нэрээ бичнэ үү', 'warn'); setModalTab('info'); return; }
+    setAiWriting(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/ai/product-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          name: form.name, category: form.category, price: Number(form.salePrice) || Number(form.price) || 0,
+          notes: form.description, imageUrl: form.images[0] || '',
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j?.description) throw new Error(j?.error || 'AI тайлбар бичиж чадсангүй');
+      setForm((prev) => ({
+        ...prev,
+        description: j.description,
+        specs: prev.specs.length ? prev.specs : (Array.isArray(j.specs) ? j.specs : []),
+      }));
+      toast.show('AI тайлбар бичлээ — шалгаад засаарай', 'ok');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
+    } finally { setAiWriting(false); }
+  }
+
   const addSpec = () => setForm((prev) => ({ ...prev, specs: [...prev.specs, { key: '', value: '' }] }));
   const updateSpec = (idx: number, field: 'key' | 'value', val: string) => setForm((prev) => ({ ...prev, specs: prev.specs.map((s, i) => i === idx ? { ...s, [field]: val } : s) }));
   const removeSpec = (idx: number) => setForm((prev) => ({ ...prev, specs: prev.specs.filter((_, i) => i !== idx) }));
@@ -334,9 +362,15 @@ export default function ProductsPage() {
               {modalTab === 'desc' && (
                 <>
                   <div>
-                    <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Тайлбар</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] block">Тайлбар</label>
+                      <button type="button" onClick={generateDescription} disabled={aiWriting}
+                        className="inline-flex items-center gap-1 rounded-lg border-none bg-[#7C3AED] px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-60">
+                        {aiWriting ? 'Бичиж байна…' : '✨ AI-аар бичих'}
+                      </button>
+                    </div>
                     <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={6}
-                      placeholder="Бүтээгдэхүүний дэлгэрэнгүй тайлбар..."
+                      placeholder="Бүтээгдэхүүний дэлгэрэнгүй тайлбар... (Товч тэмдэглэл бичээд «AI-аар бичих» дарвал AI гүйцээж бичнэ)"
                       className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40 resize-none" />
                     <div className="text-[10px] text-[var(--esl-text-muted)] text-right">{form.description.length} тэмдэгт</div>
                   </div>

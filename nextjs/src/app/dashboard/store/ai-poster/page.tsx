@@ -1,362 +1,459 @@
 'use client';
+
 import Link from 'next/link';
-
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Sparkles, ImageIcon, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
-import { SellerProductsAPI as ProductsAPI, Product } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
-import { canUseAI, getSubscription, getCurrentPlan, saveSubscription } from '@/lib/subscription';
-import { Palette, Lock, Sparkles, ImageIcon, LayoutGrid, Bold, Gem, PartyPopper } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { SellerProductsAPI as ProductsAPI, type Product } from '@/lib/api';
+import { canOptimizeImage, optimizedImageUrl } from '@/lib/optimized-image';
 
-interface PosterHistory {
-  id: string;
-  productName: string;
-  style: string;
-  size: string;
-  bgColor: string;
-  createdAt: string;
+/*
+ * AI постер — бодит PNG үүсгэнэ.
+ * Зураг: таны барааны зураг + мэргэжлийн загвар (хөтөч дээр canvas-аар зурна, нэмэлт зардалгүй).
+ * Текст: Claude 3 хувилбар бичнэ (/api/ai/poster-copy), гараар засаж болно.
+ * Өмнө нь 2 секундын setTimeout-ын дараа CSS загвар харуулдаг "хуурамч AI" байв.
+ */
+
+type FormatId = 'square' | 'portrait' | 'story' | 'landscape';
+const FORMATS: { id: FormatId; name: string; hint: string; w: number; h: number }[] = [
+  { id: 'square', name: 'Пост', hint: '1080×1080 · FB/IG', w: 1080, h: 1080 },
+  { id: 'portrait', name: 'Портрет', hint: '1080×1350 · IG feed', w: 1080, h: 1350 },
+  { id: 'story', name: 'Story', hint: '1080×1920 · Story/Reels', w: 1080, h: 1920 },
+  { id: 'landscape', name: 'Зар', hint: '1200×628 · FB зар', w: 1200, h: 628 },
+];
+
+type TemplateId = 'clean' | 'bold' | 'dark' | 'sale';
+const TEMPLATES: { id: TemplateId; name: string; swatch: string }[] = [
+  { id: 'clean', name: 'Цэвэр', swatch: 'linear-gradient(135deg,#ffffff,#f1f1f4)' },
+  { id: 'bold', name: 'Тод', swatch: 'linear-gradient(135deg,#E8242C,#9F1239)' },
+  { id: 'dark', name: 'Премиум', swatch: 'linear-gradient(135deg,#15151c,#2a2433)' },
+  { id: 'sale', name: 'Урамшуулал', swatch: 'linear-gradient(135deg,#FFF4E5,#FFD8A8)' },
+];
+
+type Copy = { headline: string; sub: string; cta: string };
+
+interface PosterData {
+  img: HTMLImageElement | null;
+  emoji: string;
+  name: string;
+  price: number;
+  salePrice: number;
+  copy: Copy;
+  shopName: string;
+  link: string;
 }
 
-const STYLES = [
-  { id: 'minimalist', name: 'Минималист', icon: <LayoutGrid className="w-4 h-4 inline" /> },
-  { id: 'bold', name: 'Болд', icon: <Bold className="w-4 h-4 inline" /> },
-  { id: 'elegant', name: 'Элегант', icon: <Gem className="w-4 h-4 inline" /> },
-  { id: 'playful', name: 'Хөгжилтэй', icon: <PartyPopper className="w-4 h-4 inline" /> },
-];
+const THEME: Record<TemplateId, { bg: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; text: string; muted: string; accent: string; card: string; ctaBg: string; ctaText: string }> = {
+  clean: {
+    bg: (ctx, w, h) => { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h); },
+    text: '#111114', muted: '#5B5B66', accent: '#E8242C', card: '#F3F3F6', ctaBg: '#E8242C', ctaText: '#FFFFFF',
+  },
+  bold: {
+    bg: (ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#E8242C'); g.addColorStop(1, '#9F1239'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); },
+    text: '#FFFFFF', muted: 'rgba(255,255,255,0.82)', accent: '#FFE27A', card: '#FFFFFF', ctaBg: '#FFFFFF', ctaText: '#C41E25',
+  },
+  dark: {
+    bg: (ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#15151C'); g.addColorStop(1, '#2A2433'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); },
+    text: '#FFFFFF', muted: 'rgba(255,255,255,0.7)', accent: '#F5C04E', card: '#22222C', ctaBg: '#F5C04E', ctaText: '#15151C',
+  },
+  sale: {
+    bg: (ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#FFF4E5'); g.addColorStop(1, '#FFD8A8'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); },
+    text: '#2B1406', muted: '#7A4A22', accent: '#E8242C', card: '#FFFFFF', ctaBg: '#2B1406', ctaText: '#FFFFFF',
+  },
+};
 
-const SIZES = [
-  { id: '1080x1080', name: 'Квадрат (1080x1080)', aspect: 'aspect-square' },
-  { id: '1080x1920', name: 'Story (1080x1920)', aspect: 'aspect-[9/16]' },
-  { id: '1920x1080', name: 'Ландскэйп (1920x1080)', aspect: 'aspect-video' },
-];
+const FONT = 'Inter, "Segoe UI", Arial, sans-serif';
+const fmt = (n: number) => `${Math.round(n).toLocaleString('en-US')}₮`;
 
-const BG_COLORS = [
-  { id: '#1a1a2e', name: 'Хар хөх' },
-  { id: '#f8f9fa', name: 'Цагаан' },
-  { id: '#e8d5b7', name: 'Крем' },
-  { id: '#2d3436', name: 'Хар' },
-  { id: '#dfe6e9', name: 'Саарал' },
-  { id: '#ffeaa7', name: 'Шар' },
-  { id: '#fab1a0', name: 'Ягаан' },
-  { id: '#81ecec', name: 'Цэнхэр' },
-];
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Үгээр таслан мөр болгоно; хэт олон мөр бол сүүлчийнхийг "…"-ээр тасална. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const test = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(test).width <= maxW || !cur) cur = test;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    let last = kept[maxLines - 1];
+    while (last && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1);
+    kept[maxLines - 1] = `${last}…`;
+    return kept;
+  }
+  return lines;
+}
+
+function drawImageContain(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const r = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * r;
+  const dh = img.naturalHeight * r;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+function drawPoster(canvas: HTMLCanvasElement, W: number, H: number, tpl: TemplateId, d: PosterData) {
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const t = THEME[tpl];
+  const landscape = W > H;
+  const s = landscape ? H / 700 : W / 1080;
+  const pad = 64 * s;
+  const discount = d.salePrice > 0 && d.salePrice < d.price ? Math.round((1 - d.salePrice / d.price) * 100) : 0;
+
+  t.bg(ctx, W, H);
+
+  // ── Зургийн хэсэг ──
+  const imgBox = landscape
+    ? { x: W * 0.52, y: pad, w: W * 0.48 - pad, h: H - pad * 2 }
+    : { x: pad, y: pad, w: W - pad * 2, h: H * (H > W * 1.5 ? 0.5 : 0.52) };
+  ctx.save();
+  roundRect(ctx, imgBox.x, imgBox.y, imgBox.w, imgBox.h, 36 * s);
+  ctx.fillStyle = t.card;
+  ctx.fill();
+  ctx.clip();
+  if (d.img) {
+    const inset = 24 * s;
+    drawImageContain(ctx, d.img, imgBox.x + inset, imgBox.y + inset, imgBox.w - inset * 2, imgBox.h - inset * 2);
+  } else {
+    ctx.font = `${Math.min(imgBox.w, imgBox.h) * 0.45}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.emoji || '📦', imgBox.x + imgBox.w / 2, imgBox.y + imgBox.h / 2);
+  }
+  ctx.restore();
+
+  // Хямдрал / шинэ тэмдэг
+  if (discount || tpl === 'sale') {
+    const r = 92 * s;
+    const cx = imgBox.x + imgBox.w - r * 0.75;
+    const cy = imgBox.y + r * 0.75;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = tpl === 'bold' ? '#111114' : '#E8242C';
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${(discount ? 54 : 40) * s}px ${FONT}`;
+    ctx.fillText(discount ? `-${discount}%` : 'ШИНЭ', cx, cy + 2 * s);
+  }
+
+  // ── Текстийн хэсэг ──
+  const tx = pad;
+  const tw = landscape ? W * 0.52 - pad * 1.6 : W - pad * 2;
+  let y = landscape ? pad + 10 * s : imgBox.y + imgBox.h + 56 * s;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  // Дэлгүүрийн нэр
+  ctx.fillStyle = t.accent;
+  ctx.font = `700 ${28 * s}px ${FONT}`;
+  ctx.fillText((d.shopName || 'eseller.mn').toUpperCase().slice(0, 40), tx, y);
+  y += 52 * s;
+
+  // Гарчиг
+  const headline = d.copy.headline || d.name;
+  const hSize = (landscape ? 64 : 84) * s;
+  ctx.fillStyle = t.text;
+  ctx.font = `900 ${hSize}px ${FONT}`;
+  for (const line of wrap(ctx, headline, tw, 2)) { ctx.fillText(line, tx, y); y += hSize * 1.08; }
+  y += 14 * s;
+
+  // Дэд мөр
+  if (d.copy.sub) {
+    const subSize = 36 * s;
+    ctx.fillStyle = t.muted;
+    ctx.font = `500 ${subSize}px ${FONT}`;
+    for (const line of wrap(ctx, d.copy.sub, tw, 2)) { ctx.fillText(line, tx, y); y += subSize * 1.3; }
+    y += 18 * s;
+  }
+
+  // Үнэ
+  if (d.price > 0) {
+    const big = 72 * s;
+    ctx.fillStyle = t.text;
+    ctx.font = `900 ${big}px ${FONT}`;
+    const now = fmt(discount ? d.salePrice : d.price);
+    ctx.fillText(now, tx, y);
+    if (discount) {
+      const nowW = ctx.measureText(now).width;
+      const old = fmt(d.price);
+      ctx.font = `600 ${36 * s}px ${FONT}`;
+      ctx.fillStyle = t.muted;
+      const ox = tx + nowW + 24 * s;
+      const oy = y + big * 0.42;
+      ctx.fillText(old, ox, oy);
+      const ow = ctx.measureText(old).width;
+      ctx.strokeStyle = t.muted;
+      ctx.lineWidth = 3 * s;
+      ctx.beginPath(); ctx.moveTo(ox, oy + 20 * s); ctx.lineTo(ox + ow, oy + 20 * s); ctx.stroke();
+    }
+    y += big * 1.25;
+  }
+
+  // Уриалга товч + холбоос (доод талд бэхэлнэ)
+  const ctaText = d.copy.cta || 'Одоо захиалах';
+  ctx.font = `800 ${34 * s}px ${FONT}`;
+  const ctaW = ctx.measureText(ctaText).width + 72 * s;
+  const ctaH = 84 * s;
+  const footerY = H - pad - ctaH;
+  const ctaY = landscape ? Math.min(Math.max(y + 10 * s, H * 0.62), footerY) : Math.max(y + 10 * s, footerY);
+  roundRect(ctx, tx, ctaY, ctaW, ctaH, ctaH / 2);
+  ctx.fillStyle = t.ctaBg;
+  ctx.fill();
+  ctx.fillStyle = t.ctaText;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ctaText, tx + 36 * s, ctaY + ctaH / 2 + 1 * s);
+
+  ctx.fillStyle = t.muted;
+  ctx.font = `600 ${26 * s}px ${FONT}`;
+  const linkX = tx + ctaW + 28 * s;
+  if (linkX + ctx.measureText(d.link).width < (landscape ? W * 0.52 : W - pad)) {
+    ctx.fillText(d.link, linkX, ctaY + ctaH / 2 + 1 * s);
+  }
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    // Өөр домэйны зургийг canvas-д зурвал PNG татах боломжгүй болдог тул өөрийн /_next/image-ээр дамжуулна
+    const url = canOptimizeImage(src) ? optimizedImageUrl(src, 1080) : src;
+    if (!url.startsWith('/')) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
 
 export default function AIPosterPage() {
   const toast = useToast();
+  const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
-  const [selectedProduct, setSelectedProduct] = useState('');
-  const [style, setStyle] = useState('minimalist');
-  const [size, setSize] = useState('1080x1080');
-  const [bgColor, setBgColor] = useState('#1a1a2e');
-  const [generating, setGenerating] = useState(false);
-  const [poster, setPoster] = useState<Product | null>(null);
-  const [history, setHistory] = useState<PosterHistory[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productId, setProductId] = useState('');
+  const [template, setTemplate] = useState<TemplateId>('clean');
+  const [format, setFormat] = useState<FormatId>('square');
+  const [copy, setCopy] = useState<Copy>({ headline: '', sub: '', cta: 'Одоо захиалах' });
+  const [options, setOptions] = useState<Copy[]>([]);
+  const [writing, setWriting] = useState(false);
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const shopName = user?.store?.name || '';
+  const slug = user?.store?.slug || '';
+  const link = slug ? `eseller.mn/s/${slug}` : 'eseller.mn';
+  const product = useMemo(() => products.find((p) => (p._id || p.id) === productId) || null, [products, productId]);
 
   useEffect(() => {
-    const deferred = window.setTimeout(() => {
-      setMounted(true);
-      ProductsAPI.list()
-        .then((res) => setProducts(res.products || []))
-        .catch(() => {});
-      try {
-        const saved = localStorage.getItem('eseller_poster_history');
-        if (saved) setHistory(JSON.parse(saved));
-      } catch {}
-    }, 0);
-    return () => window.clearTimeout(deferred);
+    ProductsAPI.list()
+      .then((r) => {
+        const list = r.products || [];
+        setProducts(list);
+        if (list[0]) setProductId(String(list[0]._id || list[0].id));
+      })
+      .catch(() => {})
+      .finally(() => setLoadingProducts(false));
+    // Кирилл үсгийн фонтыг canvas-д зурахаас өмнө ачаална
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts) {
+      Promise.all([fonts.load(`900 40px Inter`, 'Аа'), fonts.load(`500 40px Inter`, 'Аа'), fonts.load(`700 40px Inter`, 'Аа')])
+        .catch(() => {})
+        .finally(() => setFontsReady(true));
+    } else setFontsReady(true);
   }, []);
 
-  if (!mounted) {
-    return (
-      <div className="min-h-screen bg-[var(--esl-bg-section)] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-pink-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+  useEffect(() => {
+    let alive = true;
+    setOptions([]);
+    setCopy({ headline: product?.name || '', sub: '', cta: 'Одоо захиалах' });
+    loadImage(product?.images?.[0] || '').then((i) => { if (alive) setImg(i); });
+    return () => { alive = false; };
+  }, [product]);
+
+  const data = useMemo<PosterData | null>(() => product ? {
+    img,
+    emoji: product.emoji || '📦',
+    name: product.name,
+    price: Number(product.price) || 0,
+    salePrice: Number(product.salePrice) || 0,
+    copy,
+    shopName,
+    link,
+  } : null, [product, img, copy, shopName, link]);
+
+  useEffect(() => {
+    const f = FORMATS.find((x) => x.id === format)!;
+    if (canvasRef.current && data) drawPoster(canvasRef.current, f.w, f.h, template, data);
+  }, [data, template, format, fontsReady]);
+
+  async function writeWithAI() {
+    if (!product) return;
+    setWriting(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/ai/poster-copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          name: product.name, description: product.description, price: product.price,
+          salePrice: product.salePrice, shopName,
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(j?.options) || !j.options.length) throw new Error(j?.error || 'AI текст бичиж чадсангүй');
+      setOptions(j.options);
+      setCopy(j.options[0]);
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Алдаа гарлаа', 'error');
+    } finally { setWriting(false); }
   }
 
-  const aiCheck = canUseAI();
-  const plan = getCurrentPlan();
-  const sub = getSubscription();
-  const remainingCredits = plan.limits.aiCredits === -1 ? 'Хязгааргүй' : Math.max(0, plan.limits.aiCredits - sub.aiCreditsUsed);
-
-  function handleGenerate() {
-    if (!aiCheck.allowed) {
-      toast.show('AI кредит хүрэлцэхгүй байна. Багцаа шинэчлэнэ үү.', 'error');
-      return;
+  const download = useCallback(async (ids: FormatId[]) => {
+    if (!data) return;
+    for (const id of ids) {
+      const f = FORMATS.find((x) => x.id === id)!;
+      const c = document.createElement('canvas');
+      drawPoster(c, f.w, f.h, template, data);
+      const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
+      if (!blob) { toast.show('Зураг татах боломжгүй байна', 'error'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `eseller-${slug || 'poster'}-${f.w}x${f.h}.png`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      await new Promise((r) => setTimeout(r, 300));
     }
-    if (!selectedProduct) {
-      toast.show('Бараа сонгоно уу', 'warn');
-      return;
-    }
+  }, [data, template, slug, toast]);
 
-    setGenerating(true);
-    const product = products.find((p) => p._id === selectedProduct);
-    setTimeout(() => {
-      setPoster(product || null);
-      // Use AI credit
-      const newSub = { ...sub, aiCreditsUsed: sub.aiCreditsUsed + 1 };
-      saveSubscription(newSub);
-      // Save to history
-      const entry: PosterHistory = {
-        id: Date.now().toString(),
-        productName: product?.name || '',
-        style,
-        size,
-        bgColor,
-        createdAt: new Date().toISOString(),
-      };
-      const newHistory = [entry, ...history].slice(0, 20);
-      setHistory(newHistory);
-      localStorage.setItem('eseller_poster_history', JSON.stringify(newHistory));
-      setGenerating(false);
-      toast.show('Постер амжилттай үүслээ!', 'ok');
-    }, 2000);
-  }
-
-  if (!aiCheck.allowed) {
-    return (
-      <div className="min-h-screen bg-[var(--esl-bg-section)] p-4 md:p-6">
-        <div className="bg-gradient-to-r from-pink-500 to-purple-600 rounded-xl p-8 text-center text-white mb-6">
-          <span className="text-4xl mb-3 block"><Palette className="w-10 h-10 mx-auto" /></span>
-          <h1 className="text-2xl font-bold">AI Постер үүсгэгч</h1>
-          <p className="opacity-90 mt-1">Бүтээгдэхүүнийхээ мэргэжлийн постер үүсгэ</p>
-        </div>
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-8 text-center max-w-lg mx-auto">
-          <span className="text-5xl block mb-4"><Lock className="w-12 h-12 mx-auto" /></span>
-          <h2 className="text-xl font-bold text-[var(--esl-text-primary)] mb-2">AI боломж хязгаарлагдсан</h2>
-          <p className="text-[var(--esl-text-secondary)] mb-4">
-            Энэ боломжийг ашиглахын тулд Стандарт эсвэл дээш багц руу шилжинэ үү.
-          </p>
-          <Link
-            href="/dashboard/store/package"
-            className="inline-block bg-gradient-to-r from-pink-500 to-purple-600 text-white px-6 py-3 rounded-xl font-semibold hover:opacity-90 transition"
-          >
-            Багц шинэчлэх
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const selectedSize = SIZES.find((s) => s.id === size)!;
-  const isLight = ['#f8f9fa', '#e8d5b7', '#dfe6e9', '#ffeaa7', '#fab1a0', '#81ecec'].includes(bgColor);
+  const current = FORMATS.find((x) => x.id === format)!;
 
   return (
-    <div className="min-h-screen bg-[var(--esl-bg-section)] p-4 md:p-6">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-pink-500 to-purple-600 rounded-xl p-6 mb-6 text-white">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Palette className="w-7 h-7" /> AI Постер үүсгэгч</h1>
-            <p className="opacity-90 text-sm mt-1">Бүтээгдэхүүнийхээ мэргэжлийн зар постер автоматаар үүсгэ</p>
-          </div>
-          <div className="bg-white/20 backdrop-blur-sm rounded-lg px-4 py-2 text-sm">
-            AI кредит: <span className="font-bold">{remainingCredits}</span>
-          </div>
-        </div>
+    <div className="mx-auto max-w-6xl px-4 py-6 pb-28 lg:pb-8">
+      <div className="mb-5">
+        <h1 className="m-0 flex items-center gap-2 text-xl font-black text-[var(--esl-text-primary)]">
+          <Sparkles className="h-5 w-5 text-[#DB2777]" /> AI постер
+        </h1>
+        <p className="m-0 mt-1 text-sm text-[var(--esl-text-muted)]">
+          Барааныхаа зургаар FB/IG-д бэлэн постер хийнэ. Текстийг AI бичнэ, та засаж болно. PNG-ээр татна.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Form */}
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
-          <h2 className="font-bold text-[var(--esl-text-primary)] mb-4">Тохиргоо</h2>
-
-          {/* Product Select */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-1">Бараа сонгох</label>
-            <select
-              value={selectedProduct}
-              onChange={(e) => setSelectedProduct(e.target.value)}
-              className="w-full border border-[var(--esl-border)] rounded-lg px-3 py-2.5 text-sm bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] focus:ring-2 focus:ring-pink-500 focus:border-pink-500 outline-none"
-            >
-              <option value="">-- Бараа сонгох --</option>
-              {products.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.emoji || '📦'} {p.name} — {formatPrice(p.price)}
-                </option>
-              ))}
-            </select>
+      {loadingProducts ? (
+        <div className="flex h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-[var(--esl-text-muted)]" /></div>
+      ) : products.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-10 text-center">
+          <ImageIcon className="mx-auto mb-3 h-10 w-10 text-[var(--esl-text-muted)]" />
+          <p className="m-0 mb-4 text-sm text-[var(--esl-text-secondary)]">Постер хийхийн тулд эхлээд зурагтай бараа нэмнэ үү.</p>
+          <Link href="/dashboard/store/products" className="inline-flex rounded-xl bg-[#E8242C] px-5 py-2.5 text-sm font-bold text-white no-underline">+ Бараа нэмэх</Link>
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Урьдчилан харах */}
+          <div className="order-1 lg:order-none">
+            <div className="flex items-center justify-center rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] p-3 sm:p-6">
+              <canvas
+                ref={canvasRef}
+                className="h-auto max-h-[70vh] w-auto max-w-full rounded-xl shadow-lg"
+                style={{ aspectRatio: `${current.w} / ${current.h}` }}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => download([format])} className="inline-flex items-center gap-2 rounded-xl border-none bg-[#E8242C] px-5 py-3 text-sm font-bold text-white cursor-pointer">
+                <Download className="h-4 w-4" /> PNG татах ({current.w}×{current.h})
+              </button>
+              <button onClick={() => download(FORMATS.map((f) => f.id))} className="inline-flex items-center gap-2 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-5 py-3 text-sm font-bold text-[var(--esl-text-primary)] cursor-pointer">
+                Бүх 4 хэмжээг татах
+              </button>
+            </div>
           </div>
 
-          {/* Style */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-2">Загвар</label>
-            <div className="grid grid-cols-2 gap-2">
-              {STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setStyle(s.id)}
-                  className={`p-3 rounded-lg border-2 text-left text-sm font-medium transition-all ${
-                    style === s.id
-                      ? 'border-pink-500 bg-pink-50 text-pink-700'
-                      : 'border-[var(--esl-border)] text-[var(--esl-text-primary)] hover:border-[var(--esl-border-strong)]'
-                  }`}
-                >
-                  <span className="mr-2 inline-flex">{s.icon}</span>
-                  {s.name}
+          {/* Тохиргоо */}
+          <div className="space-y-5">
+            <section>
+              <label className="mb-1.5 block text-xs font-bold text-[var(--esl-text-secondary)]">1. Бараа</label>
+              <select value={productId} onChange={(e) => setProductId(e.target.value)}
+                className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3 py-3 text-sm text-[var(--esl-text-primary)]">
+                {products.map((p) => <option key={p._id || p.id} value={p._id || p.id}>{p.name}</option>)}
+              </select>
+              {product && !product.images?.[0] && (
+                <p className="m-0 mt-1.5 text-xs text-amber-600">Энэ бараанд зураг алга — зурагтай бол постер илүү сайн болно.</p>
+              )}
+            </section>
+
+            <section>
+              <label className="mb-1.5 block text-xs font-bold text-[var(--esl-text-secondary)]">2. Хэмжээ</label>
+              <div className="grid grid-cols-2 gap-2">
+                {FORMATS.map((f) => (
+                  <button key={f.id} onClick={() => setFormat(f.id)}
+                    className={`rounded-xl border px-3 py-2.5 text-left cursor-pointer ${format === f.id ? 'border-[#E8242C] bg-[#E8242C]/10' : 'border-[var(--esl-border)] bg-[var(--esl-bg-card)]'}`}>
+                    <div className="text-sm font-bold text-[var(--esl-text-primary)]">{f.name}</div>
+                    <div className="text-[11px] text-[var(--esl-text-muted)]">{f.hint}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <label className="mb-1.5 block text-xs font-bold text-[var(--esl-text-secondary)]">3. Загвар</label>
+              <div className="grid grid-cols-4 gap-2">
+                {TEMPLATES.map((t) => (
+                  <button key={t.id} onClick={() => setTemplate(t.id)}
+                    className={`rounded-xl border p-1.5 cursor-pointer bg-transparent ${template === t.id ? 'border-[#E8242C] ring-2 ring-[#E8242C]/30' : 'border-[var(--esl-border)]'}`}>
+                    <div className="h-10 rounded-lg" style={{ background: t.swatch }} />
+                    <div className="mt-1 text-[11px] font-semibold text-[var(--esl-text-primary)]">{t.name}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-xs font-bold text-[var(--esl-text-secondary)]">4. Текст</label>
+                <button onClick={writeWithAI} disabled={writing || !product}
+                  className="inline-flex items-center gap-1 rounded-lg border-none bg-[#7C3AED] px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-60">
+                  {writing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {writing ? 'Бичиж байна…' : 'AI-аар бичих'}
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Size */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-2">Хэмжээ</label>
-            <div className="space-y-2">
-              {SIZES.map((s) => (
-                <label
-                  key={s.id}
-                  className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                    size === s.id ? 'border-pink-500 bg-pink-50' : 'border-[var(--esl-border)] hover:border-[var(--esl-border-strong)]'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="size"
-                    value={s.id}
-                    checked={size === s.id}
-                    onChange={() => setSize(s.id)}
-                    className="accent-pink-500"
-                  />
-                  <span className="text-sm text-[var(--esl-text-primary)]">{s.name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Background Color */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-[var(--esl-text-primary)] mb-2">Дэвсгэр өнгө</label>
-            <div className="flex flex-wrap gap-2">
-              {BG_COLORS.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setBgColor(c.id)}
-                  className={`w-10 h-10 rounded-lg border-2 transition-all ${
-                    bgColor === c.id ? 'border-pink-500 scale-110 shadow-md' : 'border-[var(--esl-border-strong)]'
-                  }`}
-                  style={{ backgroundColor: c.id }}
-                  title={c.name}
-                />
-              ))}
-            </div>
-          </div>
-
-          <button
-            onClick={handleGenerate}
-            disabled={generating || !selectedProduct}
-            className="w-full bg-gradient-to-r from-pink-500 to-purple-600 text-white py-3 rounded-xl font-semibold hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            {generating ? (
-              <>
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Үүсгэж байна...
-              </>
-            ) : (
-              <><Sparkles className="w-4 h-4" /> Үүсгэх</>
-            )}
-          </button>
-        </div>
-
-        {/* Preview */}
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
-          <h2 className="font-bold text-[var(--esl-text-primary)] mb-4">Урьдчилан харах</h2>
-
-          {poster ? (
-            <div className="flex justify-center">
-              <div
-                className={`w-full max-w-sm rounded-xl overflow-hidden shadow-lg ${selectedSize.aspect}`}
-                style={{ backgroundColor: bgColor }}
-              >
-                <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center">
-                  {/* Poster content */}
-                  <span className="text-6xl mb-4">{poster.emoji || '📦'}</span>
-                  <h3
-                    className={`text-2xl font-bold mb-2 ${isLight ? 'text-[var(--esl-text-primary)]' : 'text-white'}`}
-                    style={{
-                      fontFamily:
-                        style === 'elegant'
-                          ? 'Georgia, serif'
-                          : style === 'playful'
-                          ? 'Comic Sans MS, cursive'
-                          : 'inherit',
-                    }}
-                  >
-                    {poster.name}
-                  </h3>
-                  {poster.description && (
-                    <p className={`text-sm mb-4 opacity-80 ${isLight ? 'text-[var(--esl-text-primary)]' : 'text-white'}`}>
-                      {poster.description}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3 mb-4">
-                    {poster.salePrice ? (
-                      <>
-                        <span className={`text-lg line-through opacity-50 ${isLight ? 'text-[var(--esl-text-secondary)]' : 'text-white'}`}>
-                          {formatPrice(poster.price)}
-                        </span>
-                        <span className={`text-3xl font-black ${isLight ? 'text-red-600' : 'text-yellow-400'}`}>
-                          {formatPrice(poster.salePrice)}
-                        </span>
-                      </>
-                    ) : (
-                      <span className={`text-3xl font-black ${isLight ? 'text-[var(--esl-text-primary)]' : 'text-white'}`}>
-                        {formatPrice(poster.price)}
-                      </span>
-                    )}
-                  </div>
-                  {style === 'bold' && (
-                    <div className="bg-red-500 text-white px-4 py-1.5 rounded-full text-sm font-bold">
-                      ОДОО ЗАХИАЛАХ!
-                    </div>
-                  )}
-                  {style === 'elegant' && (
-                    <div className={`border-t ${isLight ? 'border-gray-400' : 'border-white/30'} pt-3 mt-2`}>
-                      <span className={`text-xs tracking-widest uppercase ${isLight ? 'text-[var(--esl-text-secondary)]' : 'text-white/60'}`}>
-                        eseller.mn
-                      </span>
-                    </div>
-                  )}
-                  {style === 'minimalist' && (
-                    <span className={`text-xs mt-2 ${isLight ? 'text-[var(--esl-text-muted)]' : 'text-white/40'}`}>eseller.mn</span>
-                  )}
-                  {style === 'playful' && (
-                    <div className="mt-2">
-                      <span className="text-2xl">🔥🔥🔥</span>
-                    </div>
-                  )}
+              </div>
+              {options.length > 1 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {options.map((o, i) => (
+                    <button key={i} onClick={() => setCopy(o)}
+                      className={`rounded-full border px-3 py-1 text-xs cursor-pointer ${copy.headline === o.headline ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#7C3AED]' : 'border-[var(--esl-border)] bg-[var(--esl-bg-card)] text-[var(--esl-text-secondary)]'}`}>
+                      Хувилбар {i + 1}
+                    </button>
+                  ))}
                 </div>
+              )}
+              <div className="space-y-2">
+                <input value={copy.headline} onChange={(e) => setCopy({ ...copy, headline: e.target.value.slice(0, 40) })} placeholder="Гарчиг"
+                  className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3 py-2.5 text-sm text-[var(--esl-text-primary)]" />
+                <input value={copy.sub} onChange={(e) => setCopy({ ...copy, sub: e.target.value.slice(0, 90) })} placeholder="Дэд мөр (заавал биш)"
+                  className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3 py-2.5 text-sm text-[var(--esl-text-primary)]" />
+                <input value={copy.cta} onChange={(e) => setCopy({ ...copy, cta: e.target.value.slice(0, 24) })} placeholder="Товчны текст"
+                  className="w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3 py-2.5 text-sm text-[var(--esl-text-primary)]" />
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center h-64 bg-[var(--esl-bg-section)] rounded-xl border-2 border-dashed border-[var(--esl-border)]">
-              <div className="text-center text-[var(--esl-text-muted)]">
-                <span className="block mb-2"><ImageIcon className="w-10 h-10 mx-auto" /></span>
-                <p className="text-sm">Бараа сонгоод постер үүсгэнэ үү</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* History */}
-      {history.length > 0 && (
-        <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6 mt-6">
-          <h2 className="font-bold text-[var(--esl-text-primary)] mb-4">Түүх</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {history.map((h) => (
-              <div key={h.id} className="border border-[var(--esl-border)] rounded-lg p-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 rounded" style={{ backgroundColor: h.bgColor }} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[var(--esl-text-primary)] truncate">{h.productName}</p>
-                    <p className="text-xs text-[var(--esl-text-secondary)]">{h.style} / {h.size}</p>
-                  </div>
-                </div>
-                <p className="text-xs text-[var(--esl-text-muted)]">{new Date(h.createdAt).toLocaleDateString('mn-MN')}</p>
-              </div>
-            ))}
+              <p className="m-0 mt-2 text-[11px] text-[var(--esl-text-muted)]">
+                Үнэ, хямдрал барааны мэдээллээс автоматаар орно. Доор нь дэлгүүрийн холбоос ({link}) харагдана.
+              </p>
+            </section>
           </div>
         </div>
       )}
