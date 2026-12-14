@@ -27,7 +27,7 @@ interface Order {
   total: number;
   status: string;
   items: OrderItem[];
-  delivery?: { address?: string; phone?: string; note?: string };
+  delivery?: { address?: string | { district?: string | null; street?: string | null; building?: string | null } | null; phone?: string; note?: string };
   createdAt: string;
   escrowStatus?: string | null;
   confirmedByBuyer?: boolean;
@@ -229,7 +229,7 @@ export default function BuyerOrdersPage() {
                           <p className="text-xs text-[var(--esl-text-muted)]">
                             {typeof o.delivery.address === 'string'
                               ? o.delivery.address
-                              : JSON.stringify(o.delivery.address)}
+                              : [o.delivery.address.district, o.delivery.address.street, o.delivery.address.building].filter(Boolean).join(', ')}
                           </p>
                         )}
                         {o.delivery.phone && (
@@ -240,6 +240,19 @@ export default function BuyerOrdersPage() {
                         )}
                       </div>
                     )}
+
+                    {(() => {
+                      // Барааны нийлбэрээс зөрүү нь хүргэлт/хөнгөлөлт — өмнө нь тайлбаргүй 3,000₮ илүү харагддаг байв
+                      const itemsSum = (o.items || []).reduce((sum, it) => sum + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0);
+                      const diff = Math.round((o.total || 0) - itemsSum);
+                      if (!itemsSum || diff === 0) return null;
+                      return (
+                        <div className="flex justify-between pt-2 text-sm">
+                          <span className="text-[var(--esl-text-muted)]">{diff > 0 ? 'Хүргэлт' : 'Хөнгөлөлт'}</span>
+                          <span className="font-bold text-[var(--esl-text-primary)]">{diff > 0 ? '' : '−'}{Math.abs(diff).toLocaleString()}₮</span>
+                        </div>
+                      );
+                    })()}
 
                     <div className="mt-3 flex items-center justify-between border-t border-[var(--esl-border)] pt-3">
                       <span className="text-xs text-[var(--esl-text-muted)]">Нийт дүн</span>
