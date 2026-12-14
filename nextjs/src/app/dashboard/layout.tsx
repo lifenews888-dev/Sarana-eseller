@@ -431,7 +431,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             { href: '/dashboard/delivery', icon: '🚚', label: 'Авах' },
             { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний' },
             { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
-            { href: '/dashboard/orders', icon: '🛍️', label: 'Худалдан авалт' },
+            { href: '/dashboard/orders', icon: '🛍️', label: 'Авалт' },
           ] : role === 'affiliate' ? [
             { href: '/dashboard/affiliate', icon: '🏠', label: 'Самбар' },
             { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа' },

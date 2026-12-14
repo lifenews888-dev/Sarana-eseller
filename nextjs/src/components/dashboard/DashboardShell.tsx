@@ -94,12 +94,12 @@ export function DashboardStatGrid({
         return (
           <div
             key={s.label}
-            className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4 sm:p-5"
+            className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-3 sm:p-5"
           >
-            <div className={cn('mb-3 flex h-10 w-10 items-center justify-center rounded-xl', STAT_TONE[tone])}>
-              <Icon size={20} />
+            <div className={cn('mb-2 flex h-8 w-8 items-center justify-center rounded-lg sm:mb-3 sm:h-10 sm:w-10 sm:rounded-xl', STAT_TONE[tone])}>
+              <Icon size={18} />
             </div>
-            <p className="text-xl font-black text-[var(--esl-text-primary)] sm:text-2xl">
+            <p className="text-lg font-black text-[var(--esl-text-primary)] sm:text-2xl">
               {typeof s.value === 'number' ? s.value.toLocaleString('mn-MN') : s.value}
             </p>
             <p className="mt-0.5 text-xs font-medium text-[var(--esl-text-muted)] sm:text-sm">{s.label}</p>

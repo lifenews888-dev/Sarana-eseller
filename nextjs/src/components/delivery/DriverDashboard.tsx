@@ -141,11 +141,11 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
       />
 
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex flex-1 gap-1 overflow-x-auto rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1">
+        <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 sm:flex sm:flex-none">
           {TABS.map((t) => (
             <Link key={t.id} href={t.href} prefetch={false}
               className={cn(
-                'flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-center text-xs font-bold no-underline transition-all sm:flex-none sm:px-4',
+                'whitespace-nowrap rounded-lg px-1 py-2 text-center text-[11px] font-bold no-underline transition-all sm:px-4 sm:text-xs',
                 tab === t.id ? 'bg-[#E8242C] text-white' : 'text-[var(--esl-text-muted)] hover:text-[var(--esl-text-primary)]',
               )}>
               {t.label}
