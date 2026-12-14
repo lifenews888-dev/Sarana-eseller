@@ -7,6 +7,7 @@ import { aiErrorReason } from '@/lib/ai/error-reason';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { isValidObjectId } from '@/lib/product-detail';
 import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
+import { affiliateReadyShopIds } from '@/lib/shop-trust';
 
 const client = new Anthropic();
 
@@ -49,6 +50,9 @@ export async function POST(req: NextRequest) {
     select: { name: true, description: true, price: true, salePrice: true, stock: true, category: true, metadata: true, shopId: true, allowAffiliate: true },
   }).catch(() => null);
   if (!product) return NextResponse.json({ success: false, error: 'Бараа олдсонгүй' }, { status: 404 });
+  if (!product.shopId || !(await affiliateReadyShopIds([product.shopId])).has(product.shopId)) {
+    return NextResponse.json({ success: false, error: 'Энэ дэлгүүр борлуулагчдад нээгдээгүй байна' }, { status: 403 });
+  }
   if (!product.allowAffiliate) return NextResponse.json({ success: false, error: 'Энэ бараа борлуулагчдад нээгдээгүй' }, { status: 403 });
   const shop = product.shopId ? await prisma.shop.findUnique({ where: { id: product.shopId }, select: { name: true } }).catch(() => null) : null;
 

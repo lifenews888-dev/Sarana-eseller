@@ -5,6 +5,7 @@ import { filterPublicLaunchProducts, isPublicLaunchProduct, publicProductWhere }
 import { shopProductWhere } from '@/lib/shop-products';
 import { storefrontPaymentFacts } from '@/lib/storefront-public';
 import { isDemoMode } from '@/lib/payment/qpay';
+import { affiliateOpenRate, affiliateReadyShopIds, shopReliability } from '@/lib/shop-trust';
 
 export function isValidObjectId(id: string): boolean {
   return /^[a-f\d]{24}$/i.test(id);
@@ -46,12 +47,6 @@ export function buildProductJsonLd(product: ProductJsonLdInput, url?: string): R
       },
     } : {}),
   };
-}
-
-/** Борлуулагчаар зарах шимтгэлийн хувь (0–50). Дэлгүүр нээгээгүй бол undefined. */
-export function affiliateRate(p: { allowAffiliate?: boolean | null; affiliateCommission?: number | null }): number | undefined {
-  const rate = Number(p.affiliateCommission) || 0;
-  return p.allowAffiliate && rate > 0 ? Math.min(rate, 50) : undefined;
 }
 
 /** Барааны дэлгэрэнгүй хуудсанд хэрэгтэй өгөгдөл (eseller.mn/product/:id ба дэлгүүрийн сайтын /p/:id). Олдохгүй бол null. */
@@ -139,8 +134,14 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
         productCount: await prisma.product.count({ where: await shopProductWhere(sellerShopRecord) }).catch(() => 0),
         joinedAt: sellerShopRecord.createdAt.toISOString(),
         verified: sellerShopRecord.locationStatus === 'verified',
+        // Дэлгүүрийн амласан хүргэлтийн хугацаа ба бодит захиалгаас тооцсон найдвартай байдал
+        deliveryDaysUB: sellerShopRecord.deliveryDaysUB ?? null,
+        deliveryDaysAimag: sellerShopRecord.deliveryDaysAimag ?? null,
+        reliability: await shopReliability(sellerShopRecord.id).catch(() => null),
       }
     : null;
+  const readyShops = await affiliateReadyShopIds([resolvedShopId, ...related.map((r) => r.shopId)]);
+  const rawRate = Number(product.affiliateCommission) || 0;
   const facts = sellerShopRecord ? storefrontPaymentFacts(sellerShopRecord) : { escrow: !isDemoMode(), bank: false, qpayQr: false, ebarimt: false };
   const purchase = { escrow: facts.escrow, direct: facts.bank || facts.qpayQr };
 
@@ -151,7 +152,9 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
     ...product,
     _id: product.id,
     // Борлуулагчид нээсэн бол шимтгэлийн хувь (борлуулагч хэдийг олохыг харуулна), үгүй бол нуух
-    affiliateCommission: affiliateRate(product),
+    affiliateCommission: affiliateOpenRate({ ...product, shopId: resolvedShopId }, readyShops),
+    // Эзэнд: борлуулагчдад нээсэн эсэх, дэлгүүр шаардлага хангасан эсэх
+    affiliateSetup: { open: Boolean(product.allowAffiliate && rawRate > 0), rate: Math.min(rawRate, 50), shopReady: Boolean(resolvedShopId && readyShops.has(resolvedShopId)) },
     shopId: resolvedShopId,
     shop: product.shop
       ? { ...product.shop, _id: product.shop.id }
@@ -173,7 +176,8 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
   const relatedProducts = filterPublicLaunchProducts(related).map(r => ({
     ...r,
     _id: r.id,
-    affiliateCommission: affiliateRate(r),
+    affiliateOpen: affiliateOpenRate(r, readyShops) !== undefined,
+    affiliateCommission: affiliateOpenRate(r, readyShops),
     images: getSafeImageList(r.images),
   }));
 
