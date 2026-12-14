@@ -1,0 +1,56 @@
+'use client';
+
+import { createContext, useContext } from 'react';
+import { ShopSiteHeader, ShopSiteFooter } from './ShopSiteChrome';
+import { useCartStore } from '@/lib/cart';
+import { useHydrated } from '@/lib/hooks/useHydrated';
+
+export type ShopSite = {
+  slug: string;
+  base: string;
+  name: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  phone: string;
+  email: string;
+  location: string;
+  footerText: string;
+};
+
+const ShopSiteContext = createContext<ShopSite | null>(null);
+
+/** Дэлгүүрийн вэбсайт дотор бол тухайн дэлгүүрийн мэдээлэл, eseller.mn-ийн ерөнхий хуудсанд null. */
+export function useShopSite(): ShopSite | null {
+  return useContext(ShopSiteContext);
+}
+
+/**
+ * Замыг тухайн орчинд тохируулна: дэлгүүрийн сайт дотор "/cart" → "/s/slug/cart" (эсвэл өөрийн домайн дээр "/cart"),
+ * eseller.mn дээр өөрчлөхгүй. "/store" = дэлгүүрийн нүүр, "/product/:id" = дэлгүүрийн барааны хуудас.
+ */
+export function useSitePath(): (path: string) => string {
+  const site = useShopSite();
+  return (path: string) => {
+    if (!site) return path;
+    if (path === '/store' || path === '/') return site.base || '/';
+    const m = path.match(/^\/product\/(.+)$/);
+    if (m) return `${site.base}/p/${m[1]}`;
+    if (path === '/cart' || path === '/checkout') return `${site.base}${path}`;
+    return path;
+  };
+}
+
+export function ShopSiteShell({ site, children }: { site: ShopSite; children: React.ReactNode }) {
+  const hydrated = useHydrated();
+  const items = useCartStore((s) => s.items);
+  const cartCount = hydrated ? items.reduce((n, i) => n + (i.qty || 1), 0) : 0;
+  return (
+    <ShopSiteContext.Provider value={site}>
+      <div className="flex min-h-screen flex-col" style={{ background: 'var(--esl-bg-page)' }}>
+        <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} />
+        <div className="flex-1">{children}</div>
+        <ShopSiteFooter name={site.name} phone={site.phone} email={site.email} location={site.location} footerText={site.footerText} primaryColor={site.primaryColor} />
+      </div>
+    </ShopSiteContext.Provider>
+  );
+}

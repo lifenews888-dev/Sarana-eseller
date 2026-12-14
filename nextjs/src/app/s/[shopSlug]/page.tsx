@@ -1,5 +1,4 @@
 import { notFound, redirect } from 'next/navigation';
-import { headers } from 'next/headers';
 import { shopProductWhere } from '@/lib/shop-products';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
@@ -7,27 +6,10 @@ import { getShopBySlug } from '@/lib/shop-data';
 import { SERVICE_INDUSTRIES } from '@/lib/types/service';
 import ServiceProfileClient from '@/components/service-profile/ServiceProfileClient';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
+import { resolveShopSlug as resolveSlug } from '@/lib/shop-site';
 import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 type Props = { params: Promise<{ shopSlug: string }> };
-
-/**
- * Өөрийн домайн (shop.mn) эсвэл дэд домайн (shop.eseller.mn)-ээр ирсэн хүсэлт proxy-оор "/s/_domain" болж ирнэ.
- * Хост → баталгаажсан домайн → дэлгүүрийн slug.
- */
-async function resolveSlug(shopSlug: string): Promise<string | null> {
-  if (shopSlug !== '_domain') return shopSlug;
-  const h = await headers();
-  const host = (h.get('x-shop-host') || h.get('host') || '').toLowerCase().split(':')[0].replace(/^www\./, '');
-  if (!host) return null;
-  const sub = host.match(/^([a-z0-9][a-z0-9-]*)\.eseller\.mn$/);
-  if (sub) return sub[1];
-  const rec = await prisma.shopDomain.findFirst({
-    where: { domain: host, verified: true },
-    select: { shop: { select: { slug: true, storefrontSlug: true } } },
-  }).catch(() => null);
-  return rec?.shop ? (rec.shop.storefrontSlug || rec.shop.slug) : null;
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shopSlug = await resolveSlug((await params).shopSlug);
@@ -63,7 +45,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ShopProfilePage({ params }: Props) {
-  const shopSlug = await resolveSlug((await params).shopSlug);
+  const slugParam = (await params).shopSlug;
+  const shopSlug = await resolveSlug(slugParam);
   if (!shopSlug) notFound();
 
   // Find the shop — simplified query to avoid relation issues
@@ -110,6 +93,7 @@ export default async function ShopProfilePage({ params }: Props) {
       payment={storefrontPaymentFacts(shop)}
       coverImage={storefrontCover(shop)}
       workingHours={workingHours}
+      base={slugParam === '_domain' ? '' : `/s/${shop.storefrontSlug || shop.slug}`}
     />
   );
 }

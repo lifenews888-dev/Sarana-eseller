@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Minus, Plus, Check } from 'lucide-react';
 import { useCartStore } from '@/lib/cart';
+import { useSitePath } from '@/components/storefront/ShopSiteContext';
 import { useToast } from '@/components/shared/Toast';
 import type { Product } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -25,6 +26,7 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
   const add = useCartStore(s => s.add);
   const toast = useToast();
   const router = useRouter();
+  const sitePath = useSitePath();
 
   useEffect(() => {
     return () => {
@@ -65,7 +67,7 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
     if (outOfStock) return;
     const addQty = maxQty === undefined ? qty : Math.min(qty, maxQty);
     add(product, addQty);
-    router.push('/checkout');
+    router.push(sitePath('/checkout'));
   };
 
   return (
@@ -120,7 +122,7 @@ export default function AddToCartButton({ product, label = 'Сагсанд нэ�
 
       {added && !outOfStock && (
         <Link
-          href="/cart"
+          href={sitePath('/cart')}
           className="h-12 shrink-0 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-4 text-sm font-semibold text-[var(--esl-text)] no-underline flex items-center justify-center gap-2 transition-colors hover:bg-[var(--esl-bg-muted)]"
         >
           <ShoppingCart size={16} />

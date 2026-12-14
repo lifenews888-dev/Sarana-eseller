@@ -24,6 +24,7 @@ import SafeImage from '@/components/ui/SafeImage';
 import { useToast } from '@/components/shared/Toast';
 import { useCartStore } from '@/lib/cart';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
+import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 import { categoryPathInfo, categoryLabel } from '@/lib/marketplaceCategories';
 import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
@@ -74,6 +75,8 @@ function resolveCtaMode(et: EntityType): CtaMode {
 export default function ProductDetailClient({ product, relatedProducts = [] }: ProductDetailClientProps) {
   const router = useRouter();
   const toast = useToast();
+  const site = useShopSite();
+  const sitePath = useSitePath();
   const addToCart = useCartStore((s) => s.add);
   const [chatLoading, setChatLoading] = useState(false);
   const [stickyAdded, setStickyAdded] = useState(false);
@@ -97,7 +100,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
 
   function handleBack() {
     if (canUseSameSiteBack()) router.back();
-    else router.push('/store');
+    else router.push(sitePath('/store'));
   }
 
   const handleSellerChat = async () => {
@@ -193,38 +196,12 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
 
   return (
     <div className="min-h-screen bg-[var(--esl-bg-page)] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
-      {/* Sticky header — all product types */}
-      <div className="sticky top-0 z-50 border-b border-[var(--esl-border)] bg-[var(--esl-bg-page)]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-12 max-w-6xl items-center gap-2.5 px-3 sm:h-14 sm:gap-3 sm:px-4">
-          <button
-            type="button"
-            onClick={handleBack}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--esl-border)] bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] transition-colors hover:bg-[var(--esl-bg-section)]"
-            aria-label="Буцах"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <Link href="/" className="hidden shrink-0 items-center gap-1 no-underline sm:flex">
-            <EsellerWordmark size={24} />
+      {site ? (
+        // Дэлгүүрийн вэбсайт дээр: дэлгүүрийн толгой аль хэдийн байгаа тул зөвхөн замын мөр
+        <nav className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 pt-4 text-xs text-[var(--esl-text-muted)] sm:px-4">
+          <Link href={site.base || '/'} className="flex shrink-0 items-center gap-1 font-semibold no-underline hover:text-[var(--esl-text-primary)]">
+            <ArrowLeft size={14} /> {site.name}
           </Link>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-[var(--esl-text-primary)]">{product.name}</p>
-            <p className="truncate text-[11px] text-[var(--esl-text-muted)] sm:hidden">
-              {formatPrice(price)}
-              {product.district ? ` · ${product.district}` : ''}
-            </p>
-          </div>
-          <span
-            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-            style={{ background: config.color }}
-          >
-            {config.badge}
-          </span>
-        </div>
-        <nav className="mx-auto hidden max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 text-xs text-[var(--esl-text-muted)] md:flex">
-          <Link href="/" className="no-underline hover:text-[var(--esl-text-primary)]">Нүүр</Link>
-          <span>›</span>
-          <Link href="/store" className="no-underline hover:text-[var(--esl-text-primary)]">Дэлгүүр</Link>
           {readableCategory(product) && (
             <>
               <span>›</span>
@@ -234,7 +211,52 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
           <span>›</span>
           <span className="truncate font-medium text-[var(--esl-text-primary)]">{product.name}</span>
         </nav>
-      </div>
+      ) : (
+      <>
+      {/* Sticky header — all product types */}
+        <div className="sticky top-0 z-50 border-b border-[var(--esl-border)] bg-[var(--esl-bg-page)]/90 backdrop-blur-xl">
+          <div className="mx-auto flex h-12 max-w-6xl items-center gap-2.5 px-3 sm:h-14 sm:gap-3 sm:px-4">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--esl-border)] bg-[var(--esl-bg-card)] text-[var(--esl-text-primary)] transition-colors hover:bg-[var(--esl-bg-section)]"
+              aria-label="Буцах"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <Link href="/" className="hidden shrink-0 items-center gap-1 no-underline sm:flex">
+              <EsellerWordmark size={24} />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-[var(--esl-text-primary)]">{product.name}</p>
+              <p className="truncate text-[11px] text-[var(--esl-text-muted)] sm:hidden">
+                {formatPrice(price)}
+                {product.district ? ` · ${product.district}` : ''}
+              </p>
+            </div>
+            <span
+              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+              style={{ background: config.color }}
+            >
+              {config.badge}
+            </span>
+          </div>
+          <nav className="mx-auto hidden max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 text-xs text-[var(--esl-text-muted)] md:flex">
+            <Link href="/" className="no-underline hover:text-[var(--esl-text-primary)]">Нүүр</Link>
+            <span>›</span>
+            <Link href="/store" className="no-underline hover:text-[var(--esl-text-primary)]">Дэлгүүр</Link>
+            {readableCategory(product) && (
+              <>
+                <span>›</span>
+                <span className="truncate">{readableCategory(product)}</span>
+              </>
+            )}
+            <span>›</span>
+            <span className="truncate font-medium text-[var(--esl-text-primary)]">{product.name}</span>
+          </nav>
+        </div>
+      </>
+      )}
 
       <div className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
@@ -273,7 +295,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               <StoreLayout product={product} price={price} hasDiscount={hasDiscount} discount={discount} config={config} />
             )}
 
-            <SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} />
+            {!site && <SellerCard product={product} contactHref={ownerPhoneHref} accent={config.color} />}
 
             <ShareWishlistBar title={product.name} productId={product._id || product.id} />
 
@@ -299,7 +321,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               )}
             </div>
 
-            {product.allowAffiliate && (
+            {product.allowAffiliate && !site && (
               <div className="hidden sm:block">
                 <StartSellingButton productId={product._id} productName={product.name} commission={product.affiliateCommission} />
               </div>
@@ -314,7 +336,7 @@ export default function ProductDetailClient({ product, relatedProducts = [] }: P
               {relatedProducts.slice(0, 4).map((rp) => (
                 <Link
                   key={rp._id}
-                  href={`/product/${rp._id}`}
+                  href={sitePath(`/product/${rp._id}`)}
                   aria-label={`${rp.name} дэлгэрэнгүй`}
                   className="group block cursor-pointer rounded-xl no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8242C] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--esl-bg-page)]"
                 >
