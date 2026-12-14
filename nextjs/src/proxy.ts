@@ -233,7 +233,7 @@ export async function proxy(req: NextRequest) {
 /** Дэлгүүрийн хост дээрх замыг /s/_domain доорх зам болгоно. Дэлгүүрийн сайтынх биш зам бол null (апп хэвээр үйлчилнэ). */
 function shopSitePath(pathname: string): string | null {
   if (pathname === '/') return '/s/_domain';
-  if (pathname === '/cart' || pathname === '/checkout') return `/s/_domain${pathname}`;
+  if (['/cart', '/checkout', '/login', '/chat'].includes(pathname)) return `/s/_domain${pathname}`;
   if (/^\/p\/[a-f0-9]{24}$/i.test(pathname)) return `/s/_domain${pathname}`;
   return null;
 }
