@@ -78,6 +78,8 @@ export default function StoreSettingsPage() {
 
   const [slug, setSlug] = useState('');
   const [saving, setSaving] = useState(false);
+  // Сервероос уншиж дуусахаас өмнө хадгалбал хоосон утгаар дарж бичихээс сэргийлнэ
+  const [loaded, setLoaded] = useState(false);
 
   // Тохиргоог серверээс уншина — өмнө нь зөвхөн энэ хөтчийн localStorage-д хадгалагдаж,
   // дэлгүүрийн хуудас, дэлгүүрүүдийн жагсаалт, апп-д огт харагддаггүй байв.
@@ -114,6 +116,7 @@ export default function StoreSettingsPage() {
           metaTitle: str(c.metaTitle),
           metaDescription: str(c.metaDescription),
         });
+        setLoaded(true);
       })
       .catch(() => { /* сүлжээний алдаа — анхны утгаар үлдэнэ */ });
     return () => { cancelled = true; };
@@ -172,16 +175,16 @@ export default function StoreSettingsPage() {
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <div className="bg-[var(--esl-bg-card)] border-b border-[var(--esl-border)] px-8 py-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-black text-[var(--esl-text-primary)] flex items-center gap-2"><Palette className="w-5 h-5" /> Дэлгүүрийн тохиргоо</h1>
-            <p className="text-sm text-[var(--esl-text-muted)] mt-0.5">Дэлгүүрийн нүүр хуудас, мэдээлэл, дизайныг тохируулна</p>
+      <div className="bg-[var(--esl-bg-card)] border-b border-[var(--esl-border)] px-4 py-4 sm:px-8 sm:py-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-[var(--esl-text-primary)] flex items-center gap-2"><Palette className="w-5 h-5" /> Дэлгүүрийн тохиргоо</h1>
+            <p className="hidden sm:block text-sm text-[var(--esl-text-muted)] mt-0.5">Дэлгүүрийн нүүр хуудас, мэдээлэл, дизайныг тохируулна</p>
           </div>
           <button
             onClick={save}
-            disabled={saving}
-            className="bg-brand text-white px-6 py-2.5 rounded-xl text-sm font-bold border-none cursor-pointer hover:bg-brand-dark transition-all shadow-sm"
+            disabled={saving || !loaded}
+            className="shrink-0 bg-brand text-white px-4 sm:px-6 py-2.5 rounded-xl text-sm font-bold border-none cursor-pointer hover:bg-brand-dark transition-all shadow-sm disabled:opacity-60"
           >
             <Save className="w-4 h-4 inline" /> Хадгалах
           </button>
@@ -189,13 +192,13 @@ export default function StoreSettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="bg-[var(--esl-bg-card)] border-b border-[var(--esl-border)] px-8">
-        <div className="flex gap-0">
+      <div className="bg-[var(--esl-bg-card)] border-b border-[var(--esl-border)] px-2 sm:px-8">
+        <div className="flex gap-0 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer bg-transparent ${
+              className={`shrink-0 whitespace-nowrap px-3 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer bg-transparent sm:px-5 ${
                 activeTab === tab.id
                   ? 'border-brand text-brand'
                   : 'border-transparent text-[var(--esl-text-muted)] hover:text-[var(--esl-text-secondary)]'
@@ -207,7 +210,7 @@ export default function StoreSettingsPage() {
         </div>
       </div>
 
-      <div className="p-8 max-w-4xl">
+      <div className="p-4 sm:p-8 max-w-4xl">
         {/* ═══ GENERAL TAB ═══ */}
         {activeTab === 'general' && (
           <div className="space-y-6">
@@ -339,7 +342,7 @@ export default function StoreSettingsPage() {
               {/* Hero Preview */}
               <div className="mt-5 rounded-xl overflow-hidden border border-[var(--esl-border)]">
                 <div
-                  className="py-12 px-8 text-center text-white relative"
+                  className="py-10 px-4 sm:py-12 sm:px-8 text-center text-white relative"
                   style={{
                     background: config.banner
                       ? `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.5)), url(${config.banner}) center/cover`
@@ -495,7 +498,7 @@ export default function StoreSettingsPage() {
         <div className="mt-8 flex justify-end">
           <button
             onClick={save}
-            disabled={saving}
+            disabled={saving || !loaded}
             className="bg-brand text-white px-8 py-3 rounded-xl text-sm font-bold border-none cursor-pointer hover:bg-brand-dark transition-all shadow-sm"
           >
             <Save className="w-4 h-4 inline" /> Бүх өөрчлөлтийг хадгалах
