@@ -30,11 +30,20 @@ export async function POST(req: NextRequest) {
   const category = typeof body.category === 'string' ? body.category.slice(0, 80) : '';
   const notes = typeof body.notes === 'string' ? body.notes.slice(0, 1500) : '';
   const price = Number(body.price) || 0;
-  const imageUrl = typeof body.imageUrl === 'string' && /^https:\/\//.test(body.imageUrl) ? body.imageUrl : '';
+  // Нэг эсвэл хэд хэдэн зураг (савлагааны бичгийг уншихад) — 3 хүртэл
+  const imageUrls = [
+    ...(Array.isArray(body.imageUrls) ? body.imageUrls : []),
+    body.imageUrl,
+  ].filter((u: unknown): u is string => typeof u === 'string' && /^https:\/\//.test(u));
+  const images = [...new Set(imageUrls)].slice(0, 3);
+  const imageUrl = images[0] || '';
+  const existingSections = Array.isArray(body.existingSections)
+    ? body.existingSections.filter((t: unknown): t is string => typeof t === 'string').slice(0, 8)
+    : [];
   if (!name) return NextResponse.json({ success: false, error: 'Эхлээд барааны нэрээ бичнэ үү' }, { status: 400 });
 
   const content: Anthropic.MessageCreateParams['messages'][0]['content'] = [];
-  if (imageUrl) content.push({ type: 'image', source: { type: 'url', url: imageUrl } });
+  for (const url of images) content.push({ type: 'image', source: { type: 'url', url } });
   content.push({
     type: 'text',
     text: `Чи Монголын онлайн дэлгүүрийн мэргэжлийн контент бичигч.
@@ -44,21 +53,26 @@ export async function POST(req: NextRequest) {
 ${category ? `Ангилал: ${category}` : ''}
 ${price ? `Үнэ: ${price.toLocaleString('en-US')}₮` : ''}
 ${notes ? `Худалдагчийн тэмдэглэл: ${notes}` : ''}
-${imageUrl ? 'Барааны зураг хавсаргасан.' : ''}
+${imageUrl ? `Барааны ${images.length} зураг хавсаргасан — савлагаа, шошгон дээрх бичгийг уншиж болно.` : ''}
 
 Дүрэм:
 - Зөвхөн өгөгдсөн мэдээлэл болон зурагт харагдаж буй зүйл дээр тулгуурла. Хэмжээ, материал, баталгаа, гарал үүслийг мэдэхгүй бол бүү зохио.
 - "Хамгийн шилдэг", "100% эх" гэх мэт нотлогдоогүй амлалт бүү бич.
 - Тайлбар: 3–5 өгүүлбэр, худалдан авагчид ямар ашиг тустайг онцол. Эможи бүү хэрэглэ.
-- Үзүүлэлт: зурагнаас эсвэл тэмдэглэлээс тодорхой харагдах 0–6 мөр (жишээ нь Өнгө, Төрөл). Мэдэхгүй бол хоосон үлдээ.
+- Үзүүлэлт: зурагнаас (шошго, савлагаа), тэмдэглэлээс тодорхой харагдах 0–8 мөр (жишээ нь Хэмжээ, Жин, Өнгө, Материал, Багц). Мэдэхгүй бол хоосон үлдээ.
+- Нэмэлт хэсэг (sections): барааны төрөлд тохирох 0–3 хэсэг — "Хэрэглэх заавар", "Хадгалах нөхцөл", "Анхааруулга", "Найрлага", "Арчилгаа" зэргээс.
+  * Найрлага, тун, хугацааг ЗӨВХӨН зурагт бичигдсэн байвал бич; бичигдээгүй бол тэр хэсгийг бүү гарга.
+  * Эрүүл мэнд, эмчилгээ, турах, өвчин анагаах үр дүнг бүү амла.
+  * Ерөнхий зөв хэрэглээ (жишээ нь "Хуурай, сэрүүн газар хадгална") бичиж болно.
+  ${existingSections.length ? `* Эдгээр хэсэг аль хэдийн байгаа — давтахгүй: ${existingSections.join(', ')}` : ''}
 
-Зөвхөн JSON буцаа: {"description":"...","specs":[{"key":"...","value":"..."}]}`,
+Зөвхөн JSON буцаа: {"description":"...","specs":[{"key":"...","value":"..."}],"sections":[{"title":"...","body":"..."}]}`,
   });
 
   try {
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 700,
+      max_tokens: 1400,
       messages: [{ role: 'user', content }],
     });
     const text = message.content.find((c) => c.type === 'text');
@@ -66,20 +80,31 @@ ${imageUrl ? 'Барааны зураг хавсаргасан.' : ''}
     const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
     let description = '';
     let specs: { key: string; value: string }[] = [];
+    let sections: { title: string; body: string }[] = [];
     try {
-      const parsed = JSON.parse(json) as { description?: unknown; specs?: unknown };
+      const parsed = JSON.parse(json) as { description?: unknown; specs?: unknown; sections?: unknown };
       description = typeof parsed.description === 'string' ? parsed.description.trim() : '';
       specs = Array.isArray(parsed.specs)
         ? parsed.specs
             .filter((s): s is { key: string; value: string } =>
               !!s && typeof (s as { key?: unknown }).key === 'string' && typeof (s as { value?: unknown }).value === 'string')
-            .slice(0, 6)
+            .map((s) => ({ key: s.key.trim().slice(0, 40), value: s.value.trim().slice(0, 120) }))
+            .filter((s) => s.key && s.value)
+            .slice(0, 8)
+        : [];
+      sections = Array.isArray(parsed.sections)
+        ? parsed.sections
+            .filter((s): s is { title: string; body: string } =>
+              !!s && typeof (s as { title?: unknown }).title === 'string' && typeof (s as { body?: unknown }).body === 'string')
+            .map((s) => ({ title: s.title.trim().slice(0, 60), body: s.body.trim().slice(0, 1500) }))
+            .filter((s) => s.title && s.body && !existingSections.includes(s.title))
+            .slice(0, 3)
         : [];
     } catch {
       description = raw.trim();
     }
     if (!description) throw new Error('empty');
-    return NextResponse.json({ success: true, description, specs });
+    return NextResponse.json({ success: true, description, specs, sections });
   } catch (err) {
     const reason = aiErrorReason(err);
     console.error('[AI] product-description', reason.code, err);
