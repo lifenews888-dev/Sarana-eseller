@@ -18,6 +18,7 @@ export type ShopSite = {
   footerText: string;
   theme: ShopTheme;
   announcement: string;
+  hasBlog: boolean;
 };
 
 const ShopSiteContext = createContext<ShopSite | null>(null);
@@ -38,7 +39,7 @@ export function useSitePath(): (path: string) => string {
     if (path === '/store' || path === '/') return site.base || '/';
     const m = path.match(/^\/product\/(.+)$/);
     if (m) return `${site.base}/p/${m[1]}`;
-    if (path === '/cart' || path === '/checkout' || path === '/login' || path === '/chat') return `${site.base}${path}`;
+    if (path === '/cart' || path === '/checkout' || path === '/login' || path === '/chat' || path === '/blog') return `${site.base}${path}`;
     return path;
   };
 }
@@ -50,7 +51,7 @@ export function ShopSiteShell({ site, children }: { site: ShopSite; children: Re
   return (
     <ShopSiteContext.Provider value={site}>
       <div className="flex min-h-screen flex-col" style={shopThemeStyle(site.primaryColor, site.theme)}>
-        <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} announcement={site.announcement} />
+        <ShopSiteHeader name={site.name} logoUrl={site.logoUrl} primaryColor={site.primaryColor} cartCount={cartCount} base={site.base} announcement={site.announcement} hasBlog={site.hasBlog} />
         <div className="flex-1">{children}</div>
         <ShopSiteFooter name={site.name} phone={site.phone} email={site.email} location={site.location} footerText={site.footerText} primaryColor={site.primaryColor} />
       </div>

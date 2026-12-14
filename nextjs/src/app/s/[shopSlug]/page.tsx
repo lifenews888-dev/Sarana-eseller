@@ -7,6 +7,7 @@ import { SERVICE_INDUSTRIES } from '@/lib/types/service';
 import ServiceProfileClient from '@/components/service-profile/ServiceProfileClient';
 import StorefrontClient from '@/components/storefront/StorefrontClient';
 import { resolveShopSlug as resolveSlug } from '@/lib/shop-site';
+import { postExcerpt } from '@/lib/shop-posts';
 import { storefrontCover, storefrontPaymentFacts, toPublicShop } from '@/lib/storefront-public';
 
 type Props = { params: Promise<{ shopSlug: string }> };
@@ -85,6 +86,11 @@ export default async function ShopProfilePage({ params }: Props) {
     .catch(() => []);
 
   const clientProducts = products.map(p => ({ ...p, _id: p.id }));
+  // Нүүрэнд сүүлийн 3 нийтлэл
+  const posts = await prisma.shopPost
+    .findMany({ where: { shopId: shop.id, published: true }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, excerpt: true, content: true, coverImage: true, publishedAt: true } })
+    .catch(() => []);
+  const postCards = posts.map((p) => ({ id: p.id, title: p.title, excerpt: postExcerpt(p, 140), coverImage: p.coverImage, publishedAt: p.publishedAt?.toISOString() || null }));
 
   return (
     <StorefrontClient
@@ -94,6 +100,7 @@ export default async function ShopProfilePage({ params }: Props) {
       payment={storefrontPaymentFacts(shop)}
       coverImage={storefrontCover(shop)}
       workingHours={workingHours}
+      posts={postCards}
       base={slugParam === '_domain' ? '' : `/s/${shop.storefrontSlug || shop.slug}`}
     />
   );

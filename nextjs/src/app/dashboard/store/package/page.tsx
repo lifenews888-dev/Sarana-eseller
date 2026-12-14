@@ -310,7 +310,6 @@ export default function PackagePage() {
                 { label: 'Брэнд', key: 'maxBrands' as const },
                 { label: 'Хадгалах зай (MB)', key: 'maxStorage' as const },
                 { label: 'AI кредит', key: 'aiCredits' as const },
-                { label: 'Блог нийтлэл', key: 'blogPosts' as const },
                 { label: 'Промо код', key: 'promoCodesLimit' as const },
               ].map((row, i) => (
                 <tr key={row.key} className={i % 2 === 0 ? 'bg-[var(--esl-bg-section)]' : ''}>

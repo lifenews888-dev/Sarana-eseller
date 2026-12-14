@@ -235,6 +235,7 @@ function shopSitePath(pathname: string): string | null {
   if (pathname === '/') return '/s/_domain';
   if (['/cart', '/checkout', '/login', '/chat'].includes(pathname)) return `/s/_domain${pathname}`;
   if (/^\/p\/[a-f0-9]{24}$/i.test(pathname)) return `/s/_domain${pathname}`;
+  if (pathname === '/blog' || /^\/blog\/[a-f0-9]{24}$/i.test(pathname)) return `/s/_domain${pathname}`;
   return null;
 }
 
