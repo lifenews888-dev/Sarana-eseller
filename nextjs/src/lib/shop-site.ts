@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { districtLabel } from '@/lib/location/districtLabel';
 import { publicImageOrNull } from '@/lib/image-url';
 import { readShopTheme, type ShopTheme } from '@/lib/shop-theme';
+import { readFaqs, readSocials, type Social } from '@/lib/shop-content';
 
 /** Дэлгүүрийн вэбсайтын толгой/хөл болон доторх холбоосуудад хэрэгтэй нийтийн мэдээлэл. */
 export type ShopSiteInfo = {
@@ -21,6 +22,9 @@ export type ShopSiteInfo = {
   announcement: string;
   /** Нийтэлсэн нийтлэл байгаа эсэх — толгойд "Нийтлэл" цэс */
   hasBlog: boolean;
+  about: string;
+  socials: Social[];
+  hasFaq: boolean;
 };
 
 /**
@@ -59,6 +63,9 @@ export function shopSiteInfo(shop: Shop, viaHost: boolean, hasBlog = false): Sho
     theme: readShopTheme(cfg),
     announcement: cfg.showAnnouncement === true ? s(cfg.announcement) : '',
     hasBlog,
+    about: s(cfg.heroSubtitle) || s(cfg.description).slice(0, 300),
+    socials: readSocials(cfg),
+    hasFaq: readFaqs(cfg).length > 0,
   };
 }
 
