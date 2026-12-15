@@ -5,6 +5,7 @@ import { json, errorJson, requireAuth, getAuthUser } from '@/lib/api-auth';
 import { ensureEscrow, markDelivered, refundEscrow } from '@/lib/escrow';
 import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
 import { restoreOrderStock } from '@/lib/order-stock';
+import { parcelBlocksShopStatus, syncParcelWithOrder, buyerStepIndex, BUYER_STEPS, CARGO_LABEL, type CargoStatus } from '@/lib/cargo';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -47,6 +48,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       return errorJson('Жолооч зөвхөн хүргэлтийн төлөв өөрчилнө', 403);
     }
 
+    // Карго-гоор ирж буй захиалга: агуулахаас гарахаас өмнө дэлгүүр "бэлэн/хүргэлтэд" болгохгүй
+    if (!isAdmin && !isDriver) {
+      const blocked = await parcelBlocksShopStatus(id, status);
+      if (blocked) return errorJson(blocked, 409);
+    }
+
     const allowed = VALID_TRANSITIONS[order.status] || [];
     if (!allowed.includes(status)) {
       return errorJson(`"${order.status}" → "${status}" шилжих боломжгүй`);
@@ -74,6 +81,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       await markDelivered(id).catch((e) => console.error('[orders/status] escrow:', e));
       await confirmAffiliateCommission(id);
     }
+    await syncParcelWithOrder(id, status, auth.id).catch((e) => console.error('[orders/status] cargo:', e));
     if (status === 'cancelled') await restoreOrderStock(id).catch((e) => console.error('[orders/status] stock:', e));
     if (status === 'cancelled') await voidAffiliateCommission(id).catch((e) => console.error('[orders/status] commission:', e));
     if (status === 'cancelled' && order.status !== 'pending') {
@@ -125,7 +133,18 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         digitalProductIds = dig.map((d) => d.id);
       }
     }
-    return json(full ? { ...pub, items, total, paymentMethod, escrowStatus, refundReason, isBuyer: viewer?.id === _u, digitalProductIds } : pub);
+    // Гадаадаас карго-гоор ирж буй бол явц (дотоод тэмдэглэл, жин, төлбөрийг харуулахгүй)
+    const parcel = await prisma.cargoParcel.findUnique({ where: { orderId: order.id }, select: { code: true, status: true, events: true, zone: true } }).catch(() => null);
+    const cargo = parcel ? {
+      code: full ? parcel.code : undefined,
+      zone: parcel.zone,
+      step: buyerStepIndex(parcel.status),
+      cancelled: parcel.status === 'CANCELLED',
+      label: parcel.status === 'HOLD' ? 'Улаанбаатарын агуулахад' : CARGO_LABEL[parcel.status as CargoStatus] || parcel.status,
+      steps: BUYER_STEPS.map((s) => (s.key === 'OUT_FOR_DELIVERY' && parcel.zone === 'AIMAG' ? 'Аймгийн унаанд хүлээлгэсэн' : s.label)),
+      history: (parcel.events as { status?: string; at?: string }[]).map((e) => ({ step: buyerStepIndex(e.status || ''), at: e.at })).filter((e) => e.step >= 0),
+    } : null;
+    return json(full ? { ...pub, items, total, paymentMethod, escrowStatus, refundReason, isBuyer: viewer?.id === _u, digitalProductIds, cargo } : { ...pub, cargo });
   } catch {
     return errorJson('Алдаа');
   }

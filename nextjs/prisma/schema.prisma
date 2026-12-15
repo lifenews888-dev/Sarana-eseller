@@ -3028,3 +3028,114 @@ model FraudFlag {
   @@index([resolved, createdAt])
   @@map("fraud_flags")
 }
+
+// ═══════════════════════════════════════════════════════
+// Карго нэгтгэл — Хятад дахь хүлээн авах цэг → багц → УБ агуулах → жолооч / аймаг
+// ═══════════════════════════════════════════════════════
+
+/// Нэг л мөр (key = "default") — админ тохируулна
+model CargoConfig {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  key               String   @unique @default("default")
+  chinaAddress      String?  // Нийлүүлэгч илгээх хаяг (Хятад)
+  chinaContact      String?
+  chinaPhone        String?
+  ubWarehouseAddress String?
+  ubWarehousePhone  String?
+  ratePerKg         Int      @default(0)   // дэлгүүрээс авах ₮/кг
+  minChargeKg       Float    @default(0.1)
+  lastMileFeeUB     Int      @default(0)   // УБ-д жолоочоор хүргэх, дэлгүүрээс авах ₮
+  aimagHandoffFee   Int      @default(0)   // аймгийн унаанд хүлээлгэх, дэлгүүрээс авах ₮
+  transitDays       Int      @default(7)   // Хятадын агуулахаас УБ хүргэх хоног
+  topupBankName     String?
+  topupAccount      String?
+  topupAccountName  String?
+  updatedAt         DateTime @updatedAt
+  updatedById       String?  @db.ObjectId
+
+  @@map("cargo_config")
+}
+
+/// Дэлгүүрийн урьдчилсан карго данс (₮, бүхэл тоо)
+model CargoWallet {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  shopId    String   @unique @db.ObjectId
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("cargo_wallets")
+}
+
+/// Дансны гүйлгээ: topup (+), charge (−), refund (+), adjust (±)
+model CargoTxn {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  shopId     String   @db.ObjectId
+  type       String
+  amount     Int
+  balanceAfter Int
+  note       String?
+  parcelId   String?  @db.ObjectId
+  topupId    String?  @db.ObjectId
+  byId       String?  @db.ObjectId
+  createdAt  DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@map("cargo_txns")
+}
+
+/// Цэнэглэх хүсэлт — дэлгүүр шилжүүлээд хүсэлт гаргана, админ банкны хуулгаар баталгаажуулна
+model CargoTopup {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  shopId      String    @db.ObjectId
+  amount      Int
+  reference   String    @unique // гүйлгээний утга (CG-XXXXXX)
+  status      String    @default("pending") // pending | confirmed | rejected
+  note        String?
+  reviewedById String?  @db.ObjectId
+  reviewedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@map("cargo_topups")
+}
+
+/// Нэг захиалгын гадаадаас ирэх ачаа
+model CargoParcel {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  orderId          String    @unique @db.ObjectId
+  shopId           String    @db.ObjectId
+  code             String    @unique // ESL-XXXXXX — нийлүүлэгч илгээхдээ хүлээн авагчийн нэрийн хажууд бичнэ
+  status           String    @default("AWAITING_ORDER")
+  // AWAITING_ORDER → ORDERED → RECEIVED_CN → IN_TRANSIT → AT_UB → (HOLD) → OUT_FOR_DELIVERY | HANDED_AIMAG → DELIVERED | CANCELLED
+  holdReason       String?
+  supplierOrderRef String?
+  supplierTracking String?
+  shipmentId       String?   @db.ObjectId
+  weightKg         Float?
+  cargoFee         Int?
+  lastMileFee      Int?
+  zone             String?   // UB | AIMAG
+  events           Json[]    // [{status, at, by, note}]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([shopId, status])
+  @@index([status])
+  @@index([shipmentId])
+  @@map("cargo_parcels")
+}
+
+/// Олон ачааг нэгтгэсэн нэг тээвэр (Хятад → УБ)
+model CargoShipment {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  code        String    @unique // SHP-YYMMDD-N
+  status      String    @default("OPEN") // OPEN | IN_TRANSIT | ARRIVED
+  carrierCost Int?      // бидний тээвэрлэгчид төлсөн бодит зардал (ашгийн тайлан)
+  note        String?
+  departedAt  DateTime?
+  arrivedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  createdById String?   @db.ObjectId
+
+  @@map("cargo_shipments")
+}
