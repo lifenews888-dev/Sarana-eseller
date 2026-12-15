@@ -40,7 +40,7 @@ export default function SiteSettingsPage() {
     finally { setSaving(false); }
   };
 
-  if (!settings) return <div className="p-8 text-center" style={{ color: 'var(--esl-text-muted)' }}>Ачааллаж байна...</div>;
+  if (!settings) return <div className="p-6 md:p-8 text-center" style={{ color: 'var(--esl-text-muted)' }}>Ачааллаж байна...</div>;
 
   const ann = settings.announcementBar;
 
@@ -139,7 +139,7 @@ export default function SiteSettingsPage() {
           <Columns3 className="w-4 h-4 text-[#E8242C]" />
           <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Footer (4 багана)</h2>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {settings.footerColumns.map((col, ci) => (
             <div key={ci} className="rounded-xl border p-3" style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)' }}>
               <input type="text" value={col.title} onChange={e => { const c = [...settings.footerColumns]; c[ci] = { ...c[ci], title: e.target.value }; update({ footerColumns: c }); }}

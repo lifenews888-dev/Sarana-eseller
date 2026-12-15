@@ -153,7 +153,7 @@ export default function AdminHomepagePage() {
   return (
     <div>
       {/* Header */}
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-4">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-lg font-black flex items-center gap-2">
@@ -172,7 +172,7 @@ export default function AdminHomepagePage() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-6 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-4 md:px-6 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               tab === t.key
                 ? 'border-dash-accent text-dash-accent'
                 : 'border-transparent text-white/40 hover:text-white/60'
@@ -189,7 +189,7 @@ export default function AdminHomepagePage() {
       </div>
 
       {/* Content */}
-      <div className="p-8 max-w-4xl">
+      <div className="pt-4 md:p-8 max-w-4xl">
         {tab === 'hero' && (
           <HeroTab
             banners={banners}

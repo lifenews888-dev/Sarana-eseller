@@ -80,12 +80,12 @@ export default function AdminUsersPage() {
 
   return (
     <div>
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-4">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <h1 className="text-white text-lg font-black flex items-center gap-2"><Users className="w-5 h-5" /> Хэрэглэгч удирдлага</h1>
         <p className="text-white/35 text-xs mt-0.5">Role, block, нууц үг удирдлага</p>
       </div>
 
-      <div className="p-8">
+      <div className="pt-4 md:p-8">
         {/* Role breakdown */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-6">
           {Object.entries(ROLE_CONFIG).map(([key, cfg]) => (

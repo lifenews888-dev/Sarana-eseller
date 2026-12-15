@@ -474,7 +474,7 @@ export default function AffiliateDashboard() {
                       ))}
                     </div>
                   ) : (
-                    <div className="p-8 text-center text-[#CBD5E1] text-sm">Орлого байхгүй</div>
+                    <div className="p-6 md:p-8 text-center text-[#CBD5E1] text-sm">Орлого байхгүй</div>
                   )}
                 </motion.div>
               </div>

@@ -110,9 +110,9 @@ export default function TeamPage() {
       {/* Members */}
       <div className="bg-[var(--esl-bg-card)] rounded-xl border divide-y">
         {loading ? (
-          <div className="p-8 text-center text-[var(--esl-text-muted)]">Ачааллаж байна...</div>
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-muted)]">Ачааллаж байна...</div>
         ) : members.length === 0 ? (
-          <div className="p-8 text-center text-[var(--esl-text-muted)]">Ажилтан байхгүй</div>
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-muted)]">Ажилтан байхгүй</div>
         ) : (
           members.map((m) => (
             <div key={m.id} className="flex items-center gap-4 p-4">
