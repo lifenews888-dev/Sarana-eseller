@@ -7,6 +7,7 @@ import {
   MoreHorizontal, Filter, Download, Plus,
 } from 'lucide-react';
 import { confirmDialog } from '@/lib/confirm-dialog';
+import { locationProofMissing, mapsUrl } from '@/lib/shop-location';
 
 interface ShopRow {
   id: string;
@@ -18,6 +19,10 @@ interface ShopRow {
   address?: string | null;
   locationStatus?: string | null;
   locationNote?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  khoroo?: string | null;
+  locationPhotoUrl?: string | null;
   isBlocked: boolean;
   blockReason: string | null;
   createdAt: string;
@@ -117,7 +122,11 @@ export default function AdminShopsPage() {
     if (status === 'rejected') {
       note = window.prompt(`«${shop.name}» байршлыг татгалзах шалтгаан (дэлгүүр эзэнд харагдана):`) || '';
       if (!note.trim()) return;
-    } else if (!await confirmDialog(`«${shop.name}» — ${[shop.district, shop.address].filter(Boolean).join(', ') || 'хаяггүй'}. Байршлыг баталгаажуулах уу?`)) return;
+    } else {
+      const miss = locationProofMissing(shop);
+      if (miss.length) { setError(`«${shop.name}»: батлах боломжгүй — ${miss.join(', ')} дутуу. Дэлгүүр эзэн «Итгэлийн шаардлага» хуудсанд оруулна.`); return; }
+      if (!await confirmDialog(`«${shop.name}» — ${[shop.district, shop.khoroo, shop.address].filter(Boolean).join(', ')}\n\nШалгасан уу?\n1) Газрын зураг дээрх цэг хаягтай таарч байна\n2) Зураг дээр бодит дэлгүүр/агуулах (самбар, орц) харагдаж байна\n3) Дэлгүүрийн утсаар залгаж хаягийг баталсан`)) return;
+    }
     const token = localStorage.getItem('token');
     const res = await fetch(`/api/admin/shops/${shop.id}/location`, {
       method: 'PATCH',
@@ -301,13 +310,29 @@ export default function AdminShopsPage() {
                             <Shield size={10} /> Идэвхтэй
                           </span>
                         )}
+                        {(() => {
+                          const miss = locationProofMissing(shop);
+                          const href = mapsUrl(shop.lat, shop.lng);
+                          return (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                              {href && <a href={href} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-400 no-underline">🗺 Газрын зураг</a>}
+                              {shop.locationPhotoUrl && <a href={shop.locationPhotoUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-400 no-underline">📷 Зураг</a>}
+                              {shop.phone && <a href={`tel:${shop.phone}`} className="font-bold text-blue-400 no-underline">📞 {shop.phone}</a>}
+                              {miss.length > 0 && <span className="text-amber-400">Дутуу: {miss.join(', ')}</span>}
+                            </div>
+                          );
+                        })()}
                         <div className="mt-1.5 flex items-center gap-1">
                           <span className={`text-[10px] font-bold ${shop.locationStatus === 'verified' ? 'text-emerald-400' : shop.locationStatus === 'rejected' ? 'text-red-400' : 'text-amber-400'}`}>
                             <MapPin size={10} className="inline" /> {shop.locationStatus === 'verified' ? 'Байршил ✓' : shop.locationStatus === 'rejected' ? 'Татгалзсан' : 'Байршил хүлээгдэж буй'}
                           </span>
-                          {shop.locationStatus !== 'verified' && (
+                          {shop.locationStatus !== 'verified' && locationProofMissing(shop).length === 0 && (
                             <button type="button" onClick={() => setLocation(shop, 'verified')} title="Байршил баталгаажуулах"
                               className="rounded border-none bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400 cursor-pointer">Батлах</button>
+                          )}
+                          {shop.locationStatus === 'verified' && (
+                            <button type="button" onClick={() => setLocation(shop, 'rejected')} title="Баталгааг цуцлах"
+                              className="rounded border-none bg-white/[.06] px-1.5 py-0.5 text-[10px] font-bold text-white/50 cursor-pointer">Цуцлах</button>
                           )}
                           {shop.locationStatus === 'pending' && (
                             <button type="button" onClick={() => setLocation(shop, 'rejected')} title="Байршил татгалзах"
