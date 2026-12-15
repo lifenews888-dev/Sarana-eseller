@@ -5,15 +5,19 @@ import { CheckCircle2, Loader2, ShieldCheck, ShieldAlert, XCircle } from 'lucide
 import { useToast } from '@/components/shared/Toast';
 
 type Status = 'pending' | 'approved' | 'rejected' | 'none';
+type Tab = Status | 'payout';
+type Bank = { bankName?: string | null; accountNumber?: string | null; accountHolder?: string | null };
 type Row = {
   id: string; username: string; name: string; legalName: string | null; registerNumber: string | null;
   phone: string | null; phoneVerified: boolean; email: string | null;
-  bank: { bankName?: string | null; accountNumber?: string | null; accountHolder?: string | null } | null;
+  bank: Bank | null;
+  pendingBank: (Bank & { requestedAt?: string | null }) | null;
   status: Status; note: string | null; submittedAt: string | null; createdAt: string;
 };
 
-const TABS: { key: Status; label: string }[] = [
+const TABS: { key: Tab; label: string }[] = [
   { key: 'pending', label: 'Хянах' },
+  { key: 'payout', label: 'Данс солих' },
   { key: 'approved', label: 'Батлагдсан' },
   { key: 'rejected', label: 'Татгалзсан' },
   { key: 'none', label: 'Өргөдөлгүй (хуучин)' },
@@ -27,12 +31,13 @@ function headers(): Record<string, string> {
 /** Борлуулагчийн өргөдөл хянах — бодит хүн эсэх (утас, нэр, регистр, данс) шалгаад батлах/татгалзах */
 export default function AdminAffiliatesPage() {
   const toast = useToast();
-  const [tab, setTab] = useState<Status>('pending');
+  const [tab, setTab] = useState<Tab>('pending');
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [counts, setCounts] = useState<Record<Status, number>>({ pending: 0, approved: 0, rejected: 0, none: 0 });
+  const [counts, setCounts] = useState<Record<Tab, number>>({ pending: 0, approved: 0, rejected: 0, none: 0, payout: 0 });
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [voidComm, setVoidComm] = useState(false);
 
   const load = useCallback(() => {
     fetch(`/api/admin/affiliates?status=${tab}`, { headers: headers(), credentials: 'include' })
@@ -47,17 +52,22 @@ export default function AdminAffiliatesPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const act = async (id: string, action: 'approve' | 'reject') => {
+  type Action = 'approve' | 'reject' | 'approve_payout' | 'reject_payout';
+  const act = async (id: string, action: Action) => {
+    if (action === 'reject_payout' && !note.trim()) { toast.show('Шалтгаанаа бичнэ үү', 'error'); return; }
+    if (action === 'reject' && voidComm && !window.confirm('Энэ борлуулагчийн төлөгдөөгүй бүх шимтгэлийг цуцлах уу? Дэлгүүрүүд төлөхгүй болно.')) return;
     setBusy(id + action);
     const res = await fetch('/api/admin/affiliates', {
-      method: 'POST', headers: headers(), credentials: 'include', body: JSON.stringify({ id, action, note: action === 'reject' ? note : undefined }),
+      method: 'POST', headers: headers(), credentials: 'include',
+      body: JSON.stringify({ id, action, note: action.startsWith('reject') ? note : undefined, voidCommissions: action === 'reject' ? voidComm : undefined }),
     }).catch(() => null);
     const b = await res?.json().catch(() => null);
     setBusy(null);
     if (res?.ok) {
-      toast.show(action === 'approve' ? 'Батлагдлаа' : 'Татгалзлаа', 'ok');
+      toast.show(action === 'approve' ? 'Батлагдлаа' : action === 'approve_payout' ? 'Шинэ данс идэвхжлээ' : 'Татгалзлаа', 'ok');
       setRejecting(null);
       setNote('');
+      setVoidComm(false);
       load();
     } else {
       toast.show(b?.error || 'Алдаа гарлаа', 'error');
@@ -69,7 +79,7 @@ export default function AdminAffiliatesPage() {
       <div>
         <h1 className="m-0 text-2xl font-black text-[var(--esl-text-primary)]">Борлуулагчийн өргөдөл</h1>
         <p className="m-0 mt-1 text-sm text-[var(--esl-text-muted)]">
-          Утас баталгаажсан, нэр регистр, данс эзэмшигчийн нэр таарч байгаа эсэхийг шалгаад батална. Батлагдаагүй хүн холбоос авч, шимтгэл авахгүй.
+          Утас баталгаажсан, нэр регистр, данс эзэмшигчийн нэр таарч байгаа эсэхийг шалгаад батална. Батлагдаагүй хүн холбоос авч, шимтгэл авахгүй. Батлагдсан борлуулагч дансаа солиход «Данс солих»-д ирж, батлах хүртэл хуучин данс хэвээр үйлчилнэ.
         </p>
       </div>
 
@@ -111,6 +121,27 @@ export default function AdminAffiliatesPage() {
                         <span className={holderMatches ? 'text-green-600' : 'text-amber-500'}>{holderMatches ? '✓ нэр таарч байна' : '⚠ нэр шалгах'}</span>
                       </p>
                     )}
+                    {r.pendingBank?.accountNumber && (
+                      <div className="mt-2 rounded-xl bg-amber-500/10 p-2.5 text-sm">
+                        <p className="m-0 font-semibold text-amber-700">
+                          Данс солих хүсэлт: {r.pendingBank.bankName} · {r.pendingBank.accountNumber} · {r.pendingBank.accountHolder}{' '}
+                          {(() => {
+                            const last = r.legalName?.toLowerCase().split(/\s+/).pop() || '';
+                            const ok = !!last && (r.pendingBank.accountHolder || '').toLowerCase().replace(/\s+/g, '').includes(last);
+                            return <span className={ok ? 'text-green-600' : 'text-red-600'}>{ok ? '✓ нэр таарч байна' : '⚠ нэр таарахгүй'}</span>;
+                          })()}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" disabled={busy !== null} onClick={() => act(r.id, 'approve_payout')}
+                            className="cursor-pointer rounded-lg border-none bg-[#16a34a] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">Шинэ дансыг батлах</button>
+                          <input value={rejecting === r.id + ':payout' ? note : ''} onFocus={() => { if (rejecting !== r.id + ':payout') { setRejecting(r.id + ':payout'); setNote(''); } }}
+                            onChange={(e) => setNote(e.target.value)} placeholder="Татгалзах шалтгаан"
+                            className="min-w-0 flex-1 rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-2.5 py-1.5 text-xs text-[var(--esl-text-primary)] outline-none" />
+                          <button type="button" disabled={busy !== null || rejecting !== r.id + ':payout' || !note.trim()} onClick={() => act(r.id, 'reject_payout')}
+                            className="cursor-pointer rounded-lg border border-[var(--esl-border)] bg-transparent px-3 py-1.5 text-xs font-bold text-[var(--esl-text-primary)] disabled:opacity-50">Татгалзах</button>
+                        </div>
+                      </div>
+                    )}
                     {r.note && <p className="m-0 mt-1 text-xs text-red-500">Шалтгаан: {r.note}</p>}
                     <p className="m-0 mt-1 text-xs text-[var(--esl-text-muted)]">
                       {r.submittedAt ? `Илгээсэн ${new Date(r.submittedAt).toLocaleString('mn-MN')}` : `Бүртгэсэн ${new Date(r.createdAt).toLocaleDateString('mn-MN')}`}
@@ -133,6 +164,12 @@ export default function AdminAffiliatesPage() {
                     </div>
                   )}
                 </div>
+                {rejecting === r.id && r.status === 'approved' && (
+                  <label className="mt-3 flex items-center gap-2 text-xs text-[var(--esl-text-secondary)]">
+                    <input type="checkbox" checked={voidComm} onChange={(e) => setVoidComm(e.target.checked)} />
+                    Луйвар илэрсэн — төлөгдөөгүй шимтгэлийг цуцлах (дэлгүүрүүд төлөхгүй)
+                  </label>
+                )}
                 {rejecting === r.id && (
                   <div className="mt-3 flex gap-2">
                     <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Шалтгаан (хэрэглэгчид харагдана)"

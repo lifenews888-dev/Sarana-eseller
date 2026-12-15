@@ -4,7 +4,7 @@ import { json, errorJson, requireAuth, signToken } from '@/lib/api-auth';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { isVerifyConfigured } from '@/lib/verifyMn';
 import { parseShopPaymentInfo } from '@/lib/shop-payment';
-import { flagFraud } from '@/lib/fraud-guard';
+import { rejectDuplicateBank } from '@/lib/affiliate-payout';
 import { kycStatusOf, maskRegister, normalizeRegisterNumber } from '@/lib/affiliate-kyc';
 
 const RESERVED = new Set(['www', 'api', 'admin', 'dashboard', 'cdn', 'mail', 'dev', 'staging', 'app', 'help', 'support', 'blog']);
@@ -107,17 +107,8 @@ export async function POST(req: NextRequest) {
   });
   if (dup) return errorJson('Энэ регистрээр өөр борлуулагчийн бүртгэл байна', 409);
   // Нэг банкны дансаар олон борлуулагч — шимтгэлийг нэг хүнд төвлөрүүлэх оролдлого
-  const acct = payout.data.accountNumber.replace(/\s+/g, '');
-  const sameBank = await prisma.sellerProfile.findMany({
-    where: { NOT: { userId: user.id }, kycStatus: { in: ['pending', 'approved'] } },
-    select: { id: true, payoutInfo: true },
-    take: 5000,
-  });
-  const bankDup = sameBank.find((p) => (p.payoutInfo?.accountNumber || '').replace(/\s+/g, '') === acct);
-  if (bankDup) {
-    await flagFraud({ kind: 'duplicate_bank', severity: 'high', userId: user.id, sellerProfileId: bankDup.id, detail: `Өөр борлуулагчийн дансаар (${acct.slice(-4)}) өргөдөл гаргахыг оролдсон` });
-    return errorJson('Энэ дансыг өөр борлуулагч ашиглаж байна. Өөрийн нэр дээрх дансаа оруулна уу.', 409);
-  }
+  const bankErr = await rejectDuplicateBank(user.id, payout.data.accountNumber);
+  if (bankErr) return errorJson(bankErr, 409);
   if (!body?.agreeRules) return errorJson('Шударга байдлын дүрмийг уншиж зөвшөөрнө үү');
 
   const kyc = {

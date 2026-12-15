@@ -5,8 +5,10 @@ import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { kycStatusOf } from '@/lib/affiliate-kyc';
 import { notifyUser } from '@/lib/notify';
+import { voidAffiliateCommission } from '@/lib/affiliate-attribution';
+import { bankUsedByOther } from '@/lib/affiliate-payout';
 
-// GET /api/admin/affiliates?status=pending|approved|rejected|none|all — борлуулагчийн өргөдлүүд
+// GET /api/admin/affiliates?status=pending|approved|rejected|none|payout|all  (payout = данс солих хүсэлт) — борлуулагчийн өргөдлүүд
 export async function GET(req: NextRequest) {
   const admin = await requireAdminDB(req);
   if (admin instanceof Response) return admin;
@@ -17,15 +19,16 @@ export async function GET(req: NextRequest) {
     take: 500,
     select: {
       id: true, userId: true, username: true, displayName: true, legalName: true, registerNumber: true,
-      kycStatus: true, kycSubmittedAt: true, kycReviewedAt: true, kycNote: true, payoutInfo: true, isActive: true,
+      kycStatus: true, kycSubmittedAt: true, kycReviewedAt: true, kycNote: true, payoutInfo: true, pendingPayout: true, pendingPayoutAt: true, isActive: true,
       totalSales: true, totalEarned: true, createdAt: true,
       user: { select: { name: true, email: true, phone: true, phoneVerifiedAt: true, role: true } },
     },
   });
-  const counts = { pending: 0, approved: 0, rejected: 0, none: 0 };
-  for (const p of profiles) counts[kycStatusOf(p)]++;
+  const counts = { pending: 0, approved: 0, rejected: 0, none: 0, payout: 0 };
+  const hasPayoutReq = (p: (typeof profiles)[number]) => Boolean(p.pendingPayout?.accountNumber);
+  for (const p of profiles) { counts[kycStatusOf(p)]++; if (hasPayoutReq(p)) counts.payout++; }
   const rows = profiles
-    .filter((p) => want === 'all' || kycStatusOf(p) === want)
+    .filter((p) => want === 'all' || (want === 'payout' ? hasPayoutReq(p) : kycStatusOf(p) === want))
     .map((p) => ({
       id: p.id,
       username: p.username,
@@ -36,6 +39,7 @@ export async function GET(req: NextRequest) {
       phoneVerified: Boolean(p.user?.phoneVerifiedAt),
       email: p.user?.email || null,
       bank: p.payoutInfo ? { bankName: p.payoutInfo.bankName, accountNumber: p.payoutInfo.accountNumber, accountHolder: p.payoutInfo.accountHolder } : null,
+      pendingBank: p.pendingPayout?.accountNumber ? { bankName: p.pendingPayout.bankName, accountNumber: p.pendingPayout.accountNumber, accountHolder: p.pendingPayout.accountHolder, requestedAt: p.pendingPayoutAt } : null,
       status: kycStatusOf(p),
       note: p.kycNote,
       submittedAt: p.kycSubmittedAt,
@@ -45,7 +49,9 @@ export async function GET(req: NextRequest) {
   return json({ rows, counts });
 }
 
-// POST /api/admin/affiliates { id, action: 'approve' | 'reject', note? }
+// POST /api/admin/affiliates
+//  { id, action: 'approve' | 'reject', note?, voidCommissions? }  — voidCommissions: төлөгдөөгүй шимтгэлийг цуцална (луйвар)
+//  { id, action: 'approve_payout' | 'reject_payout', note? }       — данс солих хүсэлт
 export async function POST(req: NextRequest) {
   const admin = await requireAdminDB(req);
   if (admin instanceof Response) return admin;
@@ -53,8 +59,27 @@ export async function POST(req: NextRequest) {
   const id = typeof body?.id === 'string' && /^[a-f0-9]{24}$/i.test(body.id) ? body.id : '';
   const action = body?.action;
   const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 300) : '';
-  if (!id || (action !== 'approve' && action !== 'reject')) return errorJson('id, action шаардлагатай');
-  if (action === 'reject' && !note) return errorJson('Татгалзсан шалтгаанаа бичнэ үү');
+  if (!id || !['approve', 'reject', 'approve_payout', 'reject_payout'].includes(action)) return errorJson('id, action шаардлагатай');
+  if ((action === 'reject' || action === 'reject_payout') && !note) return errorJson('Татгалзсан шалтгаанаа бичнэ үү');
+
+  if (action === 'approve_payout' || action === 'reject_payout') {
+    const p = await prisma.sellerProfile.findUnique({ where: { id }, select: { id: true, userId: true, pendingPayout: true } });
+    if (!p?.pendingPayout?.accountNumber) return errorJson('Данс солих хүсэлт алга', 404);
+    if (action === 'approve_payout') {
+      if (await bankUsedByOther(p.userId, p.pendingPayout.accountNumber)) return errorJson('Энэ дансыг өөр борлуулагч ашиглаж байна — батлах боломжгүй', 409);
+      await prisma.sellerProfile.update({ where: { id }, data: { payoutInfo: { ...p.pendingPayout, updatedAt: new Date() }, pendingPayout: { unset: true }, pendingPayoutAt: null } });
+    } else {
+      await prisma.sellerProfile.update({ where: { id }, data: { pendingPayout: { unset: true }, pendingPayoutAt: null } });
+    }
+    await prisma.adminLog.create({ data: { adminId: admin.id, action: `affiliate.${action}`, after: { sellerProfileId: id }, note: note || undefined } }).catch(() => null);
+    await notifyUser(p.userId, {
+      type: 'affiliate',
+      title: action === 'approve_payout' ? '✅ Шимтгэлийн данс солигдлоо' : 'Данс солих хүсэлт буцаагдлаа',
+      body: action === 'approve_payout' ? 'Цаашид дэлгүүрүүд шимтгэлийг шинэ дансанд шилжүүлнэ.' : `Шалтгаан: ${note}`,
+      data: { screen: 'affiliate' },
+    }).catch(() => null);
+    return json({ ok: true });
+  }
 
   const profile = await prisma.sellerProfile.findUnique({
     where: { id },
@@ -87,6 +112,13 @@ export async function POST(req: NextRequest) {
       where: { id },
       data: { kycStatus: 'rejected', kycReviewedAt: new Date(), kycReviewedById: admin.id, kycNote: note },
     });
+    // Луйвар илэрсэн бол төлөгдөөгүй шимтгэлийг цуцална (дэлгүүрүүд төлөхгүй)
+    let voided = 0;
+    if (body?.voidCommissions === true) {
+      const unpaid = await prisma.sellerCommission.findMany({ where: { sellerProfileId: id, status: { in: ['pending', 'confirmed'] } }, select: { orderId: true } });
+      for (const c of unpaid) { await voidAffiliateCommission(c.orderId).catch(() => null); voided++; }
+    }
+    await prisma.adminLog.create({ data: { adminId: admin.id, action: 'affiliate.reject', after: { sellerProfileId: id, voidedCommissions: voided }, note } }).catch(() => null);
     await notifyUser(profile.userId, {
       type: 'affiliate',
       title: 'Борлуулагчийн өргөдөл буцаагдлаа',

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
+import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 
 export async function POST(req: NextRequest) {
   const auth = requireAuth(req);
@@ -13,10 +14,10 @@ export async function POST(req: NextRequest) {
 
   const sellerProfile = await prisma.sellerProfile.findUnique({
     where: { userId: auth.id },
-    select: { id: true, isActive: true },
+    select: { id: true, isActive: true, kycStatus: true },
   });
 
-  if (!sellerProfile?.isActive) {
+  if (!sellerProfile || !isApprovedAffiliate(sellerProfile)) {
     return NextResponse.json({ error: 'Баталгаажсан борлуулагч эрх шаардлагатай' }, { status: 403 });
   }
 

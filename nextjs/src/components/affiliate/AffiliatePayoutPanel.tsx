@@ -18,6 +18,7 @@ export default function AffiliatePayoutPanel() {
   const [form, setForm] = useState({ bankName: BANKS[0], accountNumber: '', accountHolder: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pendingReq, setPendingReq] = useState<{ bankName?: string | null; accountNumber?: string | null } | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -30,6 +31,7 @@ export default function AffiliatePayoutPanel() {
       if (p.status === 'fulfilled') {
         const info = p.value?.data?.payoutInfo;
         if (info) setForm({ bankName: info.bankName || BANKS[0], accountNumber: info.accountNumber || '', accountHolder: info.accountHolder || '' });
+        setPendingReq(p.value?.data?.pendingPayout || null);
       }
       setLoading(false);
     });
@@ -59,7 +61,11 @@ export default function AffiliatePayoutPanel() {
         body: JSON.stringify(form),
       });
       const j = await res.json().catch(() => ({}));
-      setMsg(res.ok ? { ok: true, text: 'Данс хадгалагдлаа. Дэлгүүрүүд комиссыг энэ дансанд шилжүүлнэ.' } : { ok: false, text: j?.error || 'Хадгалж чадсангүй' });
+      const d = j?.data || j;
+      if (res.ok && d?.pending) setPendingReq({ bankName: form.bankName, accountNumber: form.accountNumber });
+      setMsg(res.ok
+        ? { ok: true, text: d?.message || 'Данс хадгалагдлаа. Дэлгүүрүүд комиссыг энэ дансанд шилжүүлнэ.' }
+        : { ok: false, text: j?.error || 'Хадгалж чадсангүй' });
     } finally {
       setSaving(false);
     }
@@ -127,6 +133,11 @@ export default function AffiliatePayoutPanel() {
           <input value={form.accountHolder} onChange={(e) => setForm({ ...form, accountHolder: e.target.value })} placeholder="Данс эзэмшигчийн нэр"
             className="w-full bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-xl px-3 py-2.5 text-sm text-[var(--esl-text-primary)]" />
         </div>
+        {pendingReq?.accountNumber && (
+          <p className="m-0 rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700">
+            Данс солих хүсэлт хянагдаж байна: {pendingReq.bankName} ••••{String(pendingReq.accountNumber).slice(-4)}. Батлагдах хүртэл дэлгүүрүүд одоогийн дансанд шилжүүлнэ.
+          </p>
+        )}
         {msg && <p className={`m-0 text-xs font-semibold ${msg.ok ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>{msg.text}</p>}
         <button type="button" onClick={save} disabled={saving}
           className="inline-flex items-center gap-2 rounded-xl border-none bg-[#E8242C] px-5 py-2.5 text-sm font-bold text-white cursor-pointer disabled:opacity-60">

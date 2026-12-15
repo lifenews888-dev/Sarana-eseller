@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSeller, getShopForUser, json, errorJson } from '@/lib/api-auth';
+import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 
 // GET /api/store/commissions — commissions for this shop
 export async function GET(req: NextRequest) {
@@ -13,14 +14,14 @@ export async function GET(req: NextRequest) {
   const commissions = await prisma.sellerCommission.findMany({
     where: { shopId },
     include: {
-      seller: { select: { displayName: true, username: true, avatar: true, commissionRate: true, payoutInfo: true } },
+      seller: { select: { displayName: true, username: true, avatar: true, commissionRate: true, payoutInfo: true, isActive: true, kycStatus: true } },
     },
     orderBy: { createdAt: 'desc' },
     take: 100,
   });
 
   const totalPaid = commissions.filter(c => c.status === 'paid').reduce((s, c) => s + c.commissionAmount, 0);
-  const totalPending = commissions.filter(c => c.status === 'pending').reduce((s, c) => s + c.commissionAmount, 0);
+  const totalPending = commissions.filter(c => c.status === 'pending' || c.status === 'confirmed').reduce((s, c) => s + c.commissionAmount, 0);
   const activeSellers = new Set(commissions.map(c => c.sellerProfileId)).size;
 
   return json({
@@ -30,7 +31,9 @@ export async function GET(req: NextRequest) {
       sellerName: c.seller.displayName,
       sellerUsername: c.seller.username,
       // Комисс шилжүүлэх борлуулагчийн данс (зөвхөн тухайн дэлгүүрийн комисст)
-      sellerPayout: c.seller.payoutInfo?.accountNumber
+      // Төлөх хугацаа болсон (баталгаажсан) бөгөөд эрх нь хүчинтэй борлуулагчийн дансыг л харуулна
+      sellerBlocked: !isApprovedAffiliate(c.seller),
+      sellerPayout: c.status === 'confirmed' && isApprovedAffiliate(c.seller) && c.seller.payoutInfo?.accountNumber
         ? { bankName: c.seller.payoutInfo.bankName, accountNumber: c.seller.payoutInfo.accountNumber, accountHolder: c.seller.payoutInfo.accountHolder }
         : null,
       orderAmount: c.orderAmount,
@@ -59,10 +62,13 @@ export async function POST(req: NextRequest) {
   const id = typeof body?.id === 'string' ? body.id : '';
   if (!/^[a-f0-9]{24}$/i.test(id) || body?.action !== 'paid') return errorJson('id, action: paid шаардлагатай');
 
-  const commission = await prisma.sellerCommission.findUnique({ where: { id }, select: { id: true, shopId: true, orderId: true, status: true } });
+  const commission = await prisma.sellerCommission.findUnique({ where: { id }, select: { id: true, shopId: true, orderId: true, status: true, seller: { select: { isActive: true, kycStatus: true } } } });
   if (!commission || commission.shopId !== shopId) return errorJson('Олдсонгүй', 404);
   if (commission.status === 'cancelled') return errorJson('Цуцлагдсан захиалгын комисс', 409);
   if (commission.status === 'paid') return json({ status: 'paid' });
+  if (!isApprovedAffiliate(commission.seller)) return errorJson('Энэ борлуулагчийн эрх цуцлагдсан — комисс төлөхгүй', 409);
+  // Дундын данстай захиалгад 72 цагийн маргааны хугацаа дуусч баталгаажсаны дараа л төлнө
+  if (commission.status !== 'confirmed') return errorJson('Комисс хараахан баталгаажаагүй (худалдан авагчийн маргааны хугацаа дуусаагүй)', 409);
 
   // Хүргэгдсэн (баталгаажсан) захиалгын комиссыг л төлсөн гэж тэмдэглэнэ
   const order = await prisma.order.findUnique({ where: { id: commission.orderId }, select: { status: true } });

@@ -89,9 +89,10 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
 
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: order.sellerProfileId },
-    select: { id: true, isActive: true, userId: true },
+    select: { id: true, isActive: true, userId: true, kycStatus: true },
   });
-  if (!seller?.isActive) return;
+  // Захиалга ба төлбөрийн хооронд эрх нь цуцлагдсан борлуулагчид шимтгэл оноохгүй
+  if (!seller || !isApprovedAffiliate(seller)) return;
 
   // Шударга байдал: өөрөөсөө / өөрийн утсаар / өөрийн дэлгүүрээс авсан бол шимтгэлгүй, админд дохио
   const selfReason = await selfDealingReason(order, seller.userId);
