@@ -46,7 +46,6 @@ export const LOYALTY_CONFIG = {
     } as Record<string, { price: number; duration: number; label: string; saving: number }>,
     trialDays: 30,
     benefits: [
-      { icon: 'Truck',     title: 'Үнэгүй хүргэлт',       desc: '50,000₮-с дээш захиалгад' },
       { icon: 'Zap',       title: 'Оноо 2x хурдтай',       desc: 'Захиалга бүрт 2 дахин оноо' },
       { icon: 'Clock',     title: 'Flash sale эрт хандах',   desc: 'Хямдрал эхлэхээс 2 цаг өмнө' },
       { icon: 'Tag',       title: '5-10% нэмэлт хямдрал',  desc: 'Gold гишүүдэд онцгой үнэ' },

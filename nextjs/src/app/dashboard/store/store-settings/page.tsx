@@ -421,7 +421,7 @@ export default function StoreSettingsPage() {
                 <div>
                   <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Товч танилцуулга</label>
                   <p className="m-0 mb-1.5 text-[11px] text-[var(--esl-text-muted)]">Гарчгийн доор. Юу зардгаа, яагаад танаас авах ёстойг 1–2 өгүүлбэрээр</p>
-                  <textarea value={config.heroSubtitle} onChange={(e) => update('heroSubtitle', e.target.value)} rows={2} maxLength={200} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none" placeholder="Жишээ: Солонгосоос шууд оруулж ирсэн жинхэнэ гоо сайхны бараа. 50,000₮-өөс дээш үнэгүй хүргэнэ." />
+                  <textarea value={config.heroSubtitle} onChange={(e) => update('heroSubtitle', e.target.value)} rows={2} maxLength={200} className="w-full border border-[var(--esl-border)] bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)] rounded-xl px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/10 transition resize-none" placeholder="Жишээ: Солонгосоос шууд оруулж ирсэн жинхэнэ гоо сайхны бараа. Улаанбаатар даяар хүргэнэ." />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[var(--esl-text-secondary)] mb-1">Гол товчны бичиг</label>

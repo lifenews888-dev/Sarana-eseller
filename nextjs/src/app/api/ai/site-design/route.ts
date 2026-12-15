@@ -7,7 +7,7 @@ import { aiErrorReason } from '@/lib/ai/error-reason';
 import { storefrontPaymentFacts } from '@/lib/storefront-public';
 import { shopProductWhere } from '@/lib/shop-products';
 import { categoryLabel } from '@/lib/marketplaceCategories';
-import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 const client = new Anthropic();
 
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 ${productLines ? `Дэлгүүрийн бараа:\n${productLines}` : 'Бараа хараахан алга.'}
 
 Бодит баримт (зөвхөн эдгээрийг түгээмэл асуултын хариултад ашигла):
-- Хүргэлт: ${FREE_DELIVERY_THRESHOLD.toLocaleString('en-US')}₮-өөс дээш захиалгад үнэгүй, бусад тохиолдолд ${DELIVERY_FEE.toLocaleString('en-US')}₮.
+- Хүргэлт: Улаанбаатар хотод ${DELIVERY_FEE.toLocaleString('en-US')}₮, орон нутагт аймгийн тарифаар. "Үнэгүй хүргэлт" гэж хэзээ ч бүү бич.
 - Төлбөрийн арга: ${payMethods || 'захиалга өгөхөд заавар харагдана'}.
 - ${pay.escrow ? 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана; хүргэгдсэнээс хойш 72 цагт буцаалт хүсэж болно.' : 'Буцаалтыг дэлгүүртэй тохиролцоно.'}
 - Захиалгыг вэбсайтаас сагслаад өгнө; дэлгүүртэй сайт дээрх чатаар холбогдоно.

@@ -2,7 +2,7 @@
 // Үнэ, хугацааг клиент биш, сервер энд тооцоолно (checkout, захиалга, хүргэлтийн амлалт нэг дүрмээр).
 import { prisma } from '@/lib/prisma';
 import { productKindOf, readPreorder } from '@/lib/product-kind';
-import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 import { UB_DISTRICTS, AIMAGS } from '@/lib/delivery-zones-data';
 export { UB_DISTRICTS, AIMAGS };
@@ -18,14 +18,13 @@ export function isKnownDistrict(district: string | null | undefined): boolean {
 }
 
 /** Аймгийн тариф: DB-ийн `provinces` мөр (code-оор) байвал түүнийг, үгүй бол суурь тарифыг */
-export async function aimagTariff(district: string): Promise<{ fee: number; days: number; isFree: boolean; active: boolean } | null> {
+export async function aimagTariff(district: string): Promise<{ fee: number; days: number; active: boolean } | null> {
   const base = AIMAG_BY_NAME.get(district);
   if (!base) return null;
   const row = await prisma.province.findUnique({ where: { code: base.code } }).catch(() => null);
   return {
     fee: Math.max(0, Math.round(row?.fee ?? base.fee)),
     days: row?.deliveryDays ?? base.deliveryDays,
-    isFree: !!row?.isFree,
     active: row ? row.isActive : true,
   };
 }
@@ -45,12 +44,12 @@ export type DeliveryQuote = {
 /**
  * Хүргэлтийн үнэ, хугацаа.
  * - Зөвхөн дижитал бараа: хүргэлтгүй.
- * - Улаанбаатар: 50,000₮-өөс дээш үнэгүй, бусад 3,000₮; дэлгүүрийн УБ-ын хоног (тохируулаагүй бол 2).
+ * - Улаанбаатар: 3,000₮ (үнэгүй хүргэлт гэж байхгүй — хүргэлт бодит зардалтай); дэлгүүрийн УБ-ын хоног (тохируулаагүй бол 2).
  * - Аймаг: аймгийн тариф; дэлгүүр орон нутгийн хүргэлтийн хоногоо тохируулаагүй бол хүргэхгүй.
  */
 export async function deliveryQuote(input: {
   district?: string | null;
-  subtotal: number;
+  subtotal?: number;
   products: KindProduct[];
   shop: ShopDays;
 }): Promise<DeliveryQuote> {
@@ -65,10 +64,10 @@ export async function deliveryQuote(input: {
     if (!t || !t.active) return { zone: 'AIMAG', fee: 0, days: null, error: `${district} руу хүргэлт одоогоор хаалттай байна` };
     const shopDays = input.shop?.deliveryDaysAimag && input.shop.deliveryDaysAimag > 0 ? input.shop.deliveryDaysAimag : null;
     if (input.shop && !shopDays) return { zone: 'AIMAG', fee: 0, days: null, error: 'Энэ дэлгүүр орон нутаг руу хүргэдэггүй байна' };
-    return { zone: 'AIMAG', fee: t.isFree ? 0 : t.fee, days: preorderDays + (shopDays ?? t.days) };
+    return { zone: 'AIMAG', fee: t.fee, days: preorderDays + (shopDays ?? t.days) };
   }
 
   const ubDays = input.shop?.deliveryDaysUB && input.shop.deliveryDaysUB > 0 ? input.shop.deliveryDaysUB : null;
   const days = preorderDays ? preorderDays + (ubDays || 2) : ubDays;
-  return { zone: 'UB', fee: input.subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE, days };
+  return { zone: 'UB', fee: DELIVERY_FEE, days };
 }

@@ -9,7 +9,7 @@ import Footer from '@/components/shared/Footer';
 import Toast, { useToast } from '@/components/shared/Toast';
 import { useCartStore } from '@/lib/cart';
 import { formatPrice } from '@/lib/utils';
-import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 import SafeImage from '@/components/ui/SafeImage';
 import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 
@@ -37,7 +37,7 @@ export default function CartView() {
 
   const subtotal = total();
   const qtyCount = count();
-  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  const deliveryFee = DELIVERY_FEE;
   const grandTotal = subtotal + deliveryFee;
 
   return (
@@ -114,13 +114,11 @@ export default function CartView() {
                 </div>
                 <div className="flex justify-between border-b border-[var(--esl-border)] py-2.5 text-sm">
                   <span className="text-[var(--esl-text-muted)]">Хүргэлт</span>
-                  <span className="text-[var(--esl-text)]">{deliveryFee === 0 ? 'Үнэгүй' : formatPrice(deliveryFee)}</span>
+                  <span className="text-[var(--esl-text)]">{formatPrice(deliveryFee)}</span>
                 </div>
-                {deliveryFee > 0 && (
-                  <p className="mt-2 text-xs text-[var(--esl-text-muted)]">
-                    {formatPrice(FREE_DELIVERY_THRESHOLD - subtotal)} нэмбэл хүргэлт үнэгүй
-                  </p>
-                )}
+                <p className="mt-2 text-xs text-[var(--esl-text-muted)]">
+                  Улаанбаатар хотын хүргэлт. Аймаг руу бол аймгийн тарифаар захиалга баталгаажуулах үед тооцогдоно.
+                </p>
                 <div className="mb-4 flex justify-between py-3">
                   <span className="text-[17px] font-bold text-[var(--esl-text)]">Нийт</span>
                   <span className="text-[22px] font-black text-[#E8242C]">{formatPrice(grandTotal)}</span>
