@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { Calculator, TrendingUp, DollarSign, Clock } from 'lucide-react';
+import { usePlatformFeePct } from '@/lib/hooks/usePlatformFee';
 
 const ESELLER_PLANS = [
-  { name: 'Starter', commission: 2, monthly: 500000 },
-  { name: 'Business', commission: 1.5, monthly: 1500000 },
-  { name: 'Corporate', commission: 1, monthly: 3000000 },
+  // Шимтгэл багцаас хамаарахгүй — бүх дэлгүүрт нэг ижил платформын шимтгэл
+  { name: 'Starter', monthly: 500000 },
+  { name: 'Business', monthly: 1500000 },
+  { name: 'Corporate', monthly: 3000000 },
 ];
 
 function formatMNT(n: number) {
@@ -22,7 +24,8 @@ export default function ROICalculatorPage() {
   const [selectedPlan, setSelectedPlan] = useState(1); // Business
 
   const plan = ESELLER_PLANS[selectedPlan];
-  const esellerCommission = monthlySales * (plan.commission / 100);
+  const feePct = usePlatformFeePct();
+  const esellerCommission = monthlySales * (feePct / 100);
   const esellerTotal = esellerCommission + plan.monthly;
   const savings = currentPlatformCost - esellerTotal;
   const yearlySavings = savings * 12;
@@ -78,7 +81,7 @@ export default function ROICalculatorPage() {
                   selectedPlan === i ? 'border-blue-900 bg-blue-50' : 'border-[var(--esl-border)]'
                 }`}>
                 <p className="font-bold text-sm">{p.name}</p>
-                <p className="text-xs text-[var(--esl-text-secondary)]">{p.commission}% комисс</p>
+                <p className="text-xs text-[var(--esl-text-secondary)]">{feePct}% шимтгэл</p>
                 <p className="text-xs text-[var(--esl-text-secondary)]">{formatMNT(p.monthly)}/сар</p>
               </button>
             ))}

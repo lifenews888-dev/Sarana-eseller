@@ -1,5 +1,9 @@
 import { Check, Star } from 'lucide-react';
 import Link from 'next/link';
+import PlatformFeeText from '@/components/shared/PlatformFeeText';
+
+// Шимтгэл багцаас хамаарахгүй — нэг ижил платформын шимтгэл (админы тохиргоо). 'FEE' мөрөнд бодит дүнг харуулна.
+const FEE = 'FEE';
 
 const PLANS = [
   {
@@ -13,7 +17,7 @@ const PLANS = [
       'Custom subdomain (xxx.eseller.mn)',
       'Брэндийн өнгөний тохиргоо',
       'Тусдаа дэмжлэг',
-      '2% комисс (Free 5%-ийн оронд)',
+      FEE,
       'Стандарт аналитик',
     ],
   },
@@ -30,7 +34,7 @@ const PLANS = [
       'B2B бөөний үнийн тогтолцоо',
       'Email/SMS автоматжуулалт',
       'Priority дэмжлэг (4 цагт хариу)',
-      '1.5% комисс',
+      FEE,
     ],
   },
   {
@@ -46,7 +50,7 @@ const PLANS = [
       'ERP интеграци',
       'SLA 99.9%',
       'Dedicated account manager',
-      '1% комисс',
+      FEE,
       'Custom API интеграци',
     ],
   },
@@ -88,7 +92,7 @@ export default function EnterprisePricingPage() {
                 {plan.features.map((f, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm">
                     <Check className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                    <span className="text-[var(--esl-text-secondary)]">{f}</span>
+                    <span className="text-[var(--esl-text-secondary)]">{f === FEE ? <PlatformFeeText /> : f}</span>
                   </li>
                 ))}
               </ul>
@@ -112,7 +116,7 @@ export default function EnterprisePricingPage() {
           <div className="space-y-4">
             {[
               { q: 'Багцаа дараа нь солих боломжтой юу?', a: 'Тийм. Хүссэн үедээ дээшлүүлэх эсвэл бууруулах боломжтой.' },
-              { q: 'Комисс хэрхэн тооцоолох вэ?', a: 'Борлуулалтын дүнгээс хувиар тооцоолно. Enterprise багц авсан тохиолдолд хамгийн бага комисс хэмжээ хэрэглэнэ.' },
+              { q: 'Комисс хэрхэн тооцоолох вэ?', a: 'Бүх дэлгүүрт нэг ижил платформын шимтгэл үйлчилнэ — багц шимтгэлийг өөрчлөхгүй. Багцын төлбөр нь нэмэлт боломжуудын (хэрэглэгч, брэнд, аналитик) төлбөр юм.' },
               { q: 'Custom домайн тохируулах боломжтой юу?', a: 'Corporate багцад өөрийн домайн (жнь: shop.company.mn) тохируулах боломжтой.' },
             ].map((faq, i) => (
               <details key={i} className="bg-[var(--esl-bg-card)] rounded-xl border p-4 group">
