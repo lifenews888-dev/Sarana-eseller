@@ -66,7 +66,7 @@ export default function StartSellingModal({ item, isOpen, onClose }: StartSellin
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[10080]" onClick={onClose}>
       <div
         className="bg-[var(--esl-bg-section)] rounded-2xl w-full max-w-md border border-[var(--esl-border)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}

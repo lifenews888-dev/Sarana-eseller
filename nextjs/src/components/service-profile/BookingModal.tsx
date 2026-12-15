@@ -140,9 +140,9 @@ export default function BookingModal({ service, shopId, shopName, hours, onClose
 
   return (
     <>
-      <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[998]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+      <motion.div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[10070]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
-        className="fixed inset-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md bg-[var(--esl-bg-card)] sm:rounded-2xl z-[999] flex flex-col sm:max-h-[90vh] overflow-hidden shadow-2xl"
+        className="fixed inset-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md bg-[var(--esl-bg-card)] sm:rounded-2xl z-[10080] flex flex-col sm:max-h-[90vh] overflow-hidden shadow-2xl"
         initial={{ opacity: 0, y: 40, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 40, scale: 0.97 }}

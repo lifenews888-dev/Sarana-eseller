@@ -65,7 +65,7 @@ export default function LocationBar({
 
       {/* District Picker Modal */}
       {pickerOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setPickerOpen(false)}>
+        <div className="fixed inset-0 z-[10080] flex items-center justify-center p-4" onClick={() => setPickerOpen(false)}>
           <div className="absolute inset-0 bg-black/50" />
           <div className="relative z-10 w-full max-w-sm rounded-2xl border p-5" onClick={e => e.stopPropagation()}
             style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>

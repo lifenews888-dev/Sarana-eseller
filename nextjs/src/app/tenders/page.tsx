@@ -248,7 +248,7 @@ export default function TendersPage() {
 
       {/* Bid Modal */}
       {bidModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="fixed inset-0 z-[10080] flex items-center justify-center bg-black/40">
           <div className="bg-[var(--esl-bg-card)] rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
             <h2 className="text-lg font-bold text-[var(--esl-text-primary)]">Үнийн санал илгээх</h2>
 

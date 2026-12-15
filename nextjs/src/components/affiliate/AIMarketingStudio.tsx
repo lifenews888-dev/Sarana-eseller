@@ -40,9 +40,9 @@ export default function AIMarketingStudio({ product, username, onClose }: AIMark
 
   return (
     <>
-      <motion.div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[998]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose} />
+      <motion.div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[10070]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose} />
       <motion.div
-        className="fixed inset-2 sm:inset-6 bg-[var(--esl-bg-card)] rounded-2xl z-[999] flex flex-col overflow-hidden shadow-2xl"
+        className="fixed inset-2 sm:inset-6 bg-[var(--esl-bg-card)] rounded-2xl z-[10080] flex flex-col overflow-hidden shadow-2xl"
         initial={{ opacity: 0, scale: 0.97, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}

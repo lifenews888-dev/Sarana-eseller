@@ -1592,7 +1592,7 @@ function RoomChoiceInquiryModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 px-4 py-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={`${room.label} лавлагаа`}>
+    <div className="fixed inset-0 z-[10080] flex items-end justify-center bg-black/70 px-4 py-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={`${room.label} лавлагаа`}>
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--esl-border)] p-4">
           <div>

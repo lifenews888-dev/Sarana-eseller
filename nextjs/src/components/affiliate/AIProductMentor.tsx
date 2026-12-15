@@ -87,14 +87,14 @@ export default function AIProductMentor({ product, onClose, onStartSelling, user
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[998]"
+        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[10070]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
       />
       <motion.div
-        className="fixed inset-3 sm:inset-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[440px] bg-[var(--esl-bg-card)] rounded-2xl z-[999] flex flex-col shadow-2xl overflow-hidden"
+        className="fixed inset-3 sm:inset-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[440px] bg-[var(--esl-bg-card)] rounded-2xl z-[10080] flex flex-col shadow-2xl overflow-hidden"
         initial={{ opacity: 0, x: 60, scale: 0.95 }}
         animate={{ opacity: 1, x: 0, scale: 1 }}
         exit={{ opacity: 0, x: 60, scale: 0.95 }}
