@@ -71,7 +71,7 @@ export default function FeaturedShops({ entities }: { entities: FeaturedShop[] }
             <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--esl-border)] p-6 text-center transition group-hover:border-[#E8242C]/60">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E8242C]/10 text-[#E8242C]"><Plus className="h-6 w-6" /></span>
               <p className="m-0 text-base font-bold text-[var(--esl-text-primary)]">Таны дэлгүүр энд байж болно</p>
-              <p className="m-0 max-w-[240px] text-xs text-[var(--esl-text-muted)]">Үнэгүй дэлгүүр нээж, өөрийн вэбсайттай болоорой</p>
+              <p className="m-0 max-w-[240px] text-xs text-[var(--esl-text-muted)]">Дэлгүүрээ нээж, өөрийн вэбсайттай болоорой</p>
               <span className="rounded-full bg-[#E8242C] px-4 py-2 text-xs font-bold text-white">Дэлгүүр нээх →</span>
             </div>
           </Link>

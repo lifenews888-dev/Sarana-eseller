@@ -282,7 +282,7 @@ export default function HerderLandingPage() {
           <h2 className="text-3xl font-bold mb-4">Малчин болох</h2>
           <p className="text-emerald-100 text-lg mb-8 max-w-xl mx-auto">
             Та малчин уу? eseller.mn-д бүртгүүлж, бүтээгдэхүүнээ Монгол даяар зараарай.
-            Бүртгэл үнэгүй, комисс бага.
+            Бүртгэлийн хураамжгүй — зөвхөн борлуулалтаас шимтгэл.
           </p>
           <Link
             href="/become-seller"

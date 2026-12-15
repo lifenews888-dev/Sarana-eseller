@@ -59,7 +59,7 @@ export default async function EarnPage() {
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/become-affiliate?next=/earn" className="inline-flex h-12 items-center rounded-xl px-6 text-sm font-extrabold text-white no-underline" style={{ background: EARN }}>
-              Борлуулагч болох — үнэгүй
+              Борлуулагч болох
             </Link>
             <a href="#products" className="inline-flex h-12 items-center rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-6 text-sm font-bold text-[var(--esl-text-primary)] no-underline">
               Зарах бараа харах ↓

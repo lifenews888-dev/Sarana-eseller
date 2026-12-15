@@ -171,7 +171,7 @@ export default function MegaMenu({ open, onClose, onSelectCategory, onSelectType
                         <span className="text-xs font-bold text-yellow-300 uppercase tracking-wider">Дэлгүүр эзэдэд</span>
                       </div>
                       <h4 className="text-base font-black mb-1">Дэлгүүрээ онлайн нээ</h4>
-                      <p className="text-xs text-white/70 mb-3">Үнэгүй багцаар эхэлж, төлбөрөө өөрийн дансаар шууд ав.</p>
+                      <p className="text-xs text-white/70 mb-3">Сарын төлбөргүй багцаар эхэлж, төлбөрөө өөрийн дансаар шууд ав.</p>
                       <Link prefetch={false}
                         href="/become-seller"
                         onClick={onClose}

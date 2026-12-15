@@ -141,7 +141,7 @@ export default function BecomeAffiliatePage() {
             <div className="text-center">
               <p className="m-0 text-sm text-[var(--esl-text-secondary)]">Өргөдөл өгөхийн тулд эхлээд бүртгүүлж нэвтэрнэ үү.</p>
               <div className="mt-4 flex justify-center gap-2">
-                <button type="button" onClick={() => goLogin('#register')} className="h-11 cursor-pointer rounded-xl border-none px-5 text-sm font-bold text-white" style={{ background: EARN }}>Бүртгүүлэх — үнэгүй</button>
+                <button type="button" onClick={() => goLogin('#register')} className="h-11 cursor-pointer rounded-xl border-none px-5 text-sm font-bold text-white" style={{ background: EARN }}>Бүртгүүлэх</button>
                 <button type="button" onClick={() => goLogin()} className="h-11 cursor-pointer rounded-xl border border-[var(--esl-border)] bg-transparent px-5 text-sm font-bold text-[var(--esl-text-primary)]">Нэвтрэх</button>
               </div>
             </div>
