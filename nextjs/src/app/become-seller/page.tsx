@@ -12,8 +12,8 @@ import EsellerLogo from '@/components/shared/EsellerLogo';
 import ImageUpload from '@/components/shared/ImageUpload';
 import {
   Store, Building2, Car, Scissors, Users, Clock, Download,
-  ChevronRight, Check, Upload, MapPin, Globe, Phone, Mail,
-  FileText, Shield, Sparkles, ArrowRight, Crown, Zap, Star,
+  ChevronRight, Check, MapPin, Globe, Phone, Mail,
+  Shield, Sparkles, Crown, Zap, Star,
 } from 'lucide-react';
 
 /* ═══ Entity Type Definitions ═══ */
@@ -75,7 +75,12 @@ const ENTITY_DEFS: Record<EntityType, {
   },
 };
 
-const STEPS = ['Төрөл сонгох', 'Үндсэн мэдээлэл', 'Баталгаажуулалт', 'Профайл & төлбөр', 'Үнийн төлөвлөгөө'];
+const STEPS = ['Төрөл сонгох', 'Дэлгүүрийн мэдээлэл', 'Итгэл ба хүргэлт', 'Брэнд ба төлбөр', 'Багц сонгоод нээх'];
+
+/** Биет бараа зардаг төрөл — хүргэлтийн хугацаа, нөөц шаардлагатай */
+const GOODS_TYPES: EntityType[] = ['store', 'pre_order'];
+/** Итгэлийн шаардлага (регистр, гэрчилгээ) хадгалагдах дэлгүүр төрлүүд */
+const SHOP_TYPES: EntityType[] = ['store', 'pre_order', 'digital'];
 
 // Утсаар бүртгүүлсэн хэрэглэгчийн системийн дотоод имэйлийг (…@phone.eseller.mn) олон нийтэд харуулахгүй
 function publicEmail(email?: string | null): string {
@@ -114,6 +119,7 @@ export default function BecomeSellerPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [nextHref, setNextHref] = useState('/dashboard/store');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [entityType, setEntityType] = useState<EntityType | null>(null);
   const [selectedPlan, setSelectedPlan] = useState('free');
@@ -128,6 +134,8 @@ export default function BecomeSellerPage() {
     sourceCountry: '', deliveryDays: '', minimumOrderQty: '', advancePaymentPct: '30',
     // Төлбөр хүлээн авах данс (захиалгын төлбөр дэлгүүрт шууд ордог)
     payBank: '', payAccount: '', payHolder: '',
+    // Итгэлийн шаардлага — нээхдээ нэг дор бөглөнө (дараа нь /dashboard/store/trust-д засна)
+    registrationDocUrl: '', deliveryDaysUB: '', deliveryDaysAimag: '',
   });
 
   // Нэвтрээгүй бол login руу redirect.
@@ -211,6 +219,10 @@ export default function BecomeSellerPage() {
           ...Object.fromEntries(Object.entries(form).filter(([k]) => !k.startsWith('pay'))),
           slug: safeSlug,
           phone: phoneDigits,
+          registrationNumber: form.regNumber.trim() || undefined,
+          registrationDocUrl: form.registrationDocUrl || undefined,
+          deliveryDaysUB: form.deliveryDaysUB || undefined,
+          deliveryDaysAimag: form.deliveryDaysAimag || undefined,
         }),
       });
       const payload = await res.json().catch(() => null);
@@ -227,37 +239,50 @@ export default function BecomeSellerPage() {
           body: JSON.stringify({ bankName: form.payBank, accountNumber: form.payAccount.trim(), accountHolder: form.payHolder.trim() }),
         }).catch(() => null);
       }
+      // Дараагийн алхмуудын жагсаалтыг харуулна (автоматаар шилжихгүй — юу хийхээ ойлгоно)
+      setNextHref(typeof data?.next === 'string' ? data.next : roleHome('seller'));
       setSubmitted(true);
-      // Soft continue into dashboard after a short success pause
-      const next = typeof data?.next === 'string' ? data.next : roleHome('seller');
-      window.setTimeout(() => {
-        router.push(next);
-      }, 1200);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Бүртгэл амжилтгүй боллоо');
     }
     finally { setSubmitting(false); }
   };
 
-  // ─── Success Screen ───
+  // ─── Success Screen: дараагийн бодит алхмууд ───
   if (submitted) {
+    const isShop = entityType ? SHOP_TYPES.includes(entityType) : false;
+    const siteHost = `${ensureSlug(form.slug || form.name, 'shop')}.eseller.mn`;
+    const steps = isShop
+      ? [
+          { t: 'Нөөцтэй бараагаа нэмэх', d: 'Үлдэгдэлтэй бараагүй дэлгүүр нийтэд харагдахгүй. AI зураг уншиж тайлбарыг бөглөж өгнө.', href: '/dashboard/store/products', cta: 'Бараа нэмэх' },
+          { t: 'Итгэлийн шаардлагаа гүйцээх', d: 'Нөөц, байршил, хүргэлтийн хугацаа, escrow, регистр — бүгдийг хангавал борлуулагчид таны барааг зарж эхэлнэ.', href: '/dashboard/store/trust', cta: 'Шалгах' },
+          { t: 'Сайтаа тохируулах', d: 'Өнгө, нүүр зураг, бидний тухай, нөхцөл — AI-аар нэг товчоор.', href: '/dashboard/store/settings', cta: 'Тохируулах' },
+        ]
+      : [
+          { t: 'Анхны зар / үйлчилгээгээ нэмэх', d: 'Зар, үйлчилгээгүй профайл нийтийн жагсаалтад гарахгүй.', href: nextHref, cta: 'Самбар руу' },
+        ];
     return (
-      <div className="min-h-screen bg-[var(--esl-bg-page)] flex items-center justify-center px-4">
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-          className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 rounded-full bg-[rgba(16,185,129,0.15)] flex items-center justify-center mx-auto mb-4">
-            <Check className="w-8 h-8 text-[#10B981]" />
+      <div className="min-h-screen bg-[var(--esl-bg-page)] flex items-center justify-center px-4 py-10">
+        <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
+          className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-7 max-w-lg w-full">
+          <div className="w-14 h-14 rounded-full bg-[rgba(16,185,129,0.15)] flex items-center justify-center mb-4">
+            <Check className="w-7 h-7 text-[#10B981]" />
           </div>
-          <h2 className="text-xl font-black text-[var(--esl-text-primary)] mb-2">Дэлгүүр амжилттай нээгдлээ!</h2>
-          <p className="text-sm text-[var(--esl-text-muted)] mb-6">
-            Та одоо Dashboard-аас бараа нэмж, дэлгүүрээ тохируулж эхлэх боломжтой.
-          </p>
-          <div className="bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)] rounded-xl p-3 mb-6">
-            <p className="text-xs text-[#10B981]"><Shield className="w-3.5 h-3.5 inline mr-1" /> KYC баталгаажуулалт сонголттой — дараа нь бөглөж болно</p>
-          </div>
-          <Link href="/dashboard/store" className="inline-flex items-center gap-2 bg-[#E8242C] text-white px-6 py-3 rounded-xl text-sm font-bold no-underline hover:bg-[#CC0000] transition">
-            Dashboard руу очих <ArrowRight className="w-4 h-4" />
-          </Link>
+          <h2 className="text-xl font-black text-[var(--esl-text-primary)] m-0">{form.name} бүртгэгдлээ!</h2>
+          {isShop && <p className="m-0 mt-1 font-mono text-sm text-[#10B981]">{siteHost}</p>}
+          <p className="text-sm text-[var(--esl-text-muted)] mt-2 mb-5">Худалдан авагчдад харагдаж эхлэхийн тулд дараах алхмуудыг хийнэ:</p>
+          <ol className="m-0 list-none space-y-3 p-0">
+            {steps.map((st, idx) => (
+              <li key={st.t} className="flex items-start gap-3 rounded-xl border border-[var(--esl-border)] p-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8242C] text-xs font-black text-white">{idx + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 text-sm font-bold text-[var(--esl-text-primary)]">{st.t}</p>
+                  <p className="m-0 mt-0.5 text-xs leading-relaxed text-[var(--esl-text-muted)]">{st.d}</p>
+                </div>
+                <Link href={st.href} className="shrink-0 rounded-lg bg-[var(--esl-bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--esl-text-primary)] no-underline">{st.cta}</Link>
+              </li>
+            ))}
+          </ol>
         </motion.div>
       </div>
     );
@@ -337,12 +362,13 @@ export default function BecomeSellerPage() {
                     className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)] transition" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Slug (URL)</label>
+                  <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Таны вэб сайтын хаяг</label>
                   <div className="flex">
-                    <span className="px-4 py-3 bg-[var(--esl-bg-elevated)] border border-r-0 border-[var(--esl-border)] rounded-l-xl text-xs text-[var(--esl-text-muted)]">eseller.mn/s/</span>
                     <input type="text" value={form.slug} onChange={(e) => updateForm('slug', toSellerSlug(e.target.value))}
-                      className="flex-1 px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-r-xl text-sm font-mono text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
+                      className="min-w-0 flex-1 px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-l-xl text-sm font-mono text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
+                    <span className="px-4 py-3 bg-[var(--esl-bg-elevated)] border border-l-0 border-[var(--esl-border)] rounded-r-xl text-xs text-[var(--esl-text-muted)]">.eseller.mn</span>
                   </div>
+                  <p className="m-0 mt-1 text-[11px] text-[var(--esl-text-muted)]">Латин үсэг, тоо, зураас. Энэ хаягаар таны дэлгүүр бие даасан сайт шиг нээгдэнэ.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -399,57 +425,64 @@ export default function BecomeSellerPage() {
               </div>
             )}
 
-            {/* ═══ Step 2: KYC ═══ */}
+            {/* ═══ Step 2: Итгэл ба хүргэлт — бодит, хадгалагддаг ═══ */}
             {step === 2 && def && (
-              <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-6 space-y-4">
-                <div className="bg-[rgba(59,130,246,0.08)] border border-[rgba(59,130,246,0.2)] rounded-xl p-3 text-xs text-[#60A5FA]">
-                  <Shield className="w-3.5 h-3.5 inline mr-1" />
-                  Баримт бичиг оруулснаар баталгаажуулалт хурдан хийгдэнэ. Заавал биш.
+              <div className="bg-[var(--esl-bg-card)] rounded-2xl border border-[var(--esl-border)] p-6 space-y-5">
+                <div className="rounded-xl border border-[#16A34A]/30 bg-[#16A34A]/5 p-3 text-xs leading-relaxed text-[var(--esl-text-secondary)]">
+                  <Shield className="w-3.5 h-3.5 inline mr-1 text-[#16A34A]" />
+                  Худалдан авагч, борлуулагчид итгэх үндэс. Эдгээрийг одоо бөглөвөл дэлгүүр тань хурдан баталгаажиж, борлуулагчдад нээгдэнэ.
+                  Одоо бөглөхгүй бол дараа нь самбарын &quot;Итгэлийн шаардлага&quot; хэсгээс оруулна.
                 </div>
 
-                {def.kycDocs.includes('business_certificate') && (
-                  <>
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">ААН бүртгэлийн дугаар</label>
-                      <input type="text" value={form.regNumber} onChange={(e) => updateForm('regNumber', e.target.value)} placeholder="1234567"
-                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)]" />
-                    </div>
-                    <div className="border-2 border-dashed border-[var(--esl-border)] rounded-xl p-6 text-center cursor-pointer hover:border-[#555] transition">
-                      <Upload className="w-8 h-8 text-[#3D3D3D] mx-auto mb-2" />
-                      <p className="text-sm text-[var(--esl-text-muted)]">Улсын бүртгэлийн гэрчилгээ</p>
-                      <p className="text-[10px] text-[#555] mt-1">PDF, JPG, PNG — 10MB хүртэл</p>
-                    </div>
-                  </>
+                <div>
+                  <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">
+                    {def.kycDocs.includes('business_certificate') ? 'Регистр (компани 7 оронтой эсвэл иргэн УБ99112233)' : def.kycDocs.includes('license') ? 'Зуучийн лицензийн дугаар' : 'Регистр (УБ99112233)'}
+                  </label>
+                  <input type="text" value={def.kycDocs.includes('license') ? form.licenseNumber : form.regNumber}
+                    onChange={(e) => updateForm(def.kycDocs.includes('license') ? 'licenseNumber' : 'regNumber', e.target.value.toUpperCase())}
+                    placeholder={def.kycDocs.includes('license') ? 'RE-2024-XXXX' : '1234567'}
+                    className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm uppercase text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
+                </div>
+
+                {entityType && SHOP_TYPES.includes(entityType) && (
+                  <ImageUpload
+                    label={def.kycDocs.includes('business_certificate') ? 'Улсын бүртгэлийн гэрчилгээ' : 'Иргэний үнэмлэхний зураг'}
+                    hint="Зөвхөн админд харагдана"
+                    value={form.registrationDocUrl}
+                    onUpload={(url) => updateForm('registrationDocUrl', url)}
+                    onRemove={() => updateForm('registrationDocUrl', '')}
+                  />
                 )}
 
-                {def.kycDocs.includes('license') && (
-                  <>
+                {def.step2Fields.includes('address') && (
+                  <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
                     <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Зуучийн лицензийн дугаар</label>
-                      <input type="text" value={form.licenseNumber} onChange={(e) => updateForm('licenseNumber', e.target.value)} placeholder="RE-2024-XXXX"
-                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)]" />
+                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block"><MapPin className="w-3 h-3 inline mr-1" />Дэлгүүр / агуулахын хаяг</label>
+                      <input type="text" value={form.address} onChange={(e) => updateForm('address', e.target.value)} placeholder="Хороо, гудамж, байр, тоот"
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
                     </div>
-                    <div className="border-2 border-dashed border-[var(--esl-border)] rounded-xl p-6 text-center cursor-pointer hover:border-[#555] transition">
-                      <FileText className="w-8 h-8 text-[#3D3D3D] mx-auto mb-2" />
-                      <p className="text-sm text-[var(--esl-text-muted)]">Лицензийн хуулбар</p>
-                      <p className="text-[10px] text-[#555] mt-1">PDF, JPG — 10MB хүртэл</p>
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Дүүрэг</label>
+                      <select value={form.district} onChange={(e) => updateForm('district', e.target.value)}
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none cursor-pointer">
+                        <option value="">Сонгох...</option>
+                        {DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}
+                      </select>
                     </div>
-                  </>
-                )}
-
-                {def.kycDocs.includes('id_card') && (
-                  <div className="border-2 border-dashed border-[var(--esl-border)] rounded-xl p-6 text-center cursor-pointer hover:border-[#555] transition">
-                    <Upload className="w-8 h-8 text-[#3D3D3D] mx-auto mb-2" />
-                    <p className="text-sm text-[var(--esl-text-muted)]">Иргэний үнэмлэхний хуулбар</p>
-                    <p className="text-[10px] text-[#555] mt-1">PDF, JPG, PNG — 10MB хүртэл</p>
+                    <p className="m-0 text-[11px] text-[var(--esl-text-muted)] sm:col-span-2">Админ энэ хаягийг шалгаж баталгаажуулна.</p>
                   </div>
                 )}
 
-                {def.kycDocs.includes('customs_certificate') && (
-                  <div className="border-2 border-dashed border-[var(--esl-border)] rounded-xl p-6 text-center cursor-pointer hover:border-[#555] transition">
-                    <Upload className="w-8 h-8 text-[#3D3D3D] mx-auto mb-2" />
-                    <p className="text-sm text-[var(--esl-text-muted)]">Гаалийн бүртгэлийн гэрчилгээ</p>
-                    <p className="text-[10px] text-[#555] mt-1">PDF, JPG — 10MB хүртэл</p>
+                {entityType && GOODS_TYPES.includes(entityType) && (
+                  <div>
+                    <p className="m-0 mb-1.5 text-xs font-semibold text-[var(--esl-text-muted)]">Хүргэлтийн амлалт (хоног)</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <input type="number" min={1} max={30} value={form.deliveryDaysUB} onChange={(e) => updateForm('deliveryDaysUB', e.target.value)} placeholder="Улаанбаатарт, жишээ 2"
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
+                      <input type="number" min={1} max={60} value={form.deliveryDaysAimag} onChange={(e) => updateForm('deliveryDaysAimag', e.target.value)} placeholder="Орон нутагт, жишээ 5"
+                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]" />
+                    </div>
+                    <p className="m-0 mt-1 text-[11px] text-[var(--esl-text-muted)]">Барааны хуудсанд харагдана. Хэтрүүлбэл худалдан авагч захиалгаа цуцалж мөнгөө буцааж авна.</p>
                   </div>
                 )}
               </div>
@@ -472,28 +505,11 @@ export default function BecomeSellerPage() {
                   onUpload={url => updateForm('logo', url)}
                   onRemove={() => updateForm('logo', '')}
                 />
-                {def?.step2Fields.includes('address') && (
-                  <>
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block"><MapPin className="w-3 h-3 inline mr-1" />Хаяг</label>
-                      <input type="text" value={form.address} onChange={(e) => updateForm('address', e.target.value)} placeholder="Дэлгэрэнгүй хаяг"
-                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-disabled)]" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--esl-text-muted)] mb-1.5 block">Дүүрэг</label>
-                      <select value={form.district} onChange={(e) => updateForm('district', e.target.value)}
-                        className="w-full px-4 py-3 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-xl text-sm text-[var(--esl-text-primary)] outline-none cursor-pointer">
-                        <option value="">Сонгох...</option>
-                        {DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}
-                      </select>
-                    </div>
-                  </>
-                )}
                 {(entityType === 'store' || entityType === 'pre_order' || entityType === 'digital' || entityType === 'service') && (
                   <div className="rounded-xl border border-[#16A34A]/30 bg-[#16A34A]/5 p-4 space-y-3">
                     <div>
                       <p className="text-sm font-bold text-[var(--esl-text-primary)] m-0">Төлбөр хүлээн авах данс</p>
-                      <p className="text-xs text-[var(--esl-text-muted)] m-0 mt-1">Худалдан авагч захиалгын төлбөрийг энэ дансанд шууд шилжүүлнэ. Дараа нь &quot;Мөнгө &amp; комисс&quot; хэсгээс өөрчилж болно.</p>
+                      <p className="text-xs text-[var(--esl-text-muted)] m-0 mt-1">Таны орлого энэ дансанд орно: QPay-ээр төлсөн захиалгын мөнгө бараа хүргэгдэж 72 цаг маргаангүй болсны дараа дундын данснаас шилжинэ.</p>
                     </div>
                     <div className="grid sm:grid-cols-3 gap-3">
                       <select value={form.payBank} onChange={(e) => updateForm('payBank', e.target.value)}

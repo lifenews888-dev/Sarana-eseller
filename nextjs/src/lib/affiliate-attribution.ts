@@ -70,7 +70,7 @@ async function claimCustomer(buyerId: string | null | undefined, sellerProfileId
   await prisma.customerOwnership.create({ data: { buyerId, sellerProfileId, firstOrderId: orderId, expiresAt } }).catch(() => null);
 }
 
-const PLATFORM_RATE = 2.5;
+const PLATFORM_RATE = 2; // escrow.ts PLATFORM_FEE_RATE-тэй ижил
 
 /**
  * Төлбөр баталгаажсаны дараа борлуулагчийн комиссыг бүртгэнэ.
