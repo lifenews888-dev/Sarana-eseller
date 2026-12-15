@@ -34,6 +34,10 @@
     {
       "path": "/api/cron/shop-subdomains",
       "schedule": "20 * * * *"
+    },
+    {
+      "path": "/api/cron/feed-sync",
+      "schedule": "40 * * * *"
     }
   ]
 }
