@@ -39,7 +39,7 @@ export default function AnnouncementsPage() {
   const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="legacy-dark max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-[var(--esl-text-primary)]">Мэдэгдлийн мөр</h1>

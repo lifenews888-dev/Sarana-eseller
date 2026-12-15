@@ -82,14 +82,14 @@ export default function RevenueDashboardPage() {
   };
 
   return (
-    <div>
+    <div className="legacy-dark">
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-white text-lg font-black flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-green-400" /> Орлогын dashboard
+              <TrendingUp className="w-5 h-5 text-green-400" /> Орлого
             </h1>
-            <p className="text-white/35 text-xs mt-0.5">14+ орлогын эх үүсвэр · Real-time</p>
+            <p className="text-white/35 text-xs mt-0.5">Бүх орлогын эх үүсвэр · бодит цагаар</p>
           </div>
           <div className="flex gap-2">
             {[7, 30, 90].map(d => (
@@ -139,7 +139,7 @@ export default function RevenueDashboardPage() {
               <div className="text-center py-12">
                 <DollarSign className="w-10 h-10 text-white/10 mx-auto mb-3" />
                 <p className="text-white/30 text-sm">Орлогын бүртгэл байхгүй байна</p>
-                <p className="text-white/15 text-xs mt-1">Захиалга, subscription, баннер зэргээс орлого бүртгэгдэхэд энд харагдана</p>
+                <p className="text-white/15 text-xs mt-1">Захиалга, багц, баннер зэргээс орлого бүртгэгдэхэд энд харагдана</p>
               </div>
             ) : (
               <div className="space-y-3">

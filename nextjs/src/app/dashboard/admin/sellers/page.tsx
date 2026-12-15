@@ -102,14 +102,14 @@ export default function AdminSellersPage() {
   };
 
   return (
-    <div>
+    <div className="legacy-dark">
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-xl font-black flex items-center gap-2">
               <Users className="w-6 h-6 text-[var(--esl-accent)]" /> Борлуулагч удирдлага
             </h1>
-            <p className="text-white/35 text-xs mt-1">Борлуулагч, affiliate, комисс, багц</p>
+            <p className="text-white/35 text-xs mt-1">Борлуулагч, комисс, багц</p>
           </div>
           <button onClick={fetchSellers} className="p-2 rounded-lg bg-white/[.05] border border-white/10 text-white/50 hover:text-white transition cursor-pointer">
             <RefreshCw size={16} />

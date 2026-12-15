@@ -118,12 +118,12 @@ export default function NewBannerPage() {
         {/* Image URLs */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
-            <label style={labelStyle}>Зургийн URL (desktop) *</label>
+            <label style={labelStyle}>Компьютерийн зураг (URL) *</label>
             <input type="url" value={form.imageUrl} onChange={(e) => update('imageUrl', e.target.value)}
               placeholder="https://..." style={inputStyle} />
           </div>
           <div>
-            <label style={labelStyle}>Mobile зураг URL</label>
+            <label style={labelStyle}>Утасны зураг (URL)</label>
             <input type="url" value={form.imageMobile} onChange={(e) => update('imageMobile', e.target.value)}
               placeholder="https://..." style={inputStyle} />
           </div>
@@ -143,7 +143,7 @@ export default function NewBannerPage() {
 
         {/* Link URL */}
         <div>
-          <label style={labelStyle}>Холбоос URL *</label>
+          <label style={labelStyle}>Холбоос (URL) *</label>
           <input type="url" value={form.linkUrl} onChange={(e) => update('linkUrl', e.target.value)}
             placeholder="https://eseller.mn/..." style={inputStyle} />
         </div>

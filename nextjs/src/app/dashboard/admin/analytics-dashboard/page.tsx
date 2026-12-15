@@ -83,7 +83,7 @@ export default function AnalyticsDashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="legacy-dark space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

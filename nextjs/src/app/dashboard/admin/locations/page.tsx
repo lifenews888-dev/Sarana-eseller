@@ -138,7 +138,7 @@ export default function AdminLocationsPage() {
   const verifiedPct = stats.total > 0 ? Math.round((stats.valid / stats.total) * 100) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="legacy-dark space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -184,7 +184,7 @@ export default function AdminLocationsPage() {
             <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
             <div>
               <p className="text-sm font-medium text-amber-300">{stats.needsUpdate} дэлгүүрт координат дутуу / буруу байна</p>
-              <p className="text-xs text-[var(--esl-text-muted)] mt-0.5">Дэлгүүр эзэдэд мэдэгдэл явуулах эсвэл автомат geocode хийж болно</p>
+              <p className="text-xs text-[var(--esl-text-muted)] mt-0.5">Дэлгүүр эзэдэд мэдэгдэл явуулах эсвэл хаягаас байршлыг автоматаар тодорхойлж болно</p>
             </div>
           </div>
         </div>

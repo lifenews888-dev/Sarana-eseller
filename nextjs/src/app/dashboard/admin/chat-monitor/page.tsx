@@ -126,12 +126,12 @@ export default function ChatMonitorPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="legacy-dark space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-[var(--esl-text-primary)]">Чат хяналтын самбар</h1>
-          <p className="text-sm text-[var(--esl-text-secondary)]">Админ · Бүх харилцан яриа, spam шүүлт, лог</p>
+          <p className="text-sm text-[var(--esl-text-secondary)]">Бүх харилцан яриа, спам шүүлт, бүртгэл</p>
         </div>
         <div className="flex gap-2">
           <button onClick={fetchChats} className="flex items-center gap-1.5 px-4 py-2 bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-xl text-xs font-semibold text-[var(--esl-text-secondary)] hover:bg-[var(--esl-bg-section)] cursor-pointer transition">
@@ -337,9 +337,9 @@ export default function ChatMonitorPage() {
             </div>
           )}
 
-          {/* Spam автомат шүүлт — зарын чатын бүх мессежид мөрдөгдөнө */}
+          {/* Спам автомат шүүлт — зарын чатын бүх мессежид мөрдөгдөнө */}
           <div id="spam-rules" className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-xl p-4 space-y-3">
-            <h4 className="text-xs font-bold text-[var(--esl-text-primary)]">Spam автомат шүүлт <span className="font-normal text-[var(--esl-text-muted)]">(зарын чат)</span></h4>
+            <h4 className="text-xs font-bold text-[var(--esl-text-primary)]">Спам автомат шүүлт <span className="font-normal text-[var(--esl-text-muted)]">(зарын чат)</span></h4>
             {!mod ? (
               <p className="text-xs text-[var(--esl-text-muted)]">Ачаалж байна...</p>
             ) : (

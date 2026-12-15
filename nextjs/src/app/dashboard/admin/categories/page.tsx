@@ -150,7 +150,7 @@ export default function AdminCategoriesPage() {
         {loading ? (
           <p className="text-center text-[var(--esl-text-secondary)] py-8">Ачааллаж байна...</p>
         ) : categories.length === 0 ? (
-          <p className="text-center text-[var(--esl-text-secondary)] py-8">Ангилал байхгүй. Seed ажиллуулна уу.</p>
+          <p className="text-center text-[var(--esl-text-secondary)] py-8">Ангилал алга.</p>
         ) : (
           categories.map((cat) => <CategoryNode key={cat.id} cat={cat} />)
         )}

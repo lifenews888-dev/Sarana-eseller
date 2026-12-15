@@ -152,7 +152,9 @@ export default function Sidebar({ sections, storeInfo, mobileOpen = false, onNav
       {/* ═══ Menu ═══ */}
       <nav className="flex-1 overflow-y-auto overscroll-contain py-2 px-2.5">
         {sections.map((section, si) => {
-          const isCollapsed = collapsedSections[section.title];
+          // Одоогийн хуудас эсвэл хүлээгдэж буй ажилтай мөр байвал хураасан хэсэг ч нээлттэй харагдана
+          const hasActive = section.items.some((it) => pathname === it.href || (typeof it.badge === 'number' && it.badge > 0));
+          const isCollapsed = collapsedSections[section.title] && !hasActive;
           return (
             <div key={section.title} className={si > 0 ? 'mt-1' : ''}>
               {/* Section Header */}
