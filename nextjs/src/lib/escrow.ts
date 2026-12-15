@@ -28,11 +28,11 @@ function orderLabel(o: Pick<Order, 'id' | 'orderNumber'>) {
   return o.orderNumber || o.id.slice(-6).toUpperCase();
 }
 
-/** Дэлгүүрт очих цэвэр дүн. sellerAmount нь платформын шимтгэл, борлуулагчийн комиссыг аль хэдийн хассан дүн. */
+/** Дэлгүүрт очих цэвэр дүн = нийт − платформын шимтгэл. Борлуулагчийн комиссыг дэлгүүр өөрөө шилжүүлдэг тул хасахгүй. */
 export function sellerNetFor(o: Pick<Order, 'total' | 'sellerAmount' | 'affiliateAmount'>): number {
   if (o.sellerAmount && o.sellerAmount > 0) return Math.round(o.sellerAmount);
   const total = Math.round(Number(o.total) || 0);
-  return Math.max(0, Math.round(total * (1 - platformFeePctCached() / 100) - (Number(o.affiliateAmount) || 0)));
+  return Math.max(0, Math.round(total * (1 - platformFeePctCached() / 100)));
 }
 
 const HELD_RE = /Цэвэр дүн (\d+)/;
