@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDriver, json } from '@/lib/api-auth';
 import { getCargoConfig } from '@/lib/cargo';
 import { maskName } from '@/lib/driver-kyc';
+import { deliveryCommissionOf, getDeliveryCommissionPct } from '@/lib/delivery-pay';
 
 /** Захиалга авахаас өмнө зөвхөн дүүрэг харагдана — утас, гудамж, байр, тэмдэглэл нуугдана */
 function maskedDelivery(d: unknown): { address: { district: string | null } } | null {
@@ -16,6 +17,14 @@ export async function GET(req: NextRequest) {
   if (user instanceof NextResponse) return user;
 
   const type = req.nextUrl.searchParams.get('type') || 'mine';
+  const pct = await getDeliveryCommissionPct();
+  // Жолоочид харуулах хөлс: хүргэлтийн төлбөр, шимтгэл, цэвэр, мөнгө хаанаас
+  const pay = (o: { deliveryFee: number | null; paymentMethod: string | null; driverFee?: number | null; driverCommission?: number | null; driverPayVia?: string | null }) => {
+    const fee = Math.round(o.driverFee || o.deliveryFee || 0);
+    if (fee <= 0) return null;
+    const commission = o.driverCommission ?? deliveryCommissionOf(fee, pct);
+    return { fee, commission, net: fee - commission, fromShop: o.paymentMethod === 'direct', status: o.driverPayVia || null };
+  };
 
   if (type === 'available') {
     // Orders ready for driver pickup
@@ -57,6 +66,7 @@ export async function GET(req: NextRequest) {
         createdAt: o.createdAt,
         buyer: { name: maskName(buyerMap.get(o.userId)?.name), phone: null },
         masked: true,
+        pay: pay(o),
         shop: cargoOrderIds.has(o.id) ? warehouse : o.shopId ? shopMap.get(o.shopId) || null : null,
         pickupFromWarehouse: cargoOrderIds.has(o.id),
       })),
@@ -99,6 +109,7 @@ export async function GET(req: NextRequest) {
       updatedAt: o.updatedAt,
       buyer: buyerMap.get(o.userId) || null,
       shop: o.shopId ? shopMapMine.get(o.shopId) || null : null,
+      pay: pay(o),
     })),
   });
 }

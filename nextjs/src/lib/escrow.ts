@@ -17,6 +17,7 @@ import { restoreOrderStock } from '@/lib/order-stock';
 import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
 import { getOrCreateWallet } from '@/lib/wallet-escrow';
 import { notifyUser } from '@/lib/notify';
+import { releaseDriverPay, shopDeliveryShare, voidDriverPay } from '@/lib/delivery-pay';
 
 export const ESCROW_RELEASE_HOURS = 72;
 // Хүргэгдээгүй захиалга автоматаар шилжихгүй — хүргэгдсэн үед л жинхэнэ хугацаа тавигдана
@@ -149,9 +150,11 @@ export async function releaseEscrow(orderId: string, reason: string): Promise<bo
   });
   if (moved.count === 0) return false;
 
-  const order = (await prisma.order.findUnique({ where: { id: orderId } })) as OrderMoney | null;
-  const net = order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - platformFeePctCached() / 100));
-  const held = heldNet(escrow.note, net);
+  const order = await prisma.order.findUnique({ where: { id: orderId } });
+  let net = order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - platformFeePctCached() / 100));
+  // Платформын жолооч хүргэсэн бол хүргэлтийн төлбөр дэлгүүрт биш, жолоочид очно
+  if (order?.driverPayVia === 'escrow') net = Math.max(0, net - shopDeliveryShare(order));
+  const held = heldNet(escrow.note, order ? sellerNetFor(order) : net);
 
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'RELEASED' } });
   // Маргаангүй дууссан — борлуулагчийн шимтгэл одоо л баталгаажна
@@ -174,6 +177,7 @@ export async function releaseEscrow(orderId: string, reason: string): Promise<bo
       },
     },
   });
+  await releaseDriverPay(orderId).catch((e) => console.error('[escrow] driver pay:', e));
   await notifyUser(escrow.sellerId, {
     type: 'wallet',
     title: '💰 Орлого шилжлээ',
@@ -210,6 +214,7 @@ export async function refundEscrow(orderId: string, reason: string): Promise<boo
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'REFUNDED', status: 'cancelled', refundedAt: new Date(), refundReason: reason } });
   await restoreOrderStock(orderId).catch((e) => console.error('[escrow] stock restore:', e));
   await voidAffiliateCommission(orderId).catch(() => null);
+  await voidDriverPay(orderId).catch(() => null);
 
   const sellerWallet = await prisma.wallet.findUnique({ where: { userId: escrow.sellerId }, select: { pending: true } });
   if (sellerWallet) {

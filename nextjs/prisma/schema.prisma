@@ -328,6 +328,11 @@ model Order {
 
   // Delivery tracking
   driverId          String?  @db.ObjectId
+  deliveryFee       Int?     // захиалгын хүргэлтийн төлбөр (₮) — платформын жолооч хүргэвэл жолоочийн орлого
+  // Жолоочийн хүргэлтийн хөлс (платформын жолооч хүргэсэн үед): хүргэлтийн төлбөр − платформын шимтгэл
+  driverFee         Int?     // хүргэлтийн төлбөр (бүтэн)
+  driverCommission  Int?     // платформын шимтгэл
+  driverPayVia      String?  // escrow (дундын данснаас автоматаар) | shop_cash (дэлгүүр хүлээлгэж өгөхдөө)
   trackingCode      String?  @unique
   estimatedDelivery DateTime?
   trackingEvents    Json[]   // [{status, description, lat?, lng?, createdAt}]
@@ -1736,6 +1741,7 @@ model SystemSettings {
 
   // Commission
   platformFee           Float    @default(2)
+  deliveryCommission    Float    @default(10) // хүргэлтийн төлбөрөөс платформд (%)
   storeMinCommission    Float    @default(5)
   storeMaxCommission    Float    @default(30)
   listingMinCommission  Float    @default(0)

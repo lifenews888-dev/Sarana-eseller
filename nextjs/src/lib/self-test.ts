@@ -8,11 +8,13 @@ import { calculateOrderCommission } from '@/lib/commission';
 import { markDelivered, releaseEscrow, refundEscrow } from '@/lib/escrow';
 import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee';
 import { newTrackingCode } from '@/lib/order-number';
+import { deliveryCommissionOf, getDeliveryCommissionPct, recordDriverDelivery, shopDeliveryShare } from '@/lib/delivery-pay';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 export type StepResult = { step: string; ok: boolean; detail: string };
 
 const PRICE = 50_000;
-const DELIVERY = 3_000;
+const DELIVERY = DELIVERY_FEE;
 const AFF_PCT = 10;
 
 export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[]; cleanup: string }> {
@@ -49,8 +51,9 @@ export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[];
     ids.profileId = profile.id;
     check('Бэлтгэл', true, `Тест дэлгүүр, бараа (${PRICE.toLocaleString()}₮, борлуулагчид ${AFF_PCT}%), батлагдсан борлуулагч үүслээ. Платформын шимтгэл ${feePct}%`);
 
-    const mkOrder = (userId: string, phone: string) => prisma.order.create({
+    const mkOrder = (userId: string, phone: string, extra: { driverId?: string; paymentMethod?: string } = {}) => prisma.order.create({
       data: {
+        deliveryFee: DELIVERY, ...extra,
         userId, shopId: shop.id, status: 'pending', paymentMethod: 'qpay',
         orderNumber: `TEST-${run}-${ids.orders.length + 1}`,
         trackingCode: newTrackingCode(),
@@ -125,6 +128,38 @@ export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[];
     const flag = await prisma.fraudFlag.findFirst({ where: { orderId: c.id, kind: 'self_dealing' } });
     check('5. Өөрөөсөө авахад шимтгэл олгохгүй', !commC, commC ? `${commC.commissionAmount}₮ олгосон!` : 'Шимтгэл олгоогүй');
     check('5. Луйврын дохио админд ирнэ', !!flag, flag ? flag.detail : 'Дохио үүсээгүй');
+
+    // ── 6. Жолоочийн хөлс: хүргэлтийн төлбөр жолоочид, платформ шимтгэл авна ──
+    const dPct = await getDeliveryCommissionPct();
+    const dComm = deliveryCommissionOf(DELIVERY, dPct);
+    const driver = await mkUser('delivery', 'ТЕСТ жолооч', `9900${run.slice(0, 4).replace(/\D/g, '4')}4`);
+    ids.users.push(driver.id);
+    const d = await mkOrder(buyer.id, buyer.phone || '', { driverId: driver.id });
+    ids.orders.push(d.id);
+    await applyPaidEffects({ orderId: d.id, metadata: { kind: 'order' } });
+    const ownerBefore = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
+    await prisma.order.update({ where: { id: d.id }, data: { status: 'delivered' } });
+    await markDelivered(d.id, { notifyBuyer: false });
+    await recordDriverDelivery(d.id, driver.id, true);
+    const wDrv1 = await prisma.wallet.findUnique({ where: { userId: driver.id } });
+    check('6. Хүргэхэд жолоочид «хүлээгдэж буй» хөлс', Math.round(wDrv1?.pending || 0) === DELIVERY - dComm, `${wDrv1?.pending ?? 0}₮ (= ${DELIVERY} − ${dPct}% ${dComm})`);
+    await releaseEscrow(d.id, 'Системийн шалгалт — жолооч');
+    const dRow = await prisma.order.findUnique({ where: { id: d.id } });
+    const wDrv2 = await prisma.wallet.findUnique({ where: { userId: driver.id } });
+    const ownerAfter = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
+    const shopGot = ownerAfter - ownerBefore;
+    const shopExpected = net - shopDeliveryShare({ total, sellerAmount: dRow?.sellerAmount, deliveryFee: DELIVERY });
+    check('6. Дундын данс шилжихэд жолоочийн хэтэвчид орно', Math.round(wDrv2?.balance || 0) === DELIVERY - dComm && Math.round(wDrv2?.pending || 0) === 0, `Үлдэгдэл ${wDrv2?.balance}₮, хүлээгдэж буй ${wDrv2?.pending}₮`);
+    check('6. Дэлгүүрт хүргэлтийн мөнгө орохгүй', shopGot === shopExpected, `Дэлгүүрт ${shopGot}₮ (зөв: ${shopExpected}₮), жолоочид ${DELIVERY - dComm}₮`);
+    const e2 = await mkOrder(buyer.id, buyer.phone || '', { driverId: driver.id, paymentMethod: 'direct' });
+    ids.orders.push(e2.id);
+    await prisma.order.update({ where: { id: e2.id }, data: { status: 'delivered' } });
+    await recordDriverDelivery(e2.id, driver.id, false);
+    const wDrv3 = await prisma.wallet.findUnique({ where: { userId: driver.id } });
+    check('6. Шууд төлбөрт: бэлнээр авсан хүргэлтийн шимтгэл хэтэвчнээс суутгагдана', Math.round(wDrv3?.balance || 0) === DELIVERY - 2 * dComm, `Үлдэгдэл ${wDrv3?.balance}₮ (= ${DELIVERY - dComm} − ${dComm})`);
+    await recordDriverDelivery(e2.id, driver.id, false);
+    const wDrv4 = await prisma.wallet.findUnique({ where: { userId: driver.id } });
+    check('6. Давхар дарахад давхар суутгахгүй', Math.round(wDrv4?.balance || 0) === Math.round(wDrv3?.balance || 0), `Үлдэгдэл ${wDrv4?.balance}₮`);
   } catch (e) {
     check('Алдаа', false, e instanceof Error ? e.message : String(e));
   }
