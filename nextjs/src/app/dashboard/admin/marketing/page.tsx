@@ -161,7 +161,7 @@ export default function MarketingPage() {
   return (
     <div>
       {/* Header */}
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-5">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-xl font-black flex items-center gap-2">
@@ -180,7 +180,7 @@ export default function MarketingPage() {
         </div>
       </div>
 
-      <div className="p-8 space-y-6">
+      <div className="pt-4 md:p-8 space-y-6">
 
         {/* Stats cards */}
         {stats && (
@@ -206,9 +206,9 @@ export default function MarketingPage() {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* ═══ Create campaign — 3 cols ═══ */}
-          <div className="lg:col-span-3 space-y-5">
+          <div className="min-w-0 lg:col-span-3 space-y-5">
             <div className="bg-dash-card border border-dash-border rounded-2xl p-6">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-white font-bold text-base flex items-center gap-2"><Plus size={18} /> Шинэ кампани</h3>
@@ -351,7 +351,7 @@ export default function MarketingPage() {
           </div>
 
           {/* ═══ Campaign history — 2 cols ═══ */}
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <div className="bg-dash-card border border-dash-border rounded-2xl overflow-hidden sticky top-4">
               <div className="px-5 py-4 border-b border-dash-border">
                 <div className="flex items-center justify-between mb-3">

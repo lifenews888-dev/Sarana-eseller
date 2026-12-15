@@ -80,7 +80,7 @@ export default function RevenuePage() {
         <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6 lg:col-span-2">
           <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-4">Орлогын түүх</h2>
           {revenueHistory.length === 0 ? (
-            <div className="p-8 text-center">
+            <div className="p-6 md:p-8 text-center">
               <BadgeDollarSign className="w-8 h-8 mb-2 mx-auto" />
               <p className="text-[var(--esl-text-muted)]">Одоогоор орлого бүртгэгдээгүй байна</p>
             </div>

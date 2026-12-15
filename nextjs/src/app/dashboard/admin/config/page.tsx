@@ -166,12 +166,12 @@ export default function AdminConfigPage() {
 
   return (
     <div>
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-4">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <h1 className="text-white text-lg font-black">&#9881;&#65039; Платформ тохиргоо</h1>
         <p className="text-white/35 text-xs mt-0.5">Комисс, бүртгэл, maintenance</p>
       </div>
 
-      <div className="p-8 max-w-2xl space-y-6">
+      <div className="pt-4 md:p-8 max-w-2xl space-y-6">
         {/* Error */}
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-xl px-4 py-3">

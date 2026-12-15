@@ -62,7 +62,7 @@ export default function SystemRulesPage() {
     setSaving(false);
   };
 
-  if (loading) return <div className="p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>;
+  if (loading) return <div className="p-6 md:p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>;
 
   return (
     <div className="p-6 max-w-3xl space-y-6">

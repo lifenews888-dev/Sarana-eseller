@@ -182,7 +182,7 @@ export default function WalletPage() {
         <div className="bg-[var(--esl-bg-card)] rounded-xl border border-[var(--esl-border)] p-6">
           <h2 className="text-lg font-bold text-[var(--esl-text-primary)] mb-4">📜 Татан авалтын түүх</h2>
           {withdrawals.length === 0 ? (
-            <div className="p-8 text-center">
+            <div className="p-6 md:p-8 text-center">
               <div className="text-3xl mb-2">💸</div>
               <p className="text-[var(--esl-text-muted)]">Одоогоор татан авалт байхгүй</p>
             </div>

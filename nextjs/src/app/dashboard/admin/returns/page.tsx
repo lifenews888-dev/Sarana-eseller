@@ -83,7 +83,7 @@ export default function AdminReturnsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         {['', 'PENDING', 'APPROVED', 'REJECTED'].map((s) => (
           <button
             key={s}

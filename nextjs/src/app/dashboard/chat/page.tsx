@@ -207,13 +207,13 @@ function BuyerChatInner() {
         </div>
         <div className="flex-1 overflow-y-auto">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-6 md:p-8 text-center">
               <Loader2 className="mx-auto h-5 w-5 animate-spin" style={{ color: '#E8242C' }} />
             </div>
           ) : error && filtered.length === 0 ? (
             <div className="p-6 text-center text-xs text-red-400">{error}</div>
           ) : filtered.length === 0 ? (
-            <div className="p-8 text-center text-xs" style={{ color: 'var(--esl-text-muted)' }}>
+            <div className="p-6 md:p-8 text-center text-xs" style={{ color: 'var(--esl-text-muted)' }}>
               Чат байхгүй. Барааны хуудаснаас «Борлуулагчтай чатлах» дарж эхлүүлнэ үү.
             </div>
           ) : (

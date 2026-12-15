@@ -115,7 +115,7 @@ export default function AdminShopsPage() {
   return (
     <div>
       {/* Header */}
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-5">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-xl font-black flex items-center gap-2">
@@ -131,7 +131,7 @@ export default function AdminShopsPage() {
         </div>
       </div>
 
-      <div className="p-8 space-y-6">
+      <div className="pt-4 md:p-8 space-y-6">
         {/* Error */}
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-center gap-3">

@@ -74,9 +74,9 @@ export default function AdminAgentsPage() {
       {/* Table */}
       <div className="bg-[var(--esl-bg-section)] rounded-xl border border-[var(--esl-border)] overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-[var(--esl-text-secondary)]">
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-secondary)]">
             <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
             <p>Агент олдсонгүй</p>
           </div>

@@ -135,9 +135,9 @@ export default function AdminPartnersPage() {
       {/* Table */}
       <div className="bg-[var(--esl-bg-section)] rounded-xl border border-[var(--esl-border)] overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-secondary)]">Ачааллаж байна...</div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-[var(--esl-text-secondary)]">Компани олдсонгүй</div>
+          <div className="p-6 md:p-8 text-center text-[var(--esl-text-secondary)]">Компани олдсонгүй</div>
         ) : (
           <table className="w-full text-sm">
             <thead>

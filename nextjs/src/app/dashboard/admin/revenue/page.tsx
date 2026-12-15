@@ -83,8 +83,8 @@ export default function RevenueDashboardPage() {
 
   return (
     <div>
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-white text-lg font-black flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-green-400" /> Орлогын dashboard
@@ -108,7 +108,7 @@ export default function RevenueDashboardPage() {
         </div>
       </div>
 
-      <div className="p-8">
+      <div className="pt-4 md:p-8">
         {/* Top metrics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-8">
           {[

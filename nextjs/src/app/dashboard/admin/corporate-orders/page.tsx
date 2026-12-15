@@ -44,9 +44,9 @@ export default function AdminCorporateOrdersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-extrabold text-[var(--esl-text-primary)]">🏢 Байгууллагын захиалга</h1>
-        <div className="ml-auto flex gap-1 rounded-xl border border-[var(--esl-border)] p-1">
+        <div className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[var(--esl-border)] p-1">
           {Object.keys(STATUS_LABEL).map((s) => (
             <button key={s} type="button" onClick={() => { setRows(null); setStatus(s); }} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${status === s ? 'bg-brand text-white' : 'text-[var(--esl-text-secondary)]'}`}>
               {STATUS_LABEL[s]}

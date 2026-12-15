@@ -81,12 +81,12 @@ export default function CommissionPage() {
 
   return (
     <div>
-      <div className="bg-dash-sidebar border-b border-dash-border px-8 py-4">
+      <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <h1 className="text-white text-lg font-black flex items-center gap-2"><Wallet className="w-5 h-5" /> Комисс тохиргоо</h1>
         <p className="text-white/35 text-xs mt-0.5">Платформ, affiliate, plan хувь удирдлага</p>
       </div>
 
-      <div className="p-8 max-w-4xl space-y-6">
+      <div className="pt-4 md:p-8 max-w-4xl space-y-6">
         {/* ═══ Section A: Rate config ═══ */}
         <div className="bg-dash-card border border-dash-border rounded-2xl p-6">
           <h3 className="text-white font-bold mb-6">Хувь тохируулах</h3>
