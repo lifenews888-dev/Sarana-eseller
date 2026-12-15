@@ -3,6 +3,7 @@ import { requireSeller } from '@/lib/api-auth'
 import { prisma } from '@/lib/prisma'
 import { sanitizeImageUrls } from '@/lib/image-url'
 import { getPublicProductQualityIssue } from '@/lib/product-visibility'
+import { brandRiskReason, cleanDropshipTitle, shippingDaysFrom, DROPSHIP_FROM } from '@/lib/dropship'
 
 // USD → MNT ханш
 async function getUsdRate(): Promise<number> {
@@ -33,13 +34,20 @@ export async function POST(req: NextRequest) {
     profitMargin = 40,
     category,
     description,
+    shipping,
+    shippingDays,
   } = await req.json()
-  const productName = typeof name === 'string' ? name.trim() : ''
+  const productName = typeof name === 'string' ? cleanDropshipTitle(name) : ''
   const productDescription = typeof description === 'string' ? description : ''
 
   if (!supplierId || !supplierName || !productName) {
     return NextResponse.json({ error: 'Мэдээлэл дутуу' }, { status: 400 })
   }
+  if (!['aliexpress', 'cj'].includes(String(supplierName)) || String(supplierId).startsWith('demo-')) {
+    return NextResponse.json({ error: 'Энэ нийлүүлэгчийн барааг импортлох боломжгүй' }, { status: 400 })
+  }
+  const brandIssue = brandRiskReason(productName)
+  if (brandIssue) return NextResponse.json({ error: brandIssue }, { status: 400 })
 
   const numericSupplierPrice = Number(supplierPrice)
   const numericProfitMargin = Number(profitMargin)
@@ -54,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   // Аль хэдийн импортлогдсон эсэх шалгах
   const existing = await prisma.dropshipProduct.findFirst({
-    where: { supplierId, supplierName },
+    where: { supplierId, supplierName, product: { userId: auth.id } },
     include: { product: true },
   })
   if (existing) {
@@ -86,14 +94,19 @@ export async function POST(req: NextRequest) {
   }
 
   // Бараа үүсгэх
+  // Гадаадаас захиалж ирүүлэх бараа — "Захиалгаар" төрөл, бодит ирэх хоногтой (хүргэлтийн амлалт үүгээр тооцогдоно)
+  const days = Math.min(180, Math.max(1, Number(shippingDays) || shippingDaysFrom(shipping)))
   const product = await prisma.product.create({
     data: {
       name: productName,
       description: productDescription,
       price: sellPrice,
       images: cleanImages,
-      stock: supplierStock || 0,
+      stock: null,
+      entityType: 'PRE_ORDER',
+      metadata: { preorder: { days, from: DROPSHIP_FROM }, dropship: true },
       userId: auth.id,
+      shopId: shop.id,
       isActive: true,
       category: category || 'dropship',
     },
@@ -108,7 +121,7 @@ export async function POST(req: NextRequest) {
       supplierUrl: supplierUrl || '',
       supplierPrice: numericSupplierPrice,
       supplierCurrency: supplierCurrency || 'USD',
-      supplierStock: supplierStock || 0,
+      supplierStock: typeof supplierStock === 'number' ? supplierStock : 0,
       profitMargin: margin,
       syncStatus: 'success',
       lastSyncAt: new Date(),
@@ -116,5 +129,5 @@ export async function POST(req: NextRequest) {
     },
   })
 
-  return NextResponse.json({ success: true, product, dropship, costMnt, sellPrice, usdRate })
+  return NextResponse.json({ success: true, product, dropship, costMnt, sellPrice, usdRate, days })
 }

@@ -44,14 +44,13 @@ export async function searchAliExpress(keyword: string, page = 1) {
 
 /** Place order via CJDropshipping */
 export async function placeCJOrder(data: {
-  supplierSku: string;
-  quantity: number;
+  products: { vid: string; quantity: number }[];
   address: ShippingAddress;
   orderNumber: string;
-}) {
+}): Promise<{ success: boolean; orderId: string | null; trackingNumber: string | null; error?: string }> {
+  // Холболтгүй үед хуурамч "амжилт" буцаахгүй
   if (!CJ_ACCESS_TOKEN) {
-    console.log(`[CJ DEMO] Order: ${data.supplierSku} x${data.quantity}`);
-    return { success: true, orderId: `CJ-DEMO-${Date.now()}`, trackingNumber: null };
+    return { success: false, orderId: null, trackingNumber: null, error: 'CJ_ACCESS_TOKEN тохируулаагүй' };
   }
 
   try {
@@ -70,25 +69,26 @@ export async function placeCJOrder(data: {
         shippingCustomerName: data.address.name,
         shippingPhone: data.address.phone,
         shippingZip: data.address.zip,
-        products: [{ vid: data.supplierSku, quantity: data.quantity }],
+        products: data.products,
       }),
     });
 
     const result = await res.json();
     return {
-      success: result.result,
+      success: !!result.result,
+      error: result.result ? undefined : (result.message || 'CJ захиалга хүлээж аваагүй'),
       orderId: result.data?.orderId || null,
       trackingNumber: result.data?.trackingNumber || null,
     };
   } catch (err) {
     console.error('[CJ] Order error:', err);
-    return { success: false, orderId: null, trackingNumber: null };
+    return { success: false, orderId: null, trackingNumber: null, error: 'CJ сүлжээний алдаа' };
   }
 }
 
 /** Check CJ order tracking */
 export async function getCJTracking(orderId: string) {
-  if (!CJ_ACCESS_TOKEN) return { status: 'DEMO', events: [] };
+  if (!CJ_ACCESS_TOKEN) return { status: 'NOT_CONFIGURED', events: [] };
 
   try {
     const res = await fetch(`https://developers.cjdropshipping.com/api2.0/v1/shopping/order/getOrderDetail?orderId=${orderId}`, {

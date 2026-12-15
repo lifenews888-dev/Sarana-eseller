@@ -6,16 +6,22 @@ import {
   Search, Plus, RefreshCw, ExternalLink, TrendingUp, Package,
 } from 'lucide-react'
 
-type SupplierProduct = { supplierId: string; supplierName?: string; name: string; supplierPrice: number; supplierCurrency?: string; images?: string[]; supplierUrl?: string; supplierStock?: number; orders: number; shipping?: string; rating?: number }
+type SupplierProduct = { supplierId: string; supplierName?: string; name: string; supplierPrice: number; supplierCurrency?: string; images?: string[]; supplierUrl?: string; supplierStock?: number | null; orders: number; shipping?: string; shippingDays?: number; rating?: number }
 type MyDropship = { id: string; supplierPrice: number; supplierCurrency?: string; supplierUrl?: string; syncStatus?: string; product?: { name?: string; price?: number; images?: string[] } | null }
 
 const SOURCES = [
   { id: 'aliexpress', label: 'AliExpress', flag: '🇨🇳', color: '#E8242C' },
   { id: 'cj', label: 'CJ Dropship', flag: '📦', color: '#FF6B00' },
-  { id: '1688', label: '1688.com', flag: '🏭', color: '#FF4B00' },
 ]
 
 const USD_RATE = 3450
+
+// Нэвтрэлтийн токен (cookie байхгүй үед ч API зөвшөөрнө)
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  let token: string | null = null
+  try { token = localStorage.getItem('token') } catch {}
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra
+}
 
 export default function DropshipPage() {
   const [tab, setTab] = useState<'search' | 'my'>('search')
@@ -35,10 +41,10 @@ export default function DropshipPage() {
     setLoading(true)
     setMsg('')
     try {
-      const r = await fetch(`/api/dropship/search?q=${encodeURIComponent(query)}&source=${source}`)
+      const r = await fetch(`/api/dropship/search?q=${encodeURIComponent(query)}&source=${source}`, { headers: authHeaders() })
       const d = await r.json()
       setResults(d.products || [])
-      if (d.demo) setMsg('Demo горим — API key тохируулаагүй')
+      if (!r.ok) setMsg(d.error || 'Хайлт амжилтгүй')
     } catch {
       setMsg('Сүлжээний алдаа')
     }
@@ -50,12 +56,12 @@ export default function DropshipPage() {
     try {
       const r = await fetch('/api/dropship/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...p, profitMargin: margin }),
       })
       const d = await r.json()
       if (d.success) {
-        setMsg(`"${p.name.slice(0, 30)}..." нэмэгдлээ — ${d.sellPrice?.toLocaleString()}₮`)
+        setMsg(`"${p.name.slice(0, 30)}..." нэмэгдлээ — ${d.sellPrice?.toLocaleString()}₮ · "Захиалгаар, ${d.days} хоногт ирнэ" гэж харагдана`)
       } else {
         setMsg(d.error || 'Алдаа')
       }
@@ -67,7 +73,7 @@ export default function DropshipPage() {
 
   const fetchMyProducts = async () => {
     try {
-      const r = await fetch('/api/dropship/sync')
+      const r = await fetch('/api/dropship/sync', { headers: authHeaders() })
       const d = await r.json()
       setMyProducts(d.products || [])
     } catch {}
@@ -84,9 +90,9 @@ export default function DropshipPage() {
     setSyncing(true)
     setMsg('')
     try {
-      const r = await fetch('/api/dropship/sync', { method: 'POST' })
+      const r = await fetch('/api/dropship/sync', { method: 'POST', headers: authHeaders() })
       const d = await r.json()
-      setMsg(`${d.synced} бараа sync — $1 = ${d.usdRate?.toLocaleString()}₮`)
+      setMsg(r.ok ? `${d.synced} барааны үнэ шинэчлэгдлээ — $1 = ${d.usdRate?.toLocaleString()}₮` : (d.error || 'Шинэчилж чадсангүй'))
     } catch {
       setMsg('Sync алдаа')
     }
@@ -99,7 +105,12 @@ export default function DropshipPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-extrabold text-[var(--esl-text-primary)]">Dropshipping</h1>
-        <p className="text-sm text-[var(--esl-text-secondary)]">AliExpress, CJ-с бараа хайж, автоматаар импортлох</p>
+        <p className="text-sm text-[var(--esl-text-secondary)]">AliExpress, CJ-с бараа хайж дэлгүүртээ нэмэх</p>
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-[var(--esl-text-secondary)]">
+          <b className="text-[var(--esl-text-primary)]">Анхаар:</b> нэмсэн бараа <b>«Захиалгаар»</b> төрлөөр, нийлүүлэгчийн бодит хүргэх хоногтой харагдана.
+          Хугацаа хэтэрвэл худалдан авагч цуцалж мөнгөө буцааж авна. Доорх ашгийн тооцоонд <b>Монгол хүртэлх тээвэр, карго, гаалийн зардал ороогүй</b> — ашгийн хувиа түүнийг тооцож тавина уу.
+          Брэндийн нэрээр зарагдах (Nike, Apple…) болон хуулбар бараа импортлох боломжгүй.
+        </div>
       </div>
 
       {/* Tabs */}
@@ -137,7 +148,7 @@ export default function DropshipPage() {
           <div className="flex gap-2 flex-wrap">
             <input value={query} onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && search()}
-              placeholder="iPhone, Nike, Samsung..."
+              placeholder="Жишээ: ноосон ороолт, утасны тавиур, гал тогооны хэрэгсэл..."
               className="flex-1 min-w-[200px] bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-lg px-3.5 py-2.5 text-sm text-[var(--esl-text-primary)] outline-none" />
             <div className="flex items-center gap-2 bg-[var(--esl-bg-section)] border border-[var(--esl-border)] rounded-lg px-3 py-2">
               <TrendingUp size={14} className="text-green-600" />
@@ -153,7 +164,7 @@ export default function DropshipPage() {
           </div>
 
           {msg && (
-            <p className={cn('text-sm', msg.includes('нэмэгдлээ') ? 'text-green-600' : msg.includes('Demo') ? 'text-amber-600' : 'text-red-600')}>
+            <p className={cn('text-sm', msg.includes('нэмэгдлээ') ? 'text-green-600' : msg.includes('шинэчлэгдлээ') ? 'text-green-600' : 'text-red-600')}>
               {msg}
             </p>
           )}
@@ -195,15 +206,14 @@ export default function DropshipPage() {
                         <span className="text-[#E8242C] font-extrabold">{sellPrice.toLocaleString()}₮</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[var(--esl-text-muted)]">Ашиг:</span>
+                        <span className="text-[var(--esl-text-muted)]">Ашиг (тээвэр, гааль ороогүй):</span>
                         <span className="text-green-600 font-bold">+{profit.toLocaleString()}₮</span>
                       </div>
                     </div>
 
                     <div className="flex gap-1.5 text-[11px] text-[var(--esl-text-muted)] mb-3">
-                      <span>📦 {p.supplierStock}</span>
-                      <span>&middot;</span>
-                      <span>🚚 {p.shipping}</span>
+                      {typeof p.supplierStock === 'number' && <><span>📦 {p.supplierStock}</span><span>&middot;</span></>}
+                      <span>🚚 {p.shipping}{p.shippingDays ? ` → ${p.shippingDays} хоног гэж амлагдана` : ''}</span>
                       {p.orders > 0 && <><span>&middot;</span><span>🛒 {p.orders}+</span></>}
                     </div>
 
