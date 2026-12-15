@@ -40,6 +40,8 @@ const publicProductBaseWhere: Prisma.ProductWhereInput = {
   isActive: true,
   isDemo: false,
   price: { gte: PUBLIC_PRODUCT_MIN_PRICE },
+  // Зураггүй бараа нийтэд харагдахгүй — шүүлтүүрийг DB-д хийснээр хуудаслалт индексээр явна
+  images: { isEmpty: false },
 };
 
 /** True when salePrice is set above list price (broken "SALE" badge). */
@@ -86,6 +88,8 @@ type PublicProductPageOptions<T extends PublicProductInput> = {
   page: number;
   limit: number;
   fetchBatch: (params: { skip: number; take: number }) => Promise<T[]>;
+  /** Өгвөл DB түвшинд хуудаслана (2000 мөр уншихгүй): нийт тоог энэ функцээр авна */
+  count?: () => Promise<number>;
   scanBatchSize?: number;
   scanMaxRows?: number;
 };
@@ -198,7 +202,21 @@ export async function fetchPublicLaunchProductPage<T extends PublicProductInput>
   fetchBatch,
   scanBatchSize = PUBLIC_PRODUCT_SCAN_BATCH_SIZE,
   scanMaxRows = PUBLIC_PRODUCT_SCAN_MAX_ROWS,
+  count,
 }: PublicProductPageOptions<T>): Promise<PublicProductPage<T>> {
+  if (count) {
+    // Зөвхөн тухайн хуудсыг (+ шүүлтүүрт унах барааны нөөц) уншина
+    const skip = (page - 1) * limit;
+    const [batch, total] = await Promise.all([fetchBatch({ skip, take: limit + Math.max(10, Math.ceil(limit / 2)) }), count()]);
+    const products = filterPublicLaunchProducts(batch).slice(0, limit);
+    return {
+      products, total, page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      hasMore: skip + limit < total,
+      scanned: batch.length,
+      reachedEnd: skip + batch.length >= total,
+    };
+  }
   const visibleProducts: T[] = [];
   const batchSize = Math.max(1, scanBatchSize);
   const maxRows = Math.max(batchSize, scanMaxRows);
