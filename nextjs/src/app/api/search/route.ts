@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withPublicCache } from '@/lib/public-cache';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSafeImageList } from '@/lib/image-url';
@@ -96,6 +97,7 @@ export async function GET(req: NextRequest) {
     const productPage = await fetchPublicLaunchProductPage({
       page,
       limit,
+      count: () => prisma.product.count({ where: where }),
       fetchBatch: ({ skip, take }) => prisma.product.findMany({
         where,
         orderBy,
@@ -106,12 +108,12 @@ export async function GET(req: NextRequest) {
     });
 
     if (productPage.products.length > 0 || productPage.total > 0) {
-      return NextResponse.json({
+      return withPublicCache(NextResponse.json({
         products: productPage.products.map(toSearchProduct),
         total: productPage.total,
         pages: productPage.pages,
         page,
-      });
+      }), 30);
     }
 
     const feedWhere: Prisma.FeedItemWhereInput = { status: 'active' };
@@ -142,13 +144,13 @@ export async function GET(req: NextRequest) {
       createdAt: p.createdAt,
     }));
 
-    return NextResponse.json({
+    return withPublicCache(NextResponse.json({
       products: converted,
       total: converted.length,
       pages: 1,
       page: 1,
       fromFeed: true,
-    });
+    }), 30);
   } catch (e) {
     return NextResponse.json({
       products: [],

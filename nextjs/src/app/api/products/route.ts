@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { withPublicCache } from '@/lib/public-cache';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ok } from '@/lib/api-envelope';
@@ -73,6 +74,7 @@ export async function GET(req: NextRequest) {
     const productPage = await fetchPublicLaunchProductPage({
       page,
       limit,
+      count: () => prisma.product.count({ where: where }),
       fetchBatch: ({ skip, take }) => prisma.product.findMany({
         where,
         orderBy,
@@ -82,12 +84,12 @@ export async function GET(req: NextRequest) {
       }),
     });
 
-    return ok({
+    return withPublicCache(ok({
       products: productPage.products.map(toProductListItem),
       total: productPage.total,
       page,
       hasMore: productPage.hasMore,
-    });
+    }), 30);
   } catch (err) {
     console.error('Products list error:', err);
     // Алдаа гарвал хуурамч бараа биш, хоосон жагсаалт буцаана

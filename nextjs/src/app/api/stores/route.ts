@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withPublicCache } from '@/lib/public-cache';
 import { isPublicShopName } from '@/lib/product-visibility';
 import { categoryLabel } from '@/lib/marketplaceCategories';
 import type { Prisma } from '@prisma/client';
@@ -608,7 +609,7 @@ export async function GET(req: NextRequest) {
     const total = sorted.length;
     const pages = Math.max(1, Math.ceil(total / limit));
 
-    return NextResponse.json({
+    return withPublicCache(NextResponse.json({
       stores,
       total,
       page,
@@ -617,7 +618,7 @@ export async function GET(req: NextRequest) {
       hasMore: start + limit < total,
       facets,
       query: { type, search, district, category, sort },
-    });
+    }), 60);
   } catch (error: unknown) {
     console.warn('Stores API error:', error instanceof Error ? error.message : String(error));
     return NextResponse.json({
