@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { MongoClient, type Document } from 'mongodb';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
+import { redeployProduction, upsertEnv } from '@/lib/vercel-env';
 
 export const maxDuration = 300;
 
@@ -91,4 +92,40 @@ export async function POST(req: NextRequest) {
   } finally { await c.s.close(); await c.d.close(); }
   await prisma.adminLog.create({ data: { adminId: auth.id, action: 'db.migrate.copy', after: { collections: Object.keys(report).length, copied: Object.values(report).reduce((a, r) => a + r.copied, 0) } } }).catch(() => null);
   return json({ report });
+}
+
+// PATCH { action: 'promote' } — хуулалт бүрэн болсны дараа шинэ санг идэвхтэй болгоно.
+// Нууц утгыг хэн ч харахгүй: серверт байгаа MIGRATE_TARGET_DATABASE_URL-ийг DATABASE_URL руу хуулж,
+// хуучныг DATABASE_URL_PREVIOUS-д (буцаах боломжтой) хадгалаад дахин байршуулна.
+// { action: 'rollback' } — DATABASE_URL_PREVIOUS руу буцаана.
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAdminDB(req);
+  if (auth instanceof Response) return auth;
+  const b = await req.json().catch(() => ({}));
+  const current = process.env.DATABASE_URL || '';
+  if (b.action === 'promote') {
+    const target = process.env.MIGRATE_TARGET_DATABASE_URL || '';
+    if (!target) return errorJson('Шинэ сан тохируулаагүй');
+    let c;
+    try { c = await counts(); } catch (e) { return errorJson(e instanceof Error ? e.message : String(e), 502); }
+    const missing = c.rows.filter((r) => r.target < r.source).map((r) => `${r.name} (${r.target}/${r.source})`);
+    if (missing.length && b.force !== true) return errorJson(`Дутуу хуулагдсан: ${missing.slice(0, 8).join(', ')}`, 409);
+    const prev = await upsertEnv('DATABASE_URL_PREVIOUS', current, true);
+    if (!prev.ok) return errorJson(prev.error || 'Vercel алдаа', 502);
+    const r = await upsertEnv('DATABASE_URL', target, true);
+    if (!r.ok) return errorJson(r.error || 'Vercel алдаа', 502);
+    const d = await redeployProduction();
+    await prisma.adminLog.create({ data: { adminId: auth.id, action: 'db.migrate.promote', after: { targetHost: c.targetHost, redeploy: d.ok } } }).catch(() => null);
+    return json({ promoted: true, redeploy: d });
+  }
+  if (b.action === 'rollback') {
+    const prevUrl = process.env.DATABASE_URL_PREVIOUS || '';
+    if (!prevUrl) return errorJson('Буцаах өмнөх сан алга');
+    const r = await upsertEnv('DATABASE_URL', prevUrl, true);
+    if (!r.ok) return errorJson(r.error || 'Vercel алдаа', 502);
+    const d = await redeployProduction();
+    await prisma.adminLog.create({ data: { adminId: auth.id, action: 'db.migrate.rollback', after: { redeploy: d.ok } } }).catch(() => null);
+    return json({ rolledBack: true, redeploy: d });
+  }
+  return errorJson('Үйлдэл буруу');
 }
