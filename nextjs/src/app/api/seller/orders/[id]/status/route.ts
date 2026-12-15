@@ -67,8 +67,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
   // On delivery completion, calculate commission
   if (status === 'delivered' && order.total && order.shopId) {
-    const hasAffiliate = !!order.referralCode;
-    const comm = await calculateOrderCommission(order.shopId, order.total, hasAffiliate);
+    const comm = await calculateOrderCommission(id, order.total);
 
     await prisma.order.update({
       where: { id },

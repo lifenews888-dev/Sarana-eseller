@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
@@ -46,6 +47,7 @@ export default function DropshipPage() {
   const [importing, setImporting] = useState<string | null>(null)
   const [settings, setSettings] = useState<Settings>(LANDED_DEFAULTS)
   const [usdRate, setUsdRate] = useState<number | null>(null)
+  const [feePct, setFeePct] = useState<number>(2)
   const [weights, setWeights] = useState<Record<string, number>>({})
   const [showCalc, setShowCalc] = useState(true)
 
@@ -59,7 +61,7 @@ export default function DropshipPage() {
     } catch {}
   }, [])
   useEffect(() => {
-    fetch('/api/dropship/rate').then((r) => r.json()).then((d) => { if (d.usdRate) setUsdRate(d.usdRate) }).catch(() => {})
+    fetch('/api/dropship/rate').then((r) => r.json()).then((d) => { if (d.usdRate) setUsdRate(d.usdRate); if (Number.isFinite(d.platformFeePct)) setFeePct(d.platformFeePct) }).catch(() => {})
   }, [])
   const setField = (k: keyof Settings, v: number) => {
     setSettings((s) => {
@@ -146,7 +148,7 @@ export default function DropshipPage() {
           <b className="text-[var(--esl-text-primary)]">Анхаар:</b> нэмсэн бараа <b>«Захиалгаар»</b> төрлөөр, нийлүүлэгчийн бодит хүргэх хоногтой харагдана.
           Хугацаа хэтэрвэл худалдан авагч цуцалж мөнгөө буцааж авна. Зарах үнэ нь <b>Монголд буух өртөг</b> (карго, гааль, НӨАТ орсон) дээр тооцогдоно — каргоны үнэ, жингээ үнэн зөв оруулна уу.
           Брэндийн нэрээр зарагдах (Nike, Apple…) болон хуулбар бараа импортлох боломжгүй.
-          <br />Захиалга орж төлбөр баталгаажмагц <a href="/dashboard/store/cargo" className="font-bold text-[var(--esl-brand)]">Карго</a> хэсэгт ачаа үүснэ: нийлүүлэгчид Хятадын хүлээн авах хаяг руу ESL-кодтой захиална, eseller багцлан авчирч жолоочоор хүргэнэ.
+          <br />Захиалга орж төлбөр баталгаажмагц <Link href="/dashboard/store/cargo" className="font-bold text-[var(--esl-brand)]">Карго</Link> хэсэгт ачаа үүснэ: нийлүүлэгчид Хятадын хүлээн авах хаяг руу ESL-кодтой захиална, eseller багцлан авчирч жолоочоор хүргэнэ.
         </div>
       </div>
 
@@ -222,7 +224,7 @@ export default function DropshipPage() {
                 <p className="m-0 mt-2 text-xs font-semibold text-amber-600">Каргоны үнээ (₮/кг) оруулна уу — 0 байвал тээврийн зардал үнэд орохгүй.</p>
               )}
               <p className="m-0 mt-2 text-[11px] leading-relaxed text-[var(--esl-text-muted)]">
-                Томьёо: (бараа + тээвэр) × ханш(+нөөц) → + гаалийн татвар → + НӨАТ = <b>буух өртөг</b>. Зарах үнээс платформын 2% ба борлуулагчийн шимтгэл хасагдсаны дараа цэвэр ашиг үлдэнэ.
+                Томьёо: (бараа + тээвэр) × ханш(+нөөц) → + гаалийн татвар → + НӨАТ = <b>буух өртөг</b>. Зарах үнээс платформын {feePct}% ба борлуулагчийн шимтгэл хасагдсаны дараа цэвэр ашиг үлдэнэ.
                 Гаалийн эцсийн дүнг гааль тогтооно — энэ нь тооцоолол.
               </p>
             </div>
@@ -237,7 +239,7 @@ export default function DropshipPage() {
           {/* Results grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {results.map(p => {
-              const c = usdRate ? landedCost({ ...paramsFor(p), supplierPrice: p.supplierPrice, usdRate }) : null
+              const c = usdRate ? landedCost({ ...paramsFor(p), supplierPrice: p.supplierPrice, usdRate, platformFeePct: feePct }) : null
               const src = SOURCES.find(s => s.id === p.supplierName)
 
               return (
@@ -269,7 +271,7 @@ export default function DropshipPage() {
                         <div className="flex justify-between text-[var(--esl-text-muted)]"><span>Гааль + НӨАТ</span><span>+{(c.duty + c.vat).toLocaleString()}₮</span></div>
                         <div className="flex justify-between border-t border-[var(--esl-border)] pt-1"><span className="font-semibold text-[var(--esl-text-secondary)]">Буух өртөг</span><span className="font-bold text-[var(--esl-text-primary)]">{c.landed.toLocaleString()}₮</span></div>
                         <div className="flex justify-between"><span className="text-[var(--esl-text-muted)]">Зарах үнэ:</span><span className="text-[#E8242C] font-extrabold">{c.sellPrice.toLocaleString()}₮</span></div>
-                        <div className="flex justify-between text-[var(--esl-text-muted)]"><span>Шимтгэл (2%{paramsFor(p).affiliatePct ? ` + борлуулагч ${paramsFor(p).affiliatePct}%` : ''})</span><span>−{(c.platformFee + c.affiliate).toLocaleString()}₮</span></div>
+                        <div className="flex justify-between text-[var(--esl-text-muted)]"><span>Шимтгэл ({feePct}%{paramsFor(p).affiliatePct ? ` + борлуулагч ${paramsFor(p).affiliatePct}%` : ''})</span><span>−{(c.platformFee + c.affiliate).toLocaleString()}₮</span></div>
                         <div className="flex justify-between"><span className="text-[var(--esl-text-muted)]">Цэвэр ашиг:</span><span className="text-green-600 font-bold">+{c.profit.toLocaleString()}₮</span></div>
                       </>}
                       <label className="flex items-center justify-between gap-2 pt-1">

@@ -8,7 +8,6 @@ import type { HerderShop, Order, Prisma, Product } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { HERDER_PROVINCES } from '@/lib/herder-delivery';
 
-export const HERDER_COMMISSION_RATE = 0.02; // checkout-ийн платформын шимтгэлтэй ижил
 
 export const APPLICATION_STATUSES = ['pending', 'under_review', 'approved', 'rejected'] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];

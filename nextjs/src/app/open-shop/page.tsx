@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePlatformFeePct } from '@/lib/hooks/usePlatformFee';
 import Link from 'next/link';
 import Navbar from '@/components/shared/Navbar';
 import Footer from '@/components/shared/Footer';
@@ -16,7 +17,7 @@ const benefits = [
 ];
 
 const faqs = [
-  { q: 'Хэдэн мөнгө төлөх вэ?', a: 'Нээх, Үнэгүй багцаар ашиглах нь төлбөргүй (20 бараа хүртэл). QPay-ээр орсон захиалга бүрээс платформын 2% шимтгэл суутгагдана. Илүү олон бараа, хувийн домайн хэрэгтэй бол сарын багц сонгоно.' },
+  { q: 'Хэдэн мөнгө төлөх вэ?', a: 'Нээх, Үнэгүй багцаар ашиглах нь төлбөргүй (20 бараа хүртэл). QPay-ээр орсон захиалга бүрээс платформын {FEE}% шимтгэл суутгагдана. Илүү олон бараа, хувийн домайн хэрэгтэй бол сарын багц сонгоно.' },
   { q: 'Хэдэн бараа нэмж болох вэ?', a: 'Үнэгүй багц 20, Стандарт 500, Ultimate 5,000 бараа. Багцаа хүссэн үедээ ахиулна.' },
   { q: 'Хүргэлтийг хэрхэн зохицуулах вэ?', a: 'Өөрөө хүргэх эсвэл eseller-д бүртгэлтэй жолооч захиалгыг хүлээн авч хүргэнэ. Улаанбаатар, орон нутагт хэдэн хоногт хүргэхээ та өөрөө амлана — барааны хуудсанд харагдана.' },
   { q: 'Төлбөрийг хэзээ авах вэ?', a: 'Худалдан авагч төлсөн мөнгө дундын дансанд хадгалагдаж, бараа хүргэгдсэний дараа худалдан авагч баталгаажуулах эсвэл 72 цаг маргаангүй өнгөрөхөд таны хэтэвчинд орно.' },
@@ -45,6 +46,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 }
 
 export default function OpenShopPage() {
+  const feePct = usePlatformFeePct();
   return (
     <>
     {/* Өмнө нь цэсгүй байсан тул хэрэглэгч сайт руу буцах замгүй байв */}
@@ -77,7 +79,7 @@ export default function OpenShopPage() {
       <div className="mb-12">
         <h2 className="text-[var(--esl-text)] font-extrabold text-[22px] mb-5">Түгээмэл асуулт</h2>
         {faqs.map((faq, i) => (
-          <FaqItem key={i} q={faq.q} a={faq.a} />
+          <FaqItem key={i} q={faq.q} a={faq.a.replace('{FEE}', String(feePct))} />
         ))}
       </div>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminDB } from '@/lib/api-auth';
+import { getPlatformFeePct } from '@/lib/platform-fee';
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdminDB(req);
@@ -60,6 +61,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'asc' },
     }).catch(() => []);
 
+    const feePct = await getPlatformFeePct();
     const ordersByDay: Record<string, { count: number; revenue: number }> = {};
     for (let i = 29; i >= 0; i--) {
       const d = new Date(Date.now() - i * 86400000);
@@ -69,7 +71,7 @@ export async function GET(req: NextRequest) {
       const key = new Date(o.createdAt).toISOString().slice(0, 10);
       if (ordersByDay[key]) {
         ordersByDay[key].count++;
-        ordersByDay[key].revenue += (o.total || 0) * 0.02; // 2% платформын шимтгэл (escrow-тэй ижил)
+        ordersByDay[key].revenue += (o.total || 0) * feePct / 100; // платформын шимтгэл (админы тохиргоо)
       }
     }
 

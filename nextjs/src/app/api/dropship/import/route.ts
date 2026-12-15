@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { sanitizeImageUrls } from '@/lib/image-url'
 import { getPublicProductQualityIssue } from '@/lib/product-visibility'
 import { getUsdRate } from '@/lib/fx'
+import { getPlatformFeePct } from '@/lib/platform-fee'
 import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { getCargoConfig } from '@/lib/cargo'
 import { brandRiskReason, cleanDropshipTitle, shippingDaysFrom, DROPSHIP_FROM } from '@/lib/dropship'
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
     landedRaw && typeof landedRaw === 'object' ? landedRaw : { marginPct: legacyMargin },
     { supplierPrice: numericSupplierPrice, usdRate },
   )
-  const calc = landedCost(params)
+  const calc = landedCost({ ...params, platformFeePct: await getPlatformFeePct() })
   const margin = params.marginPct
   const costMnt = calc.landed
   const sellPrice = calc.sellPrice

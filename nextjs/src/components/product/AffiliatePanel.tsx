@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
 import { canSeeAffiliateSalesTools } from '@/lib/affiliate-permissions';
 import { formatPrice } from '@/lib/utils';
+import { usePlatformFeePct } from '@/lib/hooks/usePlatformFee';
 
 type LinkInfo = { link: string; code: string; clicks: number; orders: number; earned: number };
 
@@ -25,10 +26,10 @@ interface AffiliatePanelProps {
 }
 
 const EARN = '#16a34a';
-const PLATFORM_RATE = 2; // escrow.ts PLATFORM_FEE_RATE-тэй ижил
 
 /** Ил тод тооцоо: худалдан авагч хэд төлж, хэнд хэд очих — тухайн барааны бодит үнэ, шимтгэлээр */
 function MoneySplit({ price, rate, earn }: { price: number; rate: number; earn: number }) {
+  const PLATFORM_RATE = usePlatformFeePct();
   const platform = Math.round((price * PLATFORM_RATE) / 100);
   const rows = [
     { k: 'Худалдан авагч төлнө', v: formatPrice(price), note: 'Таны холбоосоор орсон ч үнэ нэмэгдэхгүй' },

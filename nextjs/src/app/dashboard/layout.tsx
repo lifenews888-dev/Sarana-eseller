@@ -216,7 +216,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
       { href: '/dashboard/admin/corporate-orders', icon: '🏢', label: 'Байгууллагын захиалга', isNew: true },
       { href: '/messages', icon: '✉️', label: 'Зарын мессеж' },
       { href: '/dashboard/admin/revenue', icon: '💵', label: 'Орлого' },
-      { href: '/dashboard/admin/commission', icon: '💰', label: 'Комисс' },
+      { href: '/dashboard/admin/commission', icon: '💰', label: 'Шимтгэл' },
       { href: '/dashboard/admin/banners', icon: '🖼️', label: 'Баннер' },
     ],
   },
@@ -243,7 +243,6 @@ const ADMIN_SECTIONS: SidebarSection[] = [
   {
     title: 'Удирдлага',
     items: [
-      { href: '/dashboard/admin/commission-rules', icon: '⚙️', label: 'Commission дүрэм', isNew: true },
       { href: '/dashboard/admin/system-rules', icon: '🛡️', label: 'Системийн дүрэм', isNew: true },
       { href: '/dashboard/admin/influencers', icon: '⭐', label: 'Инфлюэнсер', isNew: true },
       { href: '/dashboard/admin/vat-monitor', icon: '🧾', label: 'НӨАТ хяналт' },

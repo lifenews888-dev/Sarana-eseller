@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/api-auth';
 import { Prisma } from '@prisma/client';
 import { ok, fail } from '@/lib/api-envelope';
 import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
+import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee';
 
 /**
  * POST /api/orders/pos
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
     }));
 
     // Platform fee — reuse existing Order fields
-    const platformAmount = Math.round(total * 0.02); // 2%
+    const platformAmount = platformFeeOf(total, await getPlatformFeePct());
     const sellerAmount = total - platformAmount;
 
     const order = await prisma.order.create({
