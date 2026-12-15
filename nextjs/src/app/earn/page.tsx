@@ -143,6 +143,19 @@ export default async function EarnPage() {
           </div>
         </section>
 
+        {/* Хэрэглэгчийн эзэмшил — урт хугацааны орлого */}
+        <section className="mt-10 rounded-3xl border p-6 sm:p-8" style={{ borderColor: `${EARN}55`, background: `${EARN}0d` }}>
+          <h2 className="m-0 text-lg font-extrabold text-[var(--esl-text-primary)] sm:text-xl">Нэг удаагийн биш — өсөх орлого</h2>
+          <p className="m-0 mt-2 max-w-[760px] text-sm leading-relaxed text-[var(--esl-text-secondary)]">
+            Таны дэлгүүр эсвэл холбоосоор <b className="text-[var(--esl-text-primary)]">анх</b> худалдан авсан хүн <b className="text-[var(--esl-text-primary)]">12 сарын турш таны хэрэглэгч</b> болно.
+            Тэр хүн дараа нь eseller.mn-д шууд орж юу ч авсан, борлуулагчдад нээлттэй бараа бол шимтгэлийн <b className="text-[var(--esl-text-primary)]">хагас</b> нь танд орно.
+            Ингэж хэрэглэгч бүр тань сар бүр давтан орлого болж хуримтлагдана.
+          </p>
+          <p className="m-0 mt-2 text-xs text-[var(--esl-text-muted)]">
+            Хэрэв тэр хүн өөр борлуулагчийн шинэ холбоосоор орж ирвэл тухайн захиалгын шимтгэл тэр борлуулагчид бүтнээрээ очно. Хэрэглэгч эхний борлуулагчийнх хэвээр үлдэнэ.
+          </p>
+        </section>
+
         {/* Зарах бараа */}
         <section id="products" className="mt-12 scroll-mt-24">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
