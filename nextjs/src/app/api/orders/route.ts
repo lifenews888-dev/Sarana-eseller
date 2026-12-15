@@ -99,6 +99,7 @@ export async function POST(req: NextRequest) {
       couponCode: body.couponCode,
       loyaltyPoints: body.loyaltyPoints,
       userId: user.id,
+      district: body?.delivery?.address?.district,
     });
   } catch (error) {
     if (error instanceof OrderPricingError) {

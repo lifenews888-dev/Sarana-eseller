@@ -12,21 +12,13 @@ import Toast, { useToast } from '@/components/shared/Toast';
 import CouponInput from '@/components/checkout/CouponInput';
 import SafeImage from '@/components/ui/SafeImage';
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
+import { UB_DISTRICTS, AIMAGS } from '@/lib/delivery-zones-data';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
 import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 
 /* ═══════════ Constants ═══════════ */
-const DISTRICTS = [
-  'Баянгол',
-  'Баянзүрх',
-  'Сүхбаатар',
-  'Хан-Уул',
-  'Чингэлтэй',
-  'Сонгинохайрхан',
-  'Налайх',
-  'Багануур',
-  'Багахангай',
-];
+const AIMAG_NAMES: string[] = AIMAGS.map((a) => a.name);
+const isAimagName = (d: string) => AIMAG_NAMES.includes(d);
 
 const FREE_DELIVERY_THRESHOLD = 50000;
 const DELIVERY_FEE = 3000;
@@ -69,8 +61,8 @@ function validate(form: DeliveryForm): Record<string, string> {
   if (!form.phone.trim()) errors.phone = 'Утасны дугаараа оруулна уу';
   else if (!/^\d{8}$/.test(form.phone.trim()))
     errors.phone = 'Утасны дугаар 8 оронтой байх ёстой';
-  if (!form.district) errors.district = 'Дүүргээ сонгоно уу';
-  if (!form.khoroo.trim()) errors.khoroo = 'Хороогоо оруулна уу';
+  if (!form.district) errors.district = 'Дүүрэг эсвэл аймгаа сонгоно уу';
+  if (!form.khoroo.trim()) errors.khoroo = isAimagName(form.district) ? 'Сум / багаа оруулна уу' : 'Хороогоо оруулна уу';
   if (!form.address.trim()) errors.address = 'Хаягаа оруулна уу';
   return errors;
 }
@@ -146,7 +138,29 @@ export default function CheckoutView() {
   /* ── Derived values ── */
   const items = cart.items;
   const subtotal = cart.total();
-  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  // Хүргэлтийн үнэ, хугацааг сервер тооцно (УБ / аймаг / дижитал, захиалгаар ирэх хоног)
+  const [quote, setQuote] = useState<{ fee: number; days: number | null; zone: string; error?: string; loading?: boolean } | null>(null);
+  const quoteKey = items.map((i) => `${i._id}:${i.qty}`).join(',') + '|' + form.district;
+  useEffect(() => {
+    if (items.length === 0) return;
+    let alive = true;
+    const t = setTimeout(async () => {
+      setQuote((q) => (q ? { ...q, loading: true } : q));
+      const res = await fetch('/api/delivery/quote', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items: items.map((i) => ({ product: i._id, quantity: i.qty })), district: form.district || undefined }),
+      }).catch(() => null);
+      const b = await res?.json().catch(() => null);
+      if (!alive) return;
+      if (res?.ok && b?.data) setQuote({ fee: b.data.fee, days: b.data.days, zone: b.data.zone });
+      else setQuote({ fee: 0, days: null, zone: '', error: b?.error || 'Хүргэлтийн үнийг тооцож чадсангүй' });
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey]);
+  const deliveryFee = quote && !quote.error ? quote.fee : subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  const aimagSelected = isAimagName(form.district);
   const pointsDiscount = pointsApplied ? redeemPoints * POINTS_TO_MNT : 0;
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponCode, setCouponCode] = useState('');
@@ -233,6 +247,7 @@ export default function CheckoutView() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const validationErrors = validate(form);
+    if (quote?.error && !validationErrors.district) validationErrors.district = quote.error;
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       toast.show('Мэдээллээ бүрэн бөглөнө үү', 'warn');
@@ -543,25 +558,39 @@ export default function CheckoutView() {
                   />
                 </Field>
 
-                <Field label="Дүүрэг" error={errors.district}>
+                <Field label="Дүүрэг / аймаг" error={errors.district || (form.district ? quote?.error : undefined)}>
                   <select
                     value={form.district}
                     onChange={(e) => updateField('district', e.target.value)}
-                    className={inputClass(errors.district)}
+                    className={inputClass(errors.district || (form.district ? quote?.error : undefined))}
                   >
                     <option value="">Сонгох...</option>
-                    {DISTRICTS.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
+                    <optgroup label="Улаанбаатар">
+                      {UB_DISTRICTS.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Орон нутаг (аймаг)">
+                      {AIMAG_NAMES.map((d) => (
+                        <option key={d} value={d}>{d.endsWith('аймаг') ? d : `${d} аймаг`}</option>
+                      ))}
+                    </optgroup>
                   </select>
+                  {form.district && quote && !quote.error && quote.zone !== 'DIGITAL' && (
+                    <p className="mt-1 text-xs text-[var(--esl-text-muted)]">
+                      {aimagSelected ? 'Орон нутгийн хүргэлт' : 'Хот доторх хүргэлт'}
+                      {quote.days ? ` · ${quote.days} хоногт хүргэнэ` : ''}
+                      {` · ${quote.fee === 0 ? 'үнэгүй' : formatPrice(quote.fee)}`}
+                    </p>
+                  )}
                 </Field>
 
-                <Field label="Хороо" error={errors.khoroo}>
+                <Field label={aimagSelected ? 'Сум / баг' : 'Хороо'} error={errors.khoroo}>
                   <input
                     type="text"
                     value={form.khoroo}
                     onChange={(e) => updateField('khoroo', e.target.value)}
-                    placeholder="Жишээ: 3-р хороо"
+                    placeholder={aimagSelected ? 'Жишээ: Цэцэрлэг сум, 2-р баг' : 'Жишээ: 3-р хороо'}
                     className={inputClass(errors.khoroo)}
                   />
                 </Field>
@@ -845,7 +874,7 @@ export default function CheckoutView() {
                     <span>{formatPrice(deliveryFee)}</span>
                   )}
                 </div>
-                {deliveryFee > 0 && (
+                {deliveryFee > 0 && !aimagSelected && subtotal < FREE_DELIVERY_THRESHOLD && (
                   <p className="text-xs text-[var(--esl-text-muted)]">
                     {formatPrice(FREE_DELIVERY_THRESHOLD - subtotal)} нэмбэл хүргэлт үнэгүй
                   </p>
