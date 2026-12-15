@@ -151,7 +151,7 @@ export default function AdminLocationsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Нийт байршил', value: stats.total, color: 'text-white' },
           { label: 'Зөв координаттай', value: stats.valid, color: 'text-green-400' },

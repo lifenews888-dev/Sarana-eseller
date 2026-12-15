@@ -93,7 +93,7 @@ export default function AnalyticsDashboardPage() {
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {stats.map(s => (
           <div key={s.label} className="bg-[var(--esl-bg-card)] border border-[var(--esl-border)] rounded-xl p-4">
             <div className="flex items-center justify-between mb-2">

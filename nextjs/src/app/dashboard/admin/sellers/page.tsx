@@ -134,7 +134,7 @@ export default function AdminSellersPage() {
         <PartnerStatusPanel />
 
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { label: 'Нийт борлуулагч', value: stats.seller + stats.affiliate, icon: <Users size={18} />, color: '#3B82F6' },
             { label: 'Дэлгүүр эзэд', value: stats.seller, icon: <Store size={18} />, color: '#22C55E' },

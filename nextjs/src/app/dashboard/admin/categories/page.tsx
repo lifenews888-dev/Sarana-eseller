@@ -136,7 +136,7 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {statCards.map((s) => (
           <div key={s.label} className="bg-[var(--esl-bg-section)] rounded-xl p-3 border border-[var(--esl-border)] text-center">
             <p className="text-xl font-bold text-[var(--esl-text)]">{s.value}</p>

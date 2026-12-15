@@ -105,7 +105,7 @@ export default function AdminEntitiesPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Нийт нэгж', value: counts.total, color: 'text-[var(--esl-text-primary)]' },
           { label: 'Баталгаажсан', value: counts.verified, color: 'text-green-500' },

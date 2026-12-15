@@ -144,7 +144,7 @@ export default function ChatMonitorPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Нийт чат', value: String(total), color: 'text-white' },
           { label: 'Энэ хуудас', value: String(filtered.length), color: 'text-green-400' },
