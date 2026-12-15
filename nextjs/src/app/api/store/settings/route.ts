@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { cleanStorefrontClaims } from '@/lib/honest-claims';
 import { prisma } from '@/lib/prisma';
 import { requireSeller, json, errorJson } from '@/lib/api-auth';
 
@@ -47,7 +48,7 @@ export async function PUT(req: NextRequest) {
       logo: body.logo,
       allowSellers: body.allowSellers,
       sellerCommission: body.sellerCommission,
-      storefrontConfig: body.storefrontConfig,
+      storefrontConfig: body.storefrontConfig ? cleanStorefrontClaims(body.storefrontConfig) : body.storefrontConfig,
     },
   });
 

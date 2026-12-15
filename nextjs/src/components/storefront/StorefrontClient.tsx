@@ -1,5 +1,6 @@
 'use client';
 
+import { cleanStorefrontClaims } from '@/lib/honest-claims';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -113,7 +114,7 @@ export default function StorefrontClient({
     }
   }, []);
 
-  const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
+  const cfg = cleanStorefrontClaims((shop.storefrontConfig || {}) as Record<string, unknown>);
   const primaryColor = (typeof cfg.primaryColor === 'string' && cfg.primaryColor) || '#E8242C';
   const heroTitle = typeof cfg.heroTitle === 'string' ? cfg.heroTitle : '';
   const heroSubtitle = typeof cfg.heroSubtitle === 'string' ? cfg.heroSubtitle.trim() : '';

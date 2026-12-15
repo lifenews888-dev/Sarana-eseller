@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanStorefrontClaims } from '@/lib/honest-claims';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
 import { publicImageOrNull } from '@/lib/image-url';
@@ -47,7 +48,7 @@ export async function PUT(req: NextRequest) {
     const shop = await resolveShop(req, user.id);
     if (!shop) return NextResponse.json({ error: 'Дэлгүүр олдсонгүй' }, { status: 404 });
 
-    const patch: Record<string, unknown> = { ...config };
+    const patch: Record<string, unknown> = cleanStorefrontClaims({ ...config });
     for (const key of IMAGE_KEYS) {
       if (key in patch) patch[key] = publicImageOrNull(patch[key]);
     }
