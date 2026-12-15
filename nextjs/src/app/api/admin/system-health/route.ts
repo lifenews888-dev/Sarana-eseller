@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
     db: db ? { dataMB: db.dataSize, storageMB: db.storageSize, indexMB: db.indexSize, objects: db.objects, collections: db.collections } : null,
     mongoVersion: build?.version ?? null,
     region: process.env.VERCEL_REGION ?? null,
+    // Зөвхөн хост ба өгөгдлийн сангийн нэр — хэрэглэгч/нууц үг хэзээ ч гаргахгүй
+    dbHost: (() => { try { const u = new URL((process.env.DATABASE_URL || '').replace(/^mongodb(\+srv)?:/, 'http:')); return { host: u.hostname, database: u.pathname.replace('/', '') || null }; } catch { return null; } })(),
     collections,
   });
 }
