@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       const key = new Date(o.createdAt).toISOString().slice(0, 10);
       if (ordersByDay[key]) {
         ordersByDay[key].count++;
-        ordersByDay[key].revenue += (o.total || 0) * 0.025; // 2.5% platform fee estimate
+        ordersByDay[key].revenue += (o.total || 0) * 0.02; // 2% платформын шимтгэл (escrow-тэй ижил)
       }
     }
 

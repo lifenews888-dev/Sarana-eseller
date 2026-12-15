@@ -4,7 +4,7 @@ import { getSafeImageList } from '@/lib/image-url';
 import { filterPublicLaunchProducts, hasStock, publicProductWhere } from '@/lib/product-visibility';
 
 /** eseller-ийн платформын шимтгэл (захиалгын дүнгээс) — affiliate-attribution.ts-тэй ижил */
-export const PLATFORM_RATE = 2.5;
+export const PLATFORM_RATE = 2; // escrow.ts PLATFORM_FEE_RATE-тэй ижил (бодит суутгал)
 
 export type EarnProduct = {
   _id: string;

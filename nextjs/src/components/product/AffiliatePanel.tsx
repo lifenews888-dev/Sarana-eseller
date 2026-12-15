@@ -25,7 +25,7 @@ interface AffiliatePanelProps {
 }
 
 const EARN = '#16a34a';
-const PLATFORM_RATE = 2.5;
+const PLATFORM_RATE = 2; // escrow.ts PLATFORM_FEE_RATE-тэй ижил
 
 /** Ил тод тооцоо: худалдан авагч хэд төлж, хэнд хэд очих — тухайн барааны бодит үнэ, шимтгэлээр */
 function MoneySplit({ price, rate, earn }: { price: number; rate: number; earn: number }) {

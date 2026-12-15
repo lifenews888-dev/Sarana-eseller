@@ -45,7 +45,21 @@ export async function POST(req: NextRequest) {
     minimumOrderQty,
     advancePaymentPct,
     category,
+    // Итгэлийн шаардлага (дэлгүүр төрөлд) — нээхдээ нэг дор
+    registrationNumber,
+    registrationDocUrl,
+    deliveryDaysUB,
+    deliveryDaysAimag,
   } = body;
+  const trustRegNo = typeof registrationNumber === 'string' ? registrationNumber.replace(/\s+/g, '').toUpperCase().slice(0, 20) : '';
+  if (trustRegNo && !/^([А-ЯӨҮЁ]{2}\d{8}|\d{7})$/.test(trustRegNo)) return errorJson('Регистр буруу: иргэн УБ99112233, компани 7 оронтой');
+  const trustDoc = publicImageOrNull(registrationDocUrl);
+  const days = (v: unknown, max: number) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n >= 1 && n <= max ? n : undefined;
+  };
+  const trustUB = days(deliveryDaysUB, 30);
+  const trustAimag = days(deliveryDaysAimag, 60);
 
   if (!entityType || !name) return errorJson('entityType, name шаардлагатай');
   if (typeof phone === 'string' && phone.trim() && phone.replace(/\D/g, '').length < 8) {
@@ -53,6 +67,9 @@ export async function POST(req: NextRequest) {
   }
 
   const safeSlug = ensureSlug(slug || name, `seller-${auth.id.slice(-8).toLowerCase()}`);
+  // нэр.eseller.mn хаяг батлагдсан борлуулагчийн дэлгүүртэй давхцахгүй
+  const affClash = await prisma.sellerProfile.findFirst({ where: { username: safeSlug, NOT: { userId: auth.id } }, select: { id: true } });
+  if (affClash) return errorJson('Энэ хаяг (нэр.eseller.mn) аль хэдийн ашиглагдаж байна. Өөр нэр сонгоно уу.', 409);
   // Дэлгүүрийн slug.eseller.mn хаягийг хариу буцаасны дараа Vercel-д нэмнэ
   after(() => ensureShopSubdomain(safeSlug).then(() => undefined));
   const safeLogo = publicImageOrNull(logo);
@@ -168,6 +185,10 @@ export async function POST(req: NextRequest) {
                   industry,
                   isDemo: false,
                   storefrontConfig: mergedConfig,
+                  ...(trustRegNo ? { registrationNumber: trustRegNo } : {}),
+                  ...(trustDoc ? { registrationDocUrl: trustDoc } : {}),
+                  ...(trustUB ? { deliveryDaysUB: trustUB } : {}),
+                  ...(trustAimag ? { deliveryDaysAimag: trustAimag } : {}),
                 },
               })
             : await prisma.shop.create({
@@ -184,6 +205,10 @@ export async function POST(req: NextRequest) {
                   locationStatus: 'pending',
                   isDemo: false,
                   storefrontConfig: mergedConfig,
+                  registrationNumber: trustRegNo || null,
+                  registrationDocUrl: trustDoc,
+                  deliveryDaysUB: trustUB ?? null,
+                  deliveryDaysAimag: trustAimag ?? null,
                 },
               });
         } catch (shopError) {
