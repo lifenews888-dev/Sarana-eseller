@@ -4,6 +4,7 @@
 // ══════════════════════════════════════════════════════════════
 
 import { productKindOf } from '@/lib/product-kind';
+import { deliveryQuote, isKnownDistrict } from '@/lib/delivery-zones';
 import { prisma } from '@/lib/prisma';
 import { getEffectiveUnitPrice } from '@/lib/utils';
 import { isSellableProduct, normalizePublicPricing } from '@/lib/product-visibility';
@@ -32,6 +33,9 @@ export type PricedOrder = {
   items: PricedOrderItem[];
   subtotal: number;
   deliveryFee: number;
+  /** Хүргэх хүртэлх хоног (null = амлалтгүй), бүс */
+  deliveryDays: number | null;
+  deliveryZone: 'UB' | 'AIMAG' | 'DIGITAL';
   couponDiscount: number;
   couponCode: string | null;
   pointsDiscount: number;
@@ -93,6 +97,8 @@ export async function priceOrder(input: {
   loyaltyPoints?: unknown;
   /** Худалдан авагч — оноогоо үлдэгдлээс илүү ашиглахгүй */
   userId?: string;
+  /** Хүргэх дүүрэг / аймаг — хүргэлтийн үнэ, боломжийг тооцно */
+  district?: unknown;
 }): Promise<PricedOrder> {
   const rawItems = Array.isArray(input.items)
     ? input.items.filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object')
@@ -147,7 +153,14 @@ export async function priceOrder(input: {
   }
 
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  const district = typeof input.district === 'string' && input.district.trim() ? input.district.trim() : null;
+  if (district && !isKnownDistrict(district)) throw new OrderPricingError('Хүргэх дүүрэг / аймгаа зөв сонгоно уу');
+  const shopDays = shopIds[0]
+    ? await prisma.shop.findUnique({ where: { id: shopIds[0] }, select: { deliveryDaysUB: true, deliveryDaysAimag: true } }).catch(() => null)
+    : null;
+  const quote = await deliveryQuote({ district, subtotal, products, shop: shopDays });
+  if (quote.error) throw new OrderPricingError(quote.error);
+  const deliveryFee = quote.fee;
 
   const coupon = await couponDiscountFor(
     typeof input.couponCode === 'string' && input.couponCode.trim() ? input.couponCode.trim() : null,
@@ -174,6 +187,8 @@ export async function priceOrder(input: {
     items,
     subtotal,
     deliveryFee,
+    deliveryDays: quote.days,
+    deliveryZone: quote.zone,
     couponDiscount: coupon.discount,
     couponCode: coupon.code,
     pointsDiscount,

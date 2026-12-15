@@ -1,7 +1,7 @@
 import type { Shop } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { inStockWhere } from '@/lib/product-visibility';
-import { productKindOf, readPreorder } from '@/lib/product-kind';
+import { deliveryQuote } from '@/lib/delivery-zones';
 import { storefrontPaymentFacts } from '@/lib/storefront-public';
 
 export type TrustItem = { key: 'stock' | 'location' | 'delivery' | 'escrow' | 'registration'; label: string; ok: boolean; hint: string };
@@ -77,21 +77,17 @@ export const LATE_REASON = 'Хүргэлтийн хугацаа хэтэрсэн
 
 /** Төлбөр баталгаажих үед: дэлгүүрийн амласан хоногоор хүргэлтийн эцсийн хугацааг тавина (нэг удаа). */
 export async function setDeliveryDue(orderId: string): Promise<void> {
-  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, shopId: true, deliveryDueAt: true, items: true } });
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, shopId: true, deliveryDueAt: true, items: true, delivery: true } });
   if (!order?.shopId || order.deliveryDueAt) return;
-  const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { deliveryDaysUB: true } });
-  // Захиалгаар ирэх бараа байвал түүний ирэх хоног + хүргэлт; зөвхөн дижитал бол хүргэлтийн хугацаагүй
+  const shop = await prisma.shop.findUnique({ where: { id: order.shopId }, select: { deliveryDaysUB: true, deliveryDaysAimag: true } });
   const ids = (Array.isArray(order.items) ? order.items : [])
     .map((i) => { const it = i as { productId?: unknown; product?: unknown } | null; return typeof it?.productId === 'string' ? it.productId : typeof it?.product === 'string' ? it.product : ''; })
     .filter((v) => /^[a-f0-9]{24}$/i.test(v));
   const products = ids.length ? await prisma.product.findMany({ where: { id: { in: ids } }, select: { entityType: true, metadata: true } }).catch(() => []) : [];
-  const physical = products.filter((p) => productKindOf(p) !== 'DIGITAL');
-  if (products.length > 0 && physical.length === 0) return;
-  const preorderDays = Math.max(0, ...physical.map((p) => (productKindOf(p) === 'PRE_ORDER' ? readPreorder(p.metadata)?.days || 0 : 0)));
-  const ubDays = shop?.deliveryDaysUB && shop.deliveryDaysUB > 0 ? shop.deliveryDaysUB : 0;
-  if (!ubDays && !preorderDays) return;
-  const days = preorderDays ? preorderDays + (ubDays || 2) : ubDays;
-  // Захиалгын маягт одоогоор зөвхөн Улаанбаатарын дүүрэгтэй — УБ-ын амлалтаар
+  // УБ / аймаг, захиалгаар ирэх хоногийг checkout-тэй ижил дүрмээр; зөвхөн дижитал бол хугацаагүй
+  const quote = await deliveryQuote({ district: order.delivery?.address?.district ?? null, subtotal: 0, products, shop });
+  const days = quote.days;
+  if (!days || days <= 0) return;
   // Улаанбаатарын цагаар (UTC+8) тухайн өдрийн 23:59
   const ub = new Date(Date.now() + 8 * 3600e3 + days * 864e5);
   ub.setUTCHours(23, 59, 59, 0);
