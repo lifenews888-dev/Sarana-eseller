@@ -47,6 +47,7 @@ export default function BecomeAffiliatePage() {
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [phone, setPhone] = useState('');
+  const [agree, setAgree] = useState(false);
   const [form, setForm] = useState({ storeName: '', legalName: '', registerNumber: '', bankName: '', accountNumber: '', accountHolder: '' });
 
   // ?next=/product/… — батлагдсаны дараа тэр бараа руу буцна
@@ -89,7 +90,7 @@ export default function BecomeAffiliatePage() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/affiliate/join', { method: 'POST', credentials: 'include', headers: authHeaders(true), body: JSON.stringify(form) });
+      const res = await fetch('/api/affiliate/join', { method: 'POST', credentials: 'include', headers: authHeaders(true), body: JSON.stringify({ ...form, agreeRules: agree }) });
       const b = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(b?.error || 'Илгээхэд алдаа гарлаа');
       await load();
@@ -119,7 +120,7 @@ export default function BecomeAffiliatePage() {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const phoneOk = Boolean(app?.phoneVerified || (app && !app.phoneVerifyEnabled));
   const storeOk = /^[a-z][a-z0-9-]{2,29}$/.test(form.storeName) && !form.storeName.endsWith('-');
-  const canSubmit = phoneOk && storeOk && form.legalName.trim() && form.registerNumber.trim() && form.bankName && form.accountNumber.trim() && form.accountHolder.trim();
+  const canSubmit = agree && phoneOk && storeOk && form.legalName.trim() && form.registerNumber.trim() && form.bankName && form.accountNumber.trim() && form.accountHolder.trim();
 
   return (
     <div className="min-h-screen bg-[var(--esl-bg-page)]">
@@ -235,6 +236,12 @@ export default function BecomeAffiliatePage() {
                 <p className="m-0 mt-1.5 text-[11px] text-[var(--esl-text-muted)]">Мэдээлэл зөвхөн таныг баталгаажуулах, шимтгэл шилжүүлэхэд ашиглагдана. Регистр бусдад харагдахгүй.</p>
               </div>
 
+              <label className="flex cursor-pointer items-start gap-2 text-sm text-[var(--esl-text-secondary)]">
+                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#16a34a]" />
+                <span>
+                  <Link href="/rules" target="_blank" className="font-semibold text-[#16a34a] no-underline">Шударга байдлын дүрэм</Link>-ийг уншсан. Өөрөөсөө худалдан авах, хуурамч мэдээлэл, спамаар шимтгэл гаргахгүй гэдгээ зөвшөөрч байна.
+                </span>
+              </label>
               {error && <p className="m-0 text-sm font-semibold text-red-500">{error}</p>}
               <button type="button" onClick={submit} disabled={!canSubmit || busy} className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-none text-sm font-bold text-white disabled:opacity-50" style={{ background: EARN }}>
                 {busy && <Loader2 size={15} className="animate-spin" />} Өргөдөл илгээх

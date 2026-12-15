@@ -13,6 +13,7 @@
 import type { Order, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { restoreOrderStock } from '@/lib/order-stock';
+import { confirmAffiliateCommission, voidAffiliateCommission } from '@/lib/affiliate-attribution';
 import { getOrCreateWallet } from '@/lib/wallet-escrow';
 import { notifyUser } from '@/lib/notify';
 
@@ -153,6 +154,8 @@ export async function releaseEscrow(orderId: string, reason: string): Promise<bo
   const held = heldNet(escrow.note, net);
 
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'RELEASED' } });
+  // Маргаангүй дууссан — борлуулагчийн шимтгэл одоо л баталгаажна
+  await confirmAffiliateCommission(orderId, { fromEscrowRelease: true }).catch(() => null);
   await getOrCreateWallet(escrow.sellerId);
   const wallet = await prisma.wallet.findUnique({ where: { userId: escrow.sellerId }, select: { pending: true } });
   await prisma.wallet.update({
@@ -206,6 +209,7 @@ export async function refundEscrow(orderId: string, reason: string): Promise<boo
 
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'REFUNDED', status: 'cancelled', refundedAt: new Date(), refundReason: reason } });
   await restoreOrderStock(orderId).catch((e) => console.error('[escrow] stock restore:', e));
+  await voidAffiliateCommission(orderId).catch(() => null);
 
   const sellerWallet = await prisma.wallet.findUnique({ where: { userId: escrow.sellerId }, select: { pending: true } });
   if (sellerWallet) {

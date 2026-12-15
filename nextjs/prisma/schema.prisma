@@ -3010,3 +3010,21 @@ model CustomerOwnership {
   @@index([sellerProfileId])
   @@map("customer_ownerships")
 }
+
+// Шударга байдлын дохио: шимтгэл хаагдсан, сэжигтэй үйлдэл — админ хянана
+model FraudFlag {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  kind            String    // self_dealing | owner_self_affiliate | duplicate_bank | ...
+  severity        String    @default("medium") // low | medium | high
+  orderId         String?   @db.ObjectId
+  sellerProfileId String?   @db.ObjectId
+  userId          String?   @db.ObjectId
+  detail          String
+  resolved        Boolean   @default(false)
+  resolvedAt      DateTime?
+  resolvedById    String?   @db.ObjectId
+  createdAt       DateTime  @default(now())
+
+  @@index([resolved, createdAt])
+  @@map("fraud_flags")
+}

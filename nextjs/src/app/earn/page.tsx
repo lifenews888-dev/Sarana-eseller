@@ -115,7 +115,8 @@ export default async function EarnPage() {
               <p className="mt-3 text-sm text-[var(--esl-text-secondary)]">Худалдан авагчийн төлөх үнэ нэмэгдэхгүй. Таны шимтгэл дэлгүүрийн орлогоос, дэлгүүрийн тохируулсан хувиар гарна.</p>
             )}
             <p className="m-0 mt-3 text-xs leading-relaxed text-[var(--esl-text-muted)]">
-              Хүргэлтийн төлбөрөөс шимтгэл тооцохгүй. Өөрийн холбоосоор өөрөө худалдаж авбал шимтгэл бодогдохгүй.
+              Хүргэлтийн төлбөрөөс шимтгэл тооцохгүй. Өөрийн холбоосоор өөрөө худалдаж авбал шимтгэл бодогдохгүй.{' '}
+              <Link href="/rules" className="font-semibold no-underline" style={{ color: EARN }}>Шударга байдлын дүрэм →</Link>
             </p>
           </div>
 
