@@ -44,7 +44,10 @@ const LISTING_KINDS: { key: ListingKind; label: string; Icon: React.ElementType 
   { key: 'auto_dealer', label: 'Авто худалдаа', Icon: Car },
 ];
 const PAY_BANKS = ['Хаан банк', 'Голомт банк', 'ХХБ', 'Төрийн банк', 'Хас банк', 'Капитрон банк', 'Ариг банк', 'Богд банк', 'М банк', 'Транс банк'];
-const DISTRICTS = ['СБД', 'ЧД', 'БЗД', 'ХУД', 'СХД', 'БГД', 'НД', 'Хан-Уул', 'Налайх', 'Багануур'];
+const DISTRICTS = ['СБД', 'ЧД', 'БЗД', 'ХУД', 'СХД', 'БГД', 'НД', 'Хан-Уул', 'Налайх', 'Багануур', 'Багахангай'];
+// Малчин, орон нутгийн үйлдвэрлэгчид — 21 аймаг
+const AIMAGS = ['Архангай', 'Баян-Өлгий', 'Баянхонгор', 'Булган', 'Говь-Алтай', 'Говьсүмбэр', 'Дархан-Уул', 'Дорноговь', 'Дорнод', 'Дундговь', 'Завхан',
+  'Орхон', 'Өвөрхангай', 'Өмнөговь', 'Сүхбаатар', 'Сэлэнгэ', 'Төв', 'Увс', 'Ховд', 'Хөвсгөл', 'Хэнтий'];
 
 const input = 'w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-page)] px-4 py-3 text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C] placeholder:text-[var(--esl-text-muted)]';
 const label = 'mb-1.5 block text-xs font-semibold text-[var(--esl-text-muted)]';
@@ -277,10 +280,15 @@ export default function BecomeSellerPage() {
                 <input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="9911 2233" className={input} />
               </div>
               <div>
-                <label className={label}>Дүүрэг</label>
+                <label className={label}>Дүүрэг / аймаг</label>
                 <select value={form.district} onChange={(e) => set('district', e.target.value)} className={`${input} cursor-pointer`}>
                   <option value="">Сонгох</option>
-                  {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  <optgroup label="Улаанбаатар">
+                    {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </optgroup>
+                  <optgroup label="Аймаг">
+                    {AIMAGS.map((a) => <option key={a} value={a}>{a} аймаг</option>)}
+                  </optgroup>
                 </select>
               </div>
             </div>

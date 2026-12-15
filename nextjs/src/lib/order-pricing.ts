@@ -3,6 +3,7 @@
 // Shared by /api/orders and /api/checkout/create-invoice.
 // ══════════════════════════════════════════════════════════════
 
+import { productKindOf } from '@/lib/product-kind';
 import { prisma } from '@/lib/prisma';
 import { getEffectiveUnitPrice } from '@/lib/utils';
 import { isSellableProduct, normalizePublicPricing } from '@/lib/product-visibility';
@@ -110,6 +111,10 @@ export async function priceOrder(input: {
     const product = byId.get(ids[idx]);
     if (!product || !isSellableProduct(product)) {
       throw new OrderPricingError('Зарим бараа худалдаанаас гарсан байна. Сагсаа шинэчилнэ үү.');
+    }
+    // Бэлэн бараа дууссан бол захиалах боломжгүй (захиалгаар / дижитал бараанд үлдэгдэл хамаарахгүй)
+    if (productKindOf(product) === 'STORE' && typeof product.stock === 'number' && product.stock <= 0) {
+      throw new OrderPricingError(`"${product.name}" дууссан байна`);
     }
     const quantity = itemQuantity(raw);
     if (typeof product.stock === 'number' && product.stock > 0 && quantity > product.stock) {

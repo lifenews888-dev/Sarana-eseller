@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, errorJson, json } from '@/lib/api-auth';
+import { markDelivered } from '@/lib/escrow';
 
 // GET /api/digital/[productId]/download — download a digital product
 export async function GET(
@@ -23,22 +24,17 @@ export async function GET(
       return errorJson('Дижитал бараа олдсонгүй', 404);
     }
 
-    // 2. Verify user has purchased this product (order with status delivered or confirmed)
-    const order = await prisma.order.findFirst({
-      where: {
-        userId: user.id,
-        status: { in: ['delivered', 'confirmed'] },
-      },
+    // 2. Төлбөр баталгаажсан аль ч захиалгад энэ бараа байгаа эсэх (өмнө нь зөвхөн нэг захиалгыг шалгадаг алдаатай байв)
+    const paid = await prisma.order.findMany({
+      where: { userId: user.id, status: { in: ['confirmed', 'preparing', 'ready', 'delivering', 'delivered'] } },
+      select: { id: true, status: true, items: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
     });
-
-    // Check if the order contains this productId in its items (items is Json[])
-    const items = (order?.items || []) as Record<string, unknown>[];
-    const hasPurchased = items.some((item) =>
-      item.productId === productId || item.product === productId || item.id === productId
-    );
-
-    if (!order || !hasPurchased) {
-      return errorJson('Та энэ бүтээгдэхүүнийг худалдаж аваагүй байна', 403);
+    const order = paid.find((o) => ((o.items || []) as Record<string, unknown>[]).some((item) =>
+      item.productId === productId || item.product === productId || item.id === productId));
+    if (!order) {
+      return errorJson('Та энэ бүтээгдэхүүнийг худалдаж аваагүй эсвэл төлбөр баталгаажаагүй байна', 403);
     }
 
     // 3. Find or create download record
@@ -77,6 +73,18 @@ export async function GET(
           downloadedAt: new Date(),
         },
       });
+    }
+
+    // Зөвхөн дижитал бараатай захиалга — татаж авснаар хүргэгдсэнд тооцно (72ц дараа дэлгүүрт шилжинэ)
+    if (order.status !== 'delivered') {
+      const ids = ((order.items || []) as Record<string, unknown>[])
+        .map((i) => (typeof i.productId === 'string' ? i.productId : typeof i.product === 'string' ? i.product : ''))
+        .filter(Boolean);
+      const nonDigital = await prisma.product.count({ where: { id: { in: ids }, NOT: { entityType: 'DIGITAL' } } }).catch(() => 1);
+      if (nonDigital === 0) {
+        const moved = await prisma.order.updateMany({ where: { id: order.id, status: { not: 'delivered' } }, data: { status: 'delivered' } });
+        if (moved.count > 0) await markDelivered(order.id).catch(() => null);
+      }
     }
 
     return json({
