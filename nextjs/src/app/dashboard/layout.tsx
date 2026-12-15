@@ -276,7 +276,6 @@ const AFFILIATE_SECTIONS: SidebarSection[] = [
     items: [
       { href: '/dashboard/affiliate/marketing', icon: '📢', label: 'Маркетинг' },
       { href: '/dashboard/chat', icon: '💬', label: 'Чат' },
-      { href: '/dashboard/affiliate/influencer-apply', icon: '⭐', label: 'Инфлюэнсер', isNew: true },
     ],
   },
 ];

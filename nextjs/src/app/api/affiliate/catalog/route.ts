@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth } from '@/lib/api-auth';
 import { getSafeImageList } from '@/lib/image-url';
 import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
+import { affiliateReadyShopIds } from '@/lib/shop-trust';
 
 // GET /api/affiliate/catalog — дэлгүүрүүдийн борлуулагчид НЭЭСЭН (комисс тохируулсан) бараа.
 // Өмнө нь бүх барааг харуулж, нээгээгүй бараанд холбоос үүсгэх гэхэд алдаа гардаг, комисс 10% гэж буруу харагддаг байв.
@@ -15,7 +16,11 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
-    const products = filterPublicLaunchProducts(rows);
+    // Дэлгүүр итгэлийн 5 шаардлага (нөөц, байршил, хүргэлт, escrow, регистр) хангаагүй бол «Борлуулж эхлэх» татгалзана —
+    // тиймээс жагсаалтад ч харуулахгүй (өмнө нь харагдаад дарахад алдаа өгдөг байв)
+    const listed = filterPublicLaunchProducts(rows);
+    const ready = await affiliateReadyShopIds(listed.map((p) => p.shopId));
+    const products = listed.filter((p) => p.shopId && ready.has(p.shopId));
     const shopIds = [...new Set(products.map((p) => p.shopId).filter((v): v is string => Boolean(v)))];
     const shops = shopIds.length
       ? await prisma.shop.findMany({ where: { id: { in: shopIds } }, select: { id: true, name: true, slug: true } })

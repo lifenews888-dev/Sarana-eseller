@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -207,6 +208,8 @@ export default function AffiliateDashboard() {
   const [studioProduct, setStudioProduct] = useState<Product | null>(null);
 
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
+  // Админаар батлагдаагүй борлуулагчийн холбоосоор шимтгэл бичигдэхгүй — холбоос түгээхийг санал болгохгүй
+  const [approved, setApproved] = useState<boolean | null>(null);
   const username = profileUsername || user?.username || 'affiliate';
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://eseller.mn';
   const refLink = `${baseUrl}/r/${username}`;
@@ -215,6 +218,8 @@ export default function AffiliateDashboard() {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
+      void fetch('/api/affiliate/join', { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: 'include' })
+        .then((r) => r.json()).then((b) => setApproved(b?.data?.status === 'approved')).catch(() => setApproved(null));
       const [prodRes, earningsRes] = await Promise.allSettled([
         // Зөвхөн дэлгүүрүүдийн борлуулагчид нээсэн, комисс тохируулсан бараа
         fetch('/api/affiliate/catalog', { headers: token ? { Authorization: `Bearer ${token}` } : {} }).then((r) => r.json()),
@@ -236,6 +241,14 @@ export default function AffiliateDashboard() {
       toast.show('Хуулагдлаа!', 'ok');
       if (id) { setCopiedId(id); setTimeout(() => setCopiedId(null), 2000); }
     } catch { toast.show('Хуулж чадсангүй', 'error'); }
+  };
+
+  const copyRef = (id: string) => {
+    if (approved === false) {
+      toast.show('Холбоос батлагдсаны дараа шимтгэл бичнэ — эхлээд өргөдлөө бөглөнө үү', 'error');
+      return;
+    }
+    copyToClipboard(refLink, id);
   };
 
   const createAffiliateLink = async (product: Product) => {
@@ -284,7 +297,7 @@ export default function AffiliateDashboard() {
             label: 'Линк хуулах',
             desc: 'Реферал',
             color: '#E8242C',
-            onClick: () => copyToClipboard(refLink, 'quick'),
+            onClick: () => copyRef('quick'),
           },
           {
             href: '#',
@@ -358,7 +371,16 @@ export default function AffiliateDashboard() {
               ══════════════════════════════════════ */}
           {tab === 'dashboard' && (
             <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.05 } } }} className="space-y-6">
-              {/* Referral Link */}
+              {/* Referral Link — батлагдаагүй бол өргөдөл рүү */}
+              {approved === false ? (
+                <motion.div variants={fadeUp} custom={0} className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
+                  <h3 className="m-0 text-sm font-bold text-[var(--esl-text-primary)]">Таны борлуулагчийн эрх баталгаажаагүй байна</h3>
+                  <p className="m-0 mt-1 text-xs text-[var(--esl-text-secondary)]">
+                    Утас, овог нэр, регистр, шимтгэл авах дансаа бөглөж админаар батлуулсны дараа таны холбоосоор орсон худалдан авалтаас шимтгэл бичигдэнэ. Одоо түгээсэн холбоосоор шимтгэл тооцогдохгүй.
+                  </p>
+                  <Link href="/become-affiliate" className="mt-3 inline-flex h-10 items-center rounded-xl bg-[#E8242C] px-4 text-sm font-bold text-white no-underline">Өргөдөл бөглөх</Link>
+                </motion.div>
+              ) : (
               <motion.div variants={fadeUp} custom={0} className="relative bg-gradient-to-br from-[#E8242C] to-[#C41E25] rounded-2xl p-6 overflow-hidden">
                 <div className="absolute top-[-40px] right-[-40px] w-40 h-40 rounded-full bg-white/[.06]" />
                 <div className="absolute bottom-[-30px] left-[40%] w-24 h-24 rounded-full bg-white/[.04]" />
@@ -386,6 +408,7 @@ export default function AffiliateDashboard() {
                   </div>
                 </div>
               </motion.div>
+              )}
 
               {/* Quick Actions */}
               <motion.div variants={fadeUp} custom={1} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -393,7 +416,7 @@ export default function AffiliateDashboard() {
                   <button
                     key={a.label}
                     onClick={() => {
-                      if (i === 0) copyToClipboard(refLink, 'quick');
+                      if (i === 0) copyRef('quick');
                       else if (i === 1) setTab('toolkit');
                       else if (i === 3) setTab('earnings');
                     }}
@@ -514,7 +537,9 @@ export default function AffiliateDashboard() {
               </div>
 
               {filteredProducts.length === 0 ? (
-                <EmptyState icon={ShoppingBag} title="Бүтээгдэхүүн олдсонгүй" description="Хайлтын үгээ өөрчилж үзнэ үү" />
+                products.length === 0
+                  ? <EmptyState icon={ShoppingBag} title="Одоогоор борлуулагчдад нээлттэй бараа алга" description="Дэлгүүр нөөц, байршил, хүргэлтийн хугацаа, дундын данс, регистрээ бүрэн баталгаажуулсны дараа бараа нь энд гарна." />
+                  : <EmptyState icon={ShoppingBag} title="Бүтээгдэхүүн олдсонгүй" description="Хайлтын үгээ өөрчилж үзнэ үү" />
               ) : (
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                   {filteredProducts.map((p) => (
@@ -644,9 +669,14 @@ export default function AffiliateDashboard() {
           {tab === 'wallet' && <AffiliatePayoutPanel />}
 
           {/* ══════════════ MARKETING TOOLKIT TAB ══════════════ */}
-          {tab === 'toolkit' && (
+          {tab === 'toolkit' && (approved === false ? (
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-[var(--esl-text-secondary)]">
+              Хуваалцах хэрэгсэл борлуулагчийн эрх батлагдсаны дараа нээгдэнэ — одоо түгээсэн холбоосоор шимтгэл тооцогдохгүй.{' '}
+              <Link href="/become-affiliate" className="font-bold text-[#E8242C] no-underline">Өргөдөл бөглөх</Link>
+            </div>
+          ) : (
             <SalesToolkit refLink={refLink} username={username} onCopy={copyToClipboard} copiedId={copiedId} />
-          )}
+          ))}
         </>
       )}
 
