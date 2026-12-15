@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller } from '@/lib/api-auth'
 import { prisma } from '@/lib/prisma'
+import { productKindOf, readPreorder } from '@/lib/product-kind'
+import { DROPSHIP_FROM } from '@/lib/dropship'
 
 async function getUsdRate(): Promise<number> {
   try {
@@ -45,7 +47,21 @@ export async function POST(req: NextRequest) {
 
       await prisma.product.update({
         where: { id: d.productId },
-        data: { price: newPrice, stock: d.supplierStock },
+        // Нөөцийг нийлүүлэгчээс хуулахгүй: dropship бараа "Захиалгаар" төрлийнх (хуучин импортыг хөрвүүлнэ)
+        data: {
+          price: newPrice,
+          ...(productKindOf(d.product) !== 'PRE_ORDER' || !readPreorder(d.product.metadata)
+            ? {
+                entityType: 'PRE_ORDER',
+                stock: null,
+                metadata: {
+                  ...((d.product.metadata && typeof d.product.metadata === 'object' ? d.product.metadata : {}) as Record<string, unknown>),
+                  preorder: { days: 30, from: DROPSHIP_FROM },
+                  dropship: true,
+                },
+              }
+            : {}),
+        },
       })
 
       await prisma.dropshipProduct.update({

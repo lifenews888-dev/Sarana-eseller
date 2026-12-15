@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireSeller } from '@/lib/api-auth'
+import { shippingDaysFrom } from '@/lib/dropship'
 
 async function searchAliExpress(keyword: string, page = 1) {
+  if (!process.env.RAPIDAPI_KEY) throw new Error('NOT_CONFIGURED')
   const res = await fetch(
     `https://aliexpress-datahub.p.rapidapi.com/item_search_3?q=${encodeURIComponent(keyword)}&page=${page}`,
     {
@@ -16,6 +19,7 @@ async function searchAliExpress(keyword: string, page = 1) {
 }
 
 async function searchCJDropshipping(keyword: string) {
+  if (!process.env.CJ_EMAIL || !process.env.CJ_PASSWORD) throw new Error('NOT_CONFIGURED')
   const authRes = await fetch(
     'https://developers.cjdropshipping.com/api2.0/v1/authentication/getAccessToken',
     {
@@ -49,23 +53,25 @@ type CjItem = { pid?: string; productName?: string; sellPrice?: string | number;
 type DropshipSearchItem = Record<string, unknown>
 
 export async function GET(req: NextRequest) {
+  // Төлбөртэй API — зөвхөн нэвтэрсэн дэлгүүр эзэн хайна
+  const auth = requireSeller(req)
+  if (auth instanceof NextResponse) return auth
+
   const { searchParams } = new URL(req.url)
-  const q = searchParams.get('q') || ''
+  const q = (searchParams.get('q') || '').trim().slice(0, 100)
   const source = searchParams.get('source') || 'aliexpress'
-  const page = parseInt(searchParams.get('page') || '1')
+  const page = Math.min(20, Math.max(1, parseInt(searchParams.get('page') || '1') || 1))
 
   if (!q) return NextResponse.json({ error: 'Хайлтын үг оруулна уу' }, { status: 400 })
+  if (source !== 'aliexpress' && source !== 'cj') {
+    return NextResponse.json({ error: 'Энэ нийлүүлэгч одоогоор холбогдоогүй' }, { status: 400 })
+  }
 
   try {
     let products: DropshipSearchItem[] = []
 
     if (source === 'aliexpress') {
       const data = await searchAliExpress(q, page)
-
-      // Debug
-      console.log('RAW keys:', Object.keys(data))
-      console.log('result keys:', Object.keys(data.result || {}))
-
       const items =
         data.result?.resultList ||
         data.result?.items ||
@@ -73,15 +79,10 @@ export async function GET(req: NextRequest) {
         data.items ||
         []
 
-      console.log('items count:', items.length)
-      if (items.length > 0) {
-        console.log('first item keys:', Object.keys(items[0]))
-        console.log('first item sample:', JSON.stringify(items[0]).slice(0, 400))
-      }
-
       products = (items as AliEntry[]).map((entry) => {
         const item = entry.item || entry
         const delivery = entry.delivery || {}
+        const shipping = delivery.deliveryDays || null
         return {
           supplierId: String(item.itemId || ''),
           supplierName: 'aliexpress',
@@ -93,19 +94,21 @@ export async function GET(req: NextRequest) {
           ),
           supplierCurrency: 'USD',
           images: item.image
-            ? [`https:${item.image}`]
+            ? [item.image.startsWith('http') ? item.image : `https:${item.image}`]
             : [],
           supplierUrl: item.itemUrl
-            ? `https:${item.itemUrl}`
+            ? (item.itemUrl.startsWith('http') ? item.itemUrl : `https:${item.itemUrl}`)
             : `https://www.aliexpress.com/item/${item.itemId}.html`,
-          supplierStock: item.quantity || 999,
+          // Нийлүүлэгч нөөцөө хэлээгүй бол таамаглахгүй
+          supplierStock: typeof item.quantity === 'number' ? item.quantity : null,
           rating: item.averageStarRate || item.averageStar || 0,
           orders: item.sales || item.totalOrders || 0,
-          shipping: delivery.deliveryDays || '15-30 хоног',
+          shipping: shipping || 'Хугацаа тодорхойгүй',
+          shippingDays: shippingDaysFrom(shipping),
         }
-      })
+      }).filter((p) => p.supplierId && p.name && p.supplierPrice > 0)
 
-    } else if (source === 'cj') {
+    } else {
       const data = await searchCJDropshipping(q)
       products = ((data.data?.list || []) as CjItem[]).map((item) => ({
         supplierId: item.pid,
@@ -115,27 +118,21 @@ export async function GET(req: NextRequest) {
         supplierCurrency: 'USD',
         images: item.productImage ? [item.productImage] : [],
         supplierUrl: `https://cjdropshipping.com/product/${item.pid}.html`,
-        supplierStock: item.inventory || 0,
-        shipping: item.logisticsTime || '7-15 хоног',
+        supplierStock: typeof item.inventory === 'number' ? item.inventory : null,
+        shipping: item.logisticsTime || 'Хугацаа тодорхойгүй',
+        shippingDays: shippingDaysFrom(item.logisticsTime),
       }))
     }
 
     return NextResponse.json({ products, source, query: q })
 
   } catch (err: unknown) {
-    console.error('Dropship search error:', (err instanceof Error ? err.message : String(err)))
-    // Fallback demo data
-    const demo = Array.from({ length: 8 }, (_, i) => ({
-      supplierId: `demo-${i + 1}`,
-      supplierName: source,
-      name: `${q} — Бараа ${i + 1}`,
-      supplierPrice: Math.round(Math.random() * 50 + 5),
-      supplierCurrency: 'USD',
-      images: [`https://picsum.photos/300/300?random=${i}`],
-      supplierUrl: `https://${source}.com/item/${i + 1}`,
-      supplierStock: Math.round(Math.random() * 500 + 10),
-      shipping: '15-30 хоног',
-    }))
-    return NextResponse.json({ products: demo, source, query: q, demo: true })
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('Dropship search error:', message)
+    // Хуурамч/жишээ бараа хэзээ ч буцаахгүй — бодит алдааг хэлнэ
+    if (message === 'NOT_CONFIGURED') {
+      return NextResponse.json({ error: `${source === 'cj' ? 'CJ Dropship' : 'AliExpress'}-ийн холболт тохируулаагүй байна`, products: [] }, { status: 503 })
+    }
+    return NextResponse.json({ error: 'Нийлүүлэгчийн хайлт түр ажиллахгүй байна. Дараа дахин оролдоно уу.', products: [] }, { status: 502 })
   }
 }

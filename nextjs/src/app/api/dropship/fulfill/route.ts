@@ -48,38 +48,50 @@ export async function POST(req: NextRequest) {
   const existing = await prisma.dropshipOrder.findUnique({ where: { orderId } });
   if (existing) return errorJson('Аль хэдийн нийлүүлэгчид илгээсэн');
 
-  // Parse delivery address
+  // Зөвхөн CJ-ийн бараа API-аар захиалагдана; бусад (AliExpress) нийлүүлэгчийн сайтаар гараар
+  const cjItems = dropshipItems.filter((d) => d.dropship.supplierName === 'cj');
+  const manual = dropshipItems
+    .filter((d) => d.dropship.supplierName !== 'cj')
+    .map((d) => ({ name: d.item.name, quantity: d.item.quantity || 1, supplierUrl: d.dropship.supplierUrl }));
+  if (cjItems.length === 0) {
+    return errorJson(`Энэ захиалгын барааг нийлүүлэгчийн сайтаас гараар захиална уу: ${manual.map((m) => `${m.name} ×${m.quantity} (${m.supplierUrl})`).join('; ')}`, 400);
+  }
+
   const delivery = order.delivery as { phone?: string; address?: { building?: string; district?: string; street?: string } } | null;
+  const buyer = await prisma.user.findUnique({ where: { id: order.userId }, select: { name: true } });
   const address = {
-    name: delivery?.address?.building || 'Customer',
+    name: buyer?.name || 'Customer',
     phone: delivery?.phone || '',
     country: 'MN',
     province: delivery?.address?.district || 'Ulaanbaatar',
-    city: 'Ulaanbaatar',
-    address: order.deliveryAddress || delivery?.address?.street || '',
+    city: delivery?.address?.district || 'Ulaanbaatar',
+    address: [delivery?.address?.street, delivery?.address?.building].filter(Boolean).join(', ') || order.deliveryAddress || '',
     zip: '14200',
   };
 
-  // Place order with supplier
   const result = await placeCJOrder({
-    supplierSku: dropshipItems[0].dropship.supplierSku || dropshipItems[0].dropship.supplierId,
-    quantity: dropshipItems[0].item.quantity || 1,
+    products: cjItems.map((d) => ({ vid: d.dropship.supplierSku || d.dropship.supplierId, quantity: d.item.quantity || 1 })),
     address,
     orderNumber: `ESL-${order.id.slice(-8)}`,
   });
 
-  // Record dropship order
+  // Амжилтгүй бол бүртгэхгүй — дахин оролдох боломжтой, хуурамч "илгээгдлээ" гэхгүй
+  if (!result.success) {
+    return errorJson(`Нийлүүлэгчид илгээж чадсангүй: ${result.error || 'алдаа'}`, 502);
+  }
+
   const dsOrder = await prisma.dropshipOrder.create({
     data: {
       orderId,
       supplierOrderId: result.orderId,
-      status: result.success ? 'ORDERED' : 'FAILED',
+      status: 'ORDERED',
       trackingNumber: result.trackingNumber,
     },
   });
 
   return json({
-    message: result.success ? 'Нийлүүлэгчид захиалга илгээгдлээ' : 'Нийлүүлэгчид илгээхэд алдаа',
+    message: 'Нийлүүлэгчид захиалга илгээгдлээ',
     dropshipOrder: dsOrder,
+    ...(manual.length ? { manual } : {}),
   });
 }
