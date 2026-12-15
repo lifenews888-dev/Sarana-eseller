@@ -1,20 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller } from '@/lib/api-auth'
 import { prisma } from '@/lib/prisma'
+import { getUsdRate } from '@/lib/fx'
+import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { productKindOf, readPreorder } from '@/lib/product-kind'
 import { DROPSHIP_FROM } from '@/lib/dropship'
-
-async function getUsdRate(): Promise<number> {
-  try {
-    const r = await fetch('https://open.er-api.com/v6/latest/USD', {
-      signal: AbortSignal.timeout(5000),
-    })
-    const d = await r.json()
-    return d.rates?.MNT || 3450
-  } catch {
-    return 3450
-  }
-}
 
 // POST — dropship барааны үнэ/нөөц sync хийх
 export async function POST(req: NextRequest) {
@@ -30,6 +20,7 @@ export async function POST(req: NextRequest) {
   })
 
   const usdRate = await getUsdRate()
+  if (!usdRate) return NextResponse.json({ error: 'Ханш авч чадсангүй — үнэ шинэчлэгдсэнгүй' }, { status: 502 })
   let synced = 0
   let errors = 0
 
@@ -40,10 +31,19 @@ export async function POST(req: NextRequest) {
         data: { syncStatus: 'syncing' },
       })
 
-      const costMnt = d.supplierCurrency === 'USD'
-        ? Math.round(d.supplierPrice * usdRate)
-        : Math.round(d.supplierPrice)
-      const newPrice = Math.round(costMnt * (1 + d.profitMargin / 100))
+      // Импортлох үеийн буух өртгийн тохиргоогоор шинэ ханшаар дахин тооцно; хуучин импорт — хуучин томьёогоор
+      const sd = (d.supplierData && typeof d.supplierData === 'object' ? d.supplierData : {}) as Record<string, unknown>
+      const saved = sd.landed && typeof sd.landed === 'object' ? sd.landed as Record<string, unknown> : null
+      let costMnt: number
+      let newPrice: number
+      if (saved && d.supplierCurrency === 'USD') {
+        const calc = landedCost(sanitizeLanded(saved, { supplierPrice: d.supplierPrice, usdRate }))
+        costMnt = calc.landed
+        newPrice = calc.sellPrice
+      } else {
+        costMnt = d.supplierCurrency === 'USD' ? Math.round(d.supplierPrice * usdRate) : Math.round(d.supplierPrice)
+        newPrice = Math.round(costMnt * (1 + d.profitMargin / 100))
+      }
 
       await prisma.product.update({
         where: { id: d.productId },
