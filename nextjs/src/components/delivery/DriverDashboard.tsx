@@ -10,6 +10,7 @@ import {
   DashboardPage, DashboardHeader, DashboardStatGrid, DashboardPanel, timeGreeting,
 } from '@/components/dashboard/DashboardShell';
 import { confirmDialog } from '@/lib/confirm-dialog';
+import WalletWithdrawPanel from '@/components/shared/WalletWithdrawPanel';
 
 /*
  * Жолоочийн самбар.
@@ -172,13 +173,12 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
         ]}
       />
 
-      {stats && (stats.balance != null) && (
-        <div className={cn('mb-4 rounded-xl border px-4 py-3 text-sm', (stats.balance ?? 0) < 0 ? 'border-amber-500/40 bg-amber-500/10' : 'border-[var(--esl-border)] bg-[var(--esl-bg-card)]')}>
-          <span className="font-bold text-[var(--esl-text-primary)]">Хэтэвч: {formatPrice(stats.balance ?? 0)}</span>
-          {(stats.pending ?? 0) > 0 && <span className="text-[var(--esl-text-muted)]"> · хүлээгдэж буй {formatPrice(stats.pending ?? 0)}</span>}
-          {(stats.balance ?? 0) < 0 && <span className="block text-xs text-amber-700">Хасах үлдэгдэл = дэлгүүрээс бэлнээр авсан хүргэлтийн платформын шимтгэл. QPay захиалгын хөлснөөс автоматаар суутгагдана.</span>}
-        </div>
-      )}
+      <div className="mb-4">
+        <WalletWithdrawPanel
+          title="Жолоочийн хэтэвч"
+          debtNote="Хасах үлдэгдэл = дэлгүүрээс бэлнээр авсан хүргэлтийн платформын шимтгэл. QPay захиалгын хөлснөөс автоматаар суутгагдана, эсвэл eseller-т шилжүүлээд админд мэдэгдэнэ. 30,000₮-өөс давбал шинэ захиалга авахгүй."
+        />
+      </div>
 
       <div className="mb-4 flex items-center gap-2">
         <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 sm:flex sm:flex-none">

@@ -6,6 +6,7 @@ import { Wallet, Clock, HandCoins, CheckCircle2, ArrowRight, Info } from 'lucide
 import { OrdersAPI, type Order } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import ShopPaymentSettings from '@/components/store/ShopPaymentSettings';
+import WalletWithdrawPanel from '@/components/shared/WalletWithdrawPanel';
 
 type Commission = {
   id: string;
@@ -143,6 +144,9 @@ export default function StoreMoneyPage() {
 
       {/* Худалдан авагч мөнгөө шилжүүлэх данс — шууд төлбөрт заавал хэрэгтэй */}
       <ShopPaymentSettings />
+
+      {/* QPay-ээр (дундын данс) төлөгдсөн захиалгын орлого энд орно — банк руу татна */}
+      <div className="mt-5"><WalletWithdrawPanel title="eseller хэтэвч (QPay дундын данснаас орсон орлого)" /></div>
     </div>
   );
 }

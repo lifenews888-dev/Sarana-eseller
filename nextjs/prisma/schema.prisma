@@ -127,6 +127,28 @@ model DriverProfile {
   @@map("driver_profiles")
 }
 
+// Хэтэвчнээс банк руу мөнгө татах хүсэлт — хүсэлт гаргахад үлдэгдлээс хасна (хадгална),
+// админ банкаар шилжүүлээд «Шилжүүлсэн», эсвэл «Татгалзах»-д мөнгө хэтэвчид буцна.
+model WithdrawalRequest {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String    @db.ObjectId
+  role          String?   // seller | delivery | affiliate | buyer
+  amount        Int
+  bankName      String
+  accountNumber String
+  accountHolder String
+  status        String    @default("pending") // pending | paid | rejected
+  note          String?
+  processedBy   String?   @db.ObjectId
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@map("withdrawal_requests")
+}
+
 model Product {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId
   userId        String?  @db.ObjectId

@@ -8,7 +8,7 @@ type Status = 'pending' | 'approved' | 'rejected' | 'suspended' | 'none';
 type Row = {
   id: string | null; userId: string; name: string; phone: string | null; phoneVerified: boolean; email: string | null;
   legalName?: string; registerNumber?: string; licenseNumber?: string | null; vehicle?: string; plateNumber?: string | null; area?: string | null;
-  status: Status; note?: string | null; submittedAt?: string; createdAt?: string; delivered?: number;
+  status: Status; note?: string | null; submittedAt?: string; createdAt?: string; delivered?: number; balance?: number; pending?: number;
 };
 
 const TABS: { key: Status; label: string }[] = [
@@ -33,6 +33,19 @@ export default function AdminDriversPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; action: 'reject' | 'suspend' } | null>(null);
   const [note, setNote] = useState('');
+  const [debtFor, setDebtFor] = useState<string | null>(null);
+  const [debtAmt, setDebtAmt] = useState('');
+
+  const payDebt = async (id: string) => {
+    const amount = Number(debtAmt);
+    if (!Number.isInteger(amount) || amount <= 0) { toast.show('Дүнгээ оруулна уу', 'error'); return; }
+    setBusy(id + 'debt');
+    const res = await fetch('/api/admin/drivers', { method: 'POST', headers: headers(), credentials: 'include', body: JSON.stringify({ id, action: 'debt_payment', amount }) }).catch(() => null);
+    const b = await res?.json().catch(() => null);
+    setBusy(null);
+    if (res?.ok) { toast.show(`Бүртгэлээ — үлдэгдэл ${Math.round(b?.data?.balance ?? 0).toLocaleString()}₮`, 'ok'); setDebtFor(null); setDebtAmt(''); load(); }
+    else toast.show(b?.error || 'Алдаа гарлаа', 'error');
+  };
 
   const load = useCallback(() => {
     fetch(`/api/admin/drivers?status=${tab}`, { headers: headers(), credentials: 'include' })
@@ -112,7 +125,25 @@ export default function AdminDriversPage() {
                       {r.vehicle}{r.plateNumber ? ` · ${r.plateNumber}` : ''}{r.licenseNumber ? ` · Үнэмлэх ${r.licenseNumber}` : ''}{r.area ? ` · ${r.area}` : ''}
                     </p>
                   )}
-                  {typeof r.delivered === 'number' && r.status !== 'pending' && <p className="m-0 mt-1 text-xs text-[var(--esl-text-muted)]">Хүргэсэн: {r.delivered}</p>}
+                  {typeof r.delivered === 'number' && r.status !== 'pending' && (
+                    <p className="m-0 mt-1 text-xs text-[var(--esl-text-muted)]">
+                      Хүргэсэн: {r.delivered} · Хэтэвч: <span className={(r.balance ?? 0) < 0 ? 'font-bold text-red-600' : ''}>{(r.balance ?? 0).toLocaleString()}₮</span>
+                      {(r.pending ?? 0) > 0 && ` · хүлээгдэж буй ${(r.pending ?? 0).toLocaleString()}₮`}
+                      {(r.balance ?? 0) < 0 && r.id && (
+                        <button type="button" onClick={() => { setDebtFor(debtFor === r.id ? null : r.id); setDebtAmt(String(-(r.balance ?? 0))); }}
+                          className="ml-2 cursor-pointer rounded border-none bg-red-500/15 px-1.5 py-0.5 text-[11px] font-bold text-red-600">Өр барагдуулсныг бүртгэх</button>
+                      )}
+                    </p>
+                  )}
+                  {debtFor === r.id && r.id && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <input value={debtAmt} onChange={(e) => setDebtAmt(e.target.value.replace(/\D/g, ''))} inputMode="numeric"
+                        className="w-28 rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-2 py-1.5 text-sm text-[var(--esl-text-primary)] outline-none" />
+                      <span className="text-[var(--esl-text-muted)]">₮ — жолооч eseller-ийн данс руу шилжүүлснийг шалгасны дараа</span>
+                      <button type="button" disabled={busy !== null} onClick={() => payDebt(r.id!)}
+                        className="cursor-pointer rounded-lg border-none bg-[#16a34a] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">Бүртгэх</button>
+                    </div>
+                  )}
                   {r.note && <p className="m-0 mt-1 text-xs text-red-500">Шалтгаан: {r.note}</p>}
                   <p className="m-0 mt-1 text-xs text-[var(--esl-text-muted)]">
                     {r.submittedAt ? `Илгээсэн ${new Date(r.submittedAt).toLocaleString('mn-MN')}` : r.createdAt ? `Бүртгэсэн ${new Date(r.createdAt).toLocaleDateString('mn-MN')}` : ''}

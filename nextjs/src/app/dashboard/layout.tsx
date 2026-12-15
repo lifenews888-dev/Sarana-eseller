@@ -230,6 +230,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
   {
     title: 'Мөнгө',
     items: [
+      { href: '/dashboard/admin/withdrawals', icon: '💸', label: 'Мөнгө татах хүсэлт' },
       { href: '/dashboard/admin/commission', icon: '💰', label: 'Шимтгэл' },
       { href: '/dashboard/admin/revenue', icon: '💵', label: 'Орлого' },
       { href: '/dashboard/admin/vat-monitor', icon: '🧾', label: 'НӨАТ хяналт' },
