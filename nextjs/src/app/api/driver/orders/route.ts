@@ -110,6 +110,8 @@ export async function GET(req: NextRequest) {
       buyer: buyerMap.get(o.userId) || null,
       shop: o.shopId ? shopMapMine.get(o.shopId) || null : null,
       pay: pay(o),
+      // Хүргэхдээ худалдан авагчийн 4 тэмдэгт код шаардана (код нь жолоочид харагдахгүй)
+      needsCode: Boolean(o.trackingCode),
     })),
   });
 }

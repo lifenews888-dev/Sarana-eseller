@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, json } from '@/lib/api-auth';
+import { deliveryCodeOf } from '@/lib/delivery-code';
 
 // GET /api/buyer/orders — list orders for current buyer
 export async function GET(req: NextRequest) {
@@ -25,5 +26,8 @@ export async function GET(req: NextRequest) {
     confirmedByBuyer: !!o.confirmedByBuyer,
     paymentMethod: o.paymentMethod,
     buyerPaidAt: o.buyerPaidAt,
+    // Хүргэгдээгүй захиалгад: жолоочид хэлэх код (зөвхөн худалдан авагчид)
+    deliveryCode: o.status !== 'delivered' && o.status !== 'cancelled' ? deliveryCodeOf(o.trackingCode) : null,
+    hasDriver: Boolean(o.driverId),
   })));
 }

@@ -218,6 +218,9 @@ export interface OrderItem {
 }
 
 export interface Order {
+  deliveryFee?: number | null;
+  driverFee?: number | null;
+  driverPayVia?: string | null;
   _id: string;
   orderNumber?: string;
   user?: { name: string };

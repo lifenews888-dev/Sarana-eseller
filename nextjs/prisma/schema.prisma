@@ -333,6 +333,9 @@ model Order {
   driverFee         Int?     // хүргэлтийн төлбөр (бүтэн)
   driverCommission  Int?     // платформын шимтгэл
   driverPayVia      String?  // escrow (дундын данснаас автоматаар) | shop_cash (дэлгүүр хүлээлгэж өгөхдөө)
+  // Хүргэлтийн баталгаажуулалт: жолооч худалдан авагчийн кодыг (trackingCode-ийн сүүлийн 4) оруулж байж «хүргэсэн» болно
+  deliveryCodeFails       Int?
+  deliveryCodeLockedUntil DateTime?
   trackingCode      String?  @unique
   estimatedDelivery DateTime?
   trackingEvents    Json[]   // [{status, description, lat?, lng?, createdAt}]

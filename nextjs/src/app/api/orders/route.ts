@@ -42,6 +42,10 @@ function mapOrder(order: {
     paymentMethod: orderAny.paymentMethod || null,
     buyerPaidAt: orderAny.buyerPaidAt || null,
     paymentConfirmedAt: orderAny.paymentConfirmedAt || null,
+    // Платформын жолооч хүргэсэн бол хүргэлтийн төлбөр жолоочид очно
+    deliveryFee: orderAny.deliveryFee ?? null,
+    driverFee: orderAny.driverFee ?? null,
+    driverPayVia: orderAny.driverPayVia ?? null,
     createdAt: orderAny.createdAt,
   };
 }

@@ -33,6 +33,8 @@ interface Order {
   confirmedByBuyer?: boolean;
   paymentMethod?: string | null;
   buyerPaidAt?: string | null;
+  deliveryCode?: string | null;
+  hasDriver?: boolean;
 }
 
 const ESCROW_LABEL: Record<string, string> = {
@@ -177,6 +179,12 @@ export default function BuyerOrdersPage() {
                         {o.createdAt ? new Date(o.createdAt).toLocaleDateString('mn-MN') : '—'}
                       </span>
                     </div>
+                    {o.deliveryCode && (
+                      <p className="mt-1 text-xs font-semibold text-[var(--esl-text-primary)]">
+                        Хүргэлтийн код: <span className="rounded-md bg-[var(--esl-brand-bg,#E8242C15)] px-1.5 py-0.5 font-mono text-sm font-black tracking-widest text-[#E8242C]">{o.deliveryCode}</span>
+                        <span className="ml-1 font-normal text-[var(--esl-text-muted)]">{o.hasDriver ? '— барааг хүлээн авахдаа жолоочид хэлнэ' : '— хүргэлт ирэхэд жолоочид хэлнэ'}</span>
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-[var(--esl-text-muted)]">
                       {(o.items || []).length} бараа ·{' '}
                       <span className="font-bold text-[var(--esl-text-primary)]">
