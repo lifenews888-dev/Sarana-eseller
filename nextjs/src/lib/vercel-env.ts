@@ -70,3 +70,20 @@ export async function vercelProjectOk(): Promise<boolean> {
   if (!c) return false;
   return (await call(`/v9/projects/${c.project}`)).ok;
 }
+
+/** Env хувьсагчийн мета (утгагүй): хэзээ, ямар интеграцаар үүссэн */
+export async function envMeta(key: string): Promise<{ createdAt?: number; updatedAt?: number; configurationId?: string | null; type?: string; target?: string[] }[] | null> {
+  const c = cfg();
+  if (!c) return null;
+  const list = await call(`/v9/projects/${c.project}/env`);
+  const envs = (list.body.envs as { key: string; createdAt?: number; updatedAt?: number; configurationId?: string | null; type?: string; target?: string[] }[] | undefined) || [];
+  return envs.filter((e) => e.key === key).map((e) => ({ createdAt: e.createdAt, updatedAt: e.updatedAt, configurationId: e.configurationId ?? null, type: e.type, target: e.target }));
+}
+
+/** Интеграцийн мэдээлэл (нэр, хаанаас суусан) */
+export async function integrationConfig(id: string): Promise<Record<string, unknown> | null> {
+  const r = await call(`/v1/integrations/configuration/${id}`);
+  if (!r.ok) return null;
+  const b = r.body;
+  return { slug: b.slug, integrationId: b.integrationId, source: b.source, createdAt: b.createdAt, projects: b.projects };
+}
