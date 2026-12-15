@@ -15,7 +15,7 @@ import { useShopSite } from '@/components/storefront/ShopSiteContext';
 const ROLES = [
   { value: 'seller', icon: Store, label: 'Дэлгүүр эзэн', desc: 'Бараагаа байршуулж зарлуул', badge: '70–85%', color: 'border-green-500/20' },
   { value: 'affiliate', icon: Megaphone, label: 'Борлуулагч', desc: 'Линкээр зарж комисс ол', badge: '10–20%', color: 'border-amber-500/20' },
-  { value: 'buyer', icon: ShoppingBag, label: 'Худалдан авагч', desc: 'Бараа худалдаж авах', badge: 'Үнэгүй', color: 'border-blue-500/20' },
+  { value: 'buyer', icon: ShoppingBag, label: 'Худалдан авагч', desc: 'Бараа худалдаж авах', badge: 'Нэмэлт төлбөргүй', color: 'border-blue-500/20' },
   { value: 'delivery', icon: Truck, label: 'Жолооч', desc: 'Захиалга хүргэж орлого ол', badge: 'Хүргэлт бүрт', color: 'border-cyan-500/20' },
 ];
 

@@ -199,7 +199,7 @@ export default function BecomeSellerPage() {
             <EsellerLogo size={22} />
             <span className="text-base font-black text-[var(--esl-text-primary)]">eseller<span className="text-[#E8242C]">.mn</span></span>
           </Link>
-          <span className="text-xs text-[var(--esl-text-muted)]">Үнэгүй · 2 минут</span>
+          <span className="text-xs text-[var(--esl-text-muted)]">2 минут</span>
         </div>
       </nav>
 
