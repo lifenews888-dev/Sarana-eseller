@@ -128,7 +128,7 @@ export default function DropshipPage() {
     try {
       const r = await fetch('/api/dropship/sync', { method: 'POST', headers: authHeaders() })
       const d = await r.json()
-      setMsg(r.ok ? `${d.synced} барааны үнэ шинэчлэгдлээ — $1 = ${d.usdRate?.toLocaleString()}₮` : (d.error || 'Шинэчилж чадсангүй'))
+      setMsg(r.ok ? `${d.synced} барааны үнэ шинэчлэгдлээ${d.liveSupplierPrices ? ' (AliExpress-ийн одоогийн үнээр)' : ''} — $1 = ${d.usdRate?.toLocaleString()}₮${d.paused ? ` · ${d.paused} бараа нийлүүлэгч дээр дууссан тул түр нуугдлаа` : ''}` : (d.error || 'Шинэчилж чадсангүй'))
     } catch {
       setMsg('Sync алдаа')
     }

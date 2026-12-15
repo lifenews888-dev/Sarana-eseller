@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, CircleAlert, CircleDashed, Loader2, Lock, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
 import ShopImportsPanel from '@/components/admin/ShopImportsPanel';
+import AliExpressConnect from '@/components/admin/AliExpressConnect';
 
 type Field = { key: string; label: string; secret: boolean; optional?: boolean; hint?: string };
 type Item = {
@@ -37,6 +38,17 @@ export default function AdminIntegrationsPage() {
       .catch(() => setErr('Сүлжээний алдаа'));
   }, []);
   useEffect(() => { load(); }, [load]);
+  // AliExpress-ийн зөвшөөрлөөс буцаж ирэхэд үр дүнг харуулна
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const r = q.get('aliexpress');
+    if (!r) return;
+    if (r === 'connected') toast.show('AliExpress бүртгэл амжилттай холбогдлоо', 'ok');
+    else toast.show(`AliExpress холбогдсонгүй: ${q.get('reason') || 'алдаа'}`, 'error');
+    window.history.replaceState(null, '', window.location.pathname);
+    const t = window.setTimeout(() => setOpen('aliexpress'), 0);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   const post = async (body: Record<string, unknown>, key: string) => {
     setBusy(key);
@@ -150,6 +162,7 @@ export default function AdminIntegrationsPage() {
                         </label>
                       );
                     })}
+                    {it.id === 'aliexpress' && <AliExpressConnect onChange={load} />}
                     <div className="flex flex-wrap items-center gap-2">
                       {!it.locked && (
                         <button type="button" onClick={() => save(it)} disabled={!canEdit || busy === `save-${it.id}`}

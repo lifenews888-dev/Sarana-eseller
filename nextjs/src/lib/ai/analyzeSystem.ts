@@ -70,7 +70,7 @@ export async function collectSystemSnapshot(): Promise<SystemSnapshot> {
     prisma.order.findMany({ take: 10, orderBy: { createdAt: 'desc' }, select: { status: true, createdAt: true } }),
     prisma.product.aggregate({ _count: true, _avg: { rating: true } }),
     prisma.review.count(),
-    prisma.platformConfig.findMany(),
+    prisma.platformConfig.findMany({ where: { key: { not: 'aliexpress_ds_auth' } } }), // шифрлэгдсэн токеныг AI-д дамжуулахгүй
     prisma.conversation.count().catch(() => 0),
     prisma.affiliateLink.count().catch(() => 0),
     prisma.booking.count().catch(() => 0),

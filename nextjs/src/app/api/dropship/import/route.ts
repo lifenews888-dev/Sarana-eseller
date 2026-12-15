@@ -7,6 +7,7 @@ import { getUsdRate } from '@/lib/fx'
 import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { getCargoConfig } from '@/lib/cargo'
 import { brandRiskReason, cleanDropshipTitle, shippingDaysFrom, DROPSHIP_FROM } from '@/lib/dropship'
+import { aeConfigured, aeProduct, aeSession, type AeProduct } from '@/lib/aliexpress-ds'
 
 export async function POST(req: NextRequest) {
   const auth = requireSeller(req)
@@ -40,9 +41,25 @@ export async function POST(req: NextRequest) {
   const brandIssue = brandRiskReason(productName)
   if (brandIssue) return NextResponse.json({ error: brandIssue }, { status: 400 })
 
-  const numericSupplierPrice = Number(supplierPrice)
+  // Албан ёсны AliExpress холбогдсон бол үнэ, нөөц, хүргэх хоногийг хөтчөөс биш AliExpress-ээс шууд авна
+  let official: AeProduct | null = null
+  if (supplierName === 'aliexpress' && aeConfigured() && await aeSession()) {
+    try {
+      official = await aeProduct(String(supplierId))
+    } catch (e) {
+      return NextResponse.json({ error: `AliExpress-ээс барааны мэдээлэл авч чадсангүй: ${e instanceof Error ? e.message : 'алдаа'}` }, { status: 502 })
+    }
+    if (!official.available) {
+      return NextResponse.json({ error: 'Энэ бараа AliExpress дээр одоогоор зарагдахгүй байна (дууссан эсвэл зогссон)' }, { status: 400 })
+    }
+    if (official.currency !== 'USD') {
+      return NextResponse.json({ error: 'AliExpress USD-ээр үнэ өгсөнгүй — дахин оролдоно уу' }, { status: 502 })
+    }
+  }
+
+  const numericSupplierPrice = official ? official.minPrice : Number(supplierPrice)
   const numericProfitMargin = Number(profitMargin)
-  const cleanImages = sanitizeImageUrls(images)
+  const cleanImages = sanitizeImageUrls(official && official.images.length ? official.images : images)
 
   if (!Number.isFinite(numericSupplierPrice) || numericSupplierPrice <= 0) {
     return NextResponse.json({ error: 'Invalid supplier price' }, { status: 400 })
@@ -98,7 +115,8 @@ export async function POST(req: NextRequest) {
   // Гадаадаас захиалж ирүүлэх бараа — "Захиалгаар" төрөл, бодит ирэх хоногтой (хүргэлтийн амлалт үүгээр тооцогдоно)
   // Нийлүүлэгчээс Хятадын агуулах хүртэл + карго (Хятад → УБ)
   const transit = (await getCargoConfig().catch(() => null))?.transitDays ?? 7
-  const days = Math.min(180, Math.max(1, (Number(shippingDays) || shippingDaysFrom(shipping)) + transit))
+  const supplierDays = official?.deliveryDays || Number(shippingDays) || shippingDaysFrom(shipping)
+  const days = Math.min(180, Math.max(1, supplierDays + transit))
   const product = await prisma.product.create({
     data: {
       name: productName,
@@ -122,15 +140,15 @@ export async function POST(req: NextRequest) {
       productId: product.id,
       supplierName,
       supplierId,
-      supplierUrl: supplierUrl || '',
+      supplierUrl: official?.url || supplierUrl || '',
       supplierPrice: numericSupplierPrice,
       supplierCurrency: supplierCurrency || 'USD',
-      supplierStock: typeof supplierStock === 'number' ? supplierStock : 0,
+      supplierStock: official ? (official.stock ?? 0) : typeof supplierStock === 'number' ? supplierStock : 0,
       profitMargin: margin,
       syncStatus: 'success',
       lastSyncAt: new Date(),
       supplierShipping: params.supplierShippingUsd,
-      supplierData: { costMnt, usdRate, landed: { ...params, supplierPrice: undefined, usdRate: undefined }, breakdown: calc, importedAt: new Date().toISOString() },
+      supplierData: { costMnt, usdRate, source: official ? 'aliexpress-official' : 'client', landed: { ...params, supplierPrice: undefined, usdRate: undefined }, breakdown: calc, importedAt: new Date().toISOString() },
     },
   })
 
