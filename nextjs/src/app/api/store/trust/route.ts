@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const [checklist, reliability, openProducts] = await Promise.all([
     inStockCounts([shop.id]).then((m) => shopTrustChecklist(shop, m.get(shop.id) || 0)),
     shopReliability(shop.id),
-    prisma.product.count({ where: { shopId: shop.id, allowAffiliate: true, affiliateCommission: { gt: 0 } } }).catch(() => 0),
+    prisma.product.count({ where: { shopId: shop.id, isActive: true, allowAffiliate: true, affiliateCommission: { gt: 0 } } }).catch(() => 0),
   ]);
   return json({
     ...checklist,

@@ -15,6 +15,9 @@ interface ShopRow {
   logo?: string;
   phone?: string;
   district?: string;
+  address?: string | null;
+  locationStatus?: string | null;
+  locationNote?: string | null;
   isBlocked: boolean;
   blockReason: string | null;
   createdAt: string;
@@ -37,6 +40,13 @@ export default function AdminShopsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  // ?location=pending — «Хийх ажил»-аас ирэхэд байршил хүлээгдэж буй дэлгүүрүүдийг шүүнэ
+  const [locFilter, setLocFilter] = useState<'' | 'pending'>('');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('location') !== 'pending') return;
+    const t = window.setTimeout(() => setLocFilter('pending'), 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState({ total: 0, verified: 0, pending: 0, noCoords: 0 });
@@ -49,6 +59,7 @@ export default function AdminShopsPage() {
       const token = localStorage.getItem('token');
       const params = new URLSearchParams({ page: String(page), limit: '20' });
       if (search) params.set('search', search);
+      if (locFilter) params.set('status', locFilter);
       const res = await fetch(`/api/admin/shops?${params}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -73,7 +84,7 @@ export default function AdminShopsPage() {
     }
   };
 
-  useEffect(() => { fetchShops(); }, [page]);
+  useEffect(() => { fetchShops(); }, [page, locFilter]);
 
   // Debounce search
   useEffect(() => {
@@ -98,6 +109,22 @@ export default function AdminShopsPage() {
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ commissionRate: rate ? parseFloat(rate) : null }),
     });
+    fetchShops();
+  };
+
+  const setLocation = async (shop: ShopRow, status: 'verified' | 'rejected') => {
+    let note: string | null = null;
+    if (status === 'rejected') {
+      note = window.prompt(`«${shop.name}» байршлыг татгалзах шалтгаан (дэлгүүр эзэнд харагдана):`) || '';
+      if (!note.trim()) return;
+    } else if (!await confirmDialog(`«${shop.name}» — ${[shop.district, shop.address].filter(Boolean).join(', ') || 'хаяггүй'}. Байршлыг баталгаажуулах уу?`)) return;
+    const token = localStorage.getItem('token');
+    const res = await fetch(`/api/admin/shops/${shop.id}/location`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ locationStatus: status, ...(note ? { locationNote: note } : {}) }),
+    }).catch(() => null);
+    if (!res?.ok) setError((await res?.json().catch(() => null))?.error || 'Байршил шинэчилж чадсангүй');
     fetchShops();
   };
 
@@ -177,6 +204,16 @@ export default function AdminShopsPage() {
           ))}
         </div>
 
+        {/* Байршлын шүүлт */}
+        <div className="flex flex-wrap gap-2">
+          {([['', 'Бүх дэлгүүр'], ['pending', `Байршил хүлээгдэж буй (${stats.pending})`]] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => { setPage(1); setLocFilter(k); }}
+              className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold ${locFilter === k ? 'border-transparent bg-[var(--esl-accent)] text-white' : 'border-dash-border bg-transparent text-white/60'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Search */}
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
@@ -216,6 +253,7 @@ export default function AdminShopsPage() {
                           <div>
                             <div className="text-white font-bold text-sm">{shop.name}</div>
                             <div className="text-[10px] text-white/30 flex items-center gap-1">{shop.slug} {shop.district && <span>· {shop.district}</span>}</div>
+                            {shop.address && <div className="text-[10px] text-white/40">{shop.address}</div>}
                           </div>
                         </div>
                       </td>
@@ -263,6 +301,19 @@ export default function AdminShopsPage() {
                             <Shield size={10} /> Идэвхтэй
                           </span>
                         )}
+                        <div className="mt-1.5 flex items-center gap-1">
+                          <span className={`text-[10px] font-bold ${shop.locationStatus === 'verified' ? 'text-emerald-400' : shop.locationStatus === 'rejected' ? 'text-red-400' : 'text-amber-400'}`}>
+                            <MapPin size={10} className="inline" /> {shop.locationStatus === 'verified' ? 'Байршил ✓' : shop.locationStatus === 'rejected' ? 'Татгалзсан' : 'Байршил хүлээгдэж буй'}
+                          </span>
+                          {shop.locationStatus !== 'verified' && (
+                            <button type="button" onClick={() => setLocation(shop, 'verified')} title="Байршил баталгаажуулах"
+                              className="rounded border-none bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400 cursor-pointer">Батлах</button>
+                          )}
+                          {shop.locationStatus === 'pending' && (
+                            <button type="button" onClick={() => setLocation(shop, 'rejected')} title="Байршил татгалзах"
+                              className="rounded border-none bg-red-500/15 px-1.5 py-0.5 text-[10px] font-bold text-red-400 cursor-pointer">Татгалзах</button>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-[11px] text-white/30">
                         {new Date(shop.createdAt).toLocaleDateString('mn-MN')}
