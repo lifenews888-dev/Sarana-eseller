@@ -9,6 +9,7 @@ import { Package, Check, Clock, Truck, ChefHat, ShoppingBag, X, RefreshCw } from
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
 import DeliveryPromise from '@/components/checkout/DeliveryPromise';
 import DigitalDownloads from '@/components/checkout/DigitalDownloads';
+import CargoTimeline, { type OrderCargo } from '@/components/checkout/CargoTimeline';
 
 const STEPS = [
   { key: 'pending', label: 'Захиалга өгсөн', icon: ShoppingBag },
@@ -29,6 +30,7 @@ interface OrderData {
   paymentMethod?: string | null;
   items?: { name?: string; price?: number; quantity?: number; image?: string; productId?: string; product?: string }[];
   digitalProductIds?: string[];
+  cargo?: OrderCargo | null;
   createdAt: string;
   deliveryDueAt?: string | null;
   deliveredAt?: string | null;
@@ -90,6 +92,8 @@ export default function OrderTrackingPage() {
 
             {/* Дэлгүүрийн амласан хүргэлтийн хугацаа — хэтэрвэл худалдан авагч цуцалж мөнгөө буцааж авна */}
             <DigitalDownloads status={order.status} items={order.items || []} digitalIds={order.digitalProductIds || []} isBuyer={order.isBuyer} onChanged={fetchOrder} />
+
+            <CargoTimeline cargo={order.cargo} />
 
             <DeliveryPromise order={order} onChanged={fetchOrder} />
 

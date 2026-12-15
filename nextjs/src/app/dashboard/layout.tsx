@@ -53,6 +53,7 @@ const PRODUCT_MANAGEMENT: SidebarSection = {
     { href: '/dashboard/store/inventory', icon: '📊', label: 'Нөөц' },
     { href: '/dashboard/store/products/bulk', icon: '📄', label: 'CSV-ээр оруулах' },
     { href: '/dashboard/store/dropship', icon: '🚚', label: 'Dropshipping' },
+    { href: '/dashboard/store/cargo', icon: '📦', label: 'Карго', isNew: true },
   ],
 };
 
@@ -206,6 +207,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
       { href: '/dashboard/admin/sellers', icon: '🏷️', label: 'Борлуулагчид', isNew: true },
       { href: '/dashboard/admin/affiliates', icon: '🪪', label: 'Борлуулагчийн өргөдөл', isNew: true },
       { href: '/dashboard/admin/fraud', icon: '🚨', label: 'Шударга байдал', isNew: true },
+      { href: '/dashboard/admin/cargo', icon: '📦', label: 'Карго нэгтгэл', isNew: true },
       { href: '/dashboard/admin/shops', icon: '🏪', label: 'Дэлгүүрүүд' },
       { href: '/dashboard/admin/listing-reports', icon: '🚩', label: 'Зарын гомдол', isNew: true },
       { href: '/dashboard/admin/herders', icon: '🐑', label: 'Малчид', isNew: true },

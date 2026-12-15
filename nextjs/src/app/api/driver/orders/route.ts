@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDriver, json } from '@/lib/api-auth';
+import { getCargoConfig } from '@/lib/cargo';
 
 // GET /api/driver/orders?type=available|mine|history
 export async function GET(req: NextRequest) {
@@ -33,6 +34,10 @@ export async function GET(req: NextRequest) {
     ]);
     const buyerMap = new Map(buyers.map((b) => [b.id, b]));
     const shopMap = new Map(shops.map((s) => [s.id, s]));
+    // Карго-гоор ирсэн захиалгыг дэлгүүрээс биш eseller-ийн УБ агуулахаас авна
+    const cargoOrderIds = new Set((await prisma.cargoParcel.findMany({ where: { orderId: { in: orders.map((o) => o.id) }, status: 'OUT_FOR_DELIVERY' }, select: { orderId: true } })).map((p) => p.orderId));
+    const cfg = cargoOrderIds.size ? await getCargoConfig() : null;
+    const warehouse = cfg ? { id: 'cargo-warehouse', name: 'eseller карго агуулах', address: cfg.ubWarehouseAddress, phone: cfg.ubWarehousePhone } : null;
 
     return json({
       orders: orders.map((o) => ({
@@ -44,7 +49,8 @@ export async function GET(req: NextRequest) {
         delivery: o.delivery,
         createdAt: o.createdAt,
         buyer: buyerMap.get(o.userId) || null,
-        shop: o.shopId ? shopMap.get(o.shopId) || null : null,
+        shop: cargoOrderIds.has(o.id) ? warehouse : o.shopId ? shopMap.get(o.shopId) || null : null,
+        pickupFromWarehouse: cargoOrderIds.has(o.id),
       })),
     });
   }

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { json, requireAdmin } from '@/lib/api-auth';
+import { json, requireAdminDB } from '@/lib/api-auth';
 import { productKindOf, readPreorder } from '@/lib/product-kind';
 import { DROPSHIP_FROM } from '@/lib/dropship';
 
 // POST /api/admin/dropship/convert — хуучин импортолсон dropship барааг "Захиалгаар" (30 хоног) болгож,
 // нийлүүлэгчээс хуулсан / таамагласан нөөцийг арилгана. Давтан ажиллуулахад аюулгүй.
 export async function POST(req: NextRequest) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdminDB(req);
   if (auth instanceof NextResponse) return auth;
 
   const rows = await prisma.dropshipProduct.findMany({ include: { product: true } });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, json, errorJson, getShopForUser } from '@/lib/api-auth';
 import { placeCJOrder } from '@/lib/aliexpress';
+import { ensureCargoParcel, getCargoConfig, markOrdered } from '@/lib/cargo';
 
 // POST /api/dropship/fulfill — fulfill a dropship order
 type OrderLineItem = { productId?: string; id?: string; name?: string; price?: number; quantity?: number };
@@ -57,16 +58,20 @@ export async function POST(req: NextRequest) {
     return errorJson(`Энэ захиалгын барааг нийлүүлэгчийн сайтаас гараар захиална уу: ${manual.map((m) => `${m.name} ×${m.quantity} (${m.supplierUrl})`).join('; ')}`, 400);
   }
 
-  const delivery = order.delivery as { phone?: string; address?: { building?: string; district?: string; street?: string } } | null;
-  const buyer = await prisma.user.findUnique({ where: { id: order.userId }, select: { name: true } });
+  // Карго нэгтгэл: нийлүүлэгч худалдан авагч руу биш, Хятад дахь хүлээн авах цэг рүү илгээнэ
+  const cfg = await getCargoConfig();
+  if (!cfg.chinaAddress) return errorJson('Хятад дахь хүлээн авах хаяг тохируулаагүй байна (админ → Карго → Тохиргоо)', 409);
+  await ensureCargoParcel(orderId);
+  const parcel = await prisma.cargoParcel.findUnique({ where: { orderId } });
+  if (!parcel) return errorJson('Ачааны бүртгэл үүсгэж чадсангүй', 500);
   const address = {
-    name: buyer?.name || 'Customer',
-    phone: delivery?.phone || '',
-    country: 'MN',
-    province: delivery?.address?.district || 'Ulaanbaatar',
-    city: delivery?.address?.district || 'Ulaanbaatar',
-    address: [delivery?.address?.street, delivery?.address?.building].filter(Boolean).join(', ') || order.deliveryAddress || '',
-    zip: '14200',
+    name: `${cfg.chinaContact || 'eseller'} ${parcel.code}`,
+    phone: cfg.chinaPhone || '',
+    country: 'CN',
+    province: '',
+    city: '',
+    address: cfg.chinaAddress,
+    zip: '',
   };
 
   const result = await placeCJOrder({
@@ -79,6 +84,8 @@ export async function POST(req: NextRequest) {
   if (!result.success) {
     return errorJson(`Нийлүүлэгчид илгээж чадсангүй: ${result.error || 'алдаа'}`, 502);
   }
+
+  await markOrdered(parcel.id, parcel.shopId, user.id, result.orderId, result.trackingNumber).catch(() => null);
 
   const dsOrder = await prisma.dropshipOrder.create({
     data: {

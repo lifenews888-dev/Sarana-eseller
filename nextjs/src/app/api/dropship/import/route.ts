@@ -5,6 +5,7 @@ import { sanitizeImageUrls } from '@/lib/image-url'
 import { getPublicProductQualityIssue } from '@/lib/product-visibility'
 import { getUsdRate } from '@/lib/fx'
 import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
+import { getCargoConfig } from '@/lib/cargo'
 import { brandRiskReason, cleanDropshipTitle, shippingDaysFrom, DROPSHIP_FROM } from '@/lib/dropship'
 
 export async function POST(req: NextRequest) {
@@ -95,7 +96,9 @@ export async function POST(req: NextRequest) {
 
   // Бараа үүсгэх
   // Гадаадаас захиалж ирүүлэх бараа — "Захиалгаар" төрөл, бодит ирэх хоногтой (хүргэлтийн амлалт үүгээр тооцогдоно)
-  const days = Math.min(180, Math.max(1, Number(shippingDays) || shippingDaysFrom(shipping)))
+  // Нийлүүлэгчээс Хятадын агуулах хүртэл + карго (Хятад → УБ)
+  const transit = (await getCargoConfig().catch(() => null))?.transitDays ?? 7
+  const days = Math.min(180, Math.max(1, (Number(shippingDays) || shippingDaysFrom(shipping)) + transit))
   const product = await prisma.product.create({
     data: {
       name: productName,

@@ -7,6 +7,7 @@ import { notifyUser } from '@/lib/notify';
 import { applyOrderRedemptions } from '@/lib/payment/settle';
 import { applyOrderStock } from '@/lib/order-stock';
 import { setDeliveryDue } from '@/lib/shop-trust';
+import { ensureCargoParcel } from '@/lib/cargo';
 import { recordAffiliateCommission } from '@/lib/affiliate-attribution';
 import { DIRECT_PAYMENT_METHOD, paymentReference, publicPaymentInfo } from '@/lib/shop-payment';
 
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await applyOrderRedemptions(order).catch((e) => console.error('[direct-payment] redemptions:', e));
     await applyOrderStock(order.id).catch((e) => console.error('[direct-payment] stock:', e));
     await setDeliveryDue(order.id).catch((e) => console.error('[direct-payment] due:', e));
+    await ensureCargoParcel(order.id).catch((e) => console.error('[direct-payment] cargo:', e));
     // Борлуулагчийн комисс бүртгэгдэнэ — дэлгүүр eseller-т төлөх шимтгэлийн тооцоонд орно
     await recordAffiliateCommission(order.id).catch((e) => console.error('[direct-payment] commission:', e));
     await notifyUser(order.userId, {
