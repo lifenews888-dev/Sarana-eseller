@@ -138,6 +138,7 @@ export async function POST(req: NextRequest) {
       orderNumber: await nextOrderNumber(),
       items: items as unknown as Prisma.InputJsonValue[],
       total,
+      deliveryFee: priced.deliveryFee || undefined,
       status: 'pending',
       referralCode: referral?.referralCode ?? null,
       sellerProfileId: referral?.sellerProfileId ?? null,

@@ -20,5 +20,17 @@ export async function GET(req: NextRequest) {
     prisma.order.count({ where: { driverId: user.id, status: { in: ['delivering', 'handed_to_driver'] } } }),
   ]);
 
-  return json({ todayDelivered, monthDelivered, totalDelivered, active });
+  // Бодит хөлс: хүргэлтийн төлбөр − платформын шимтгэл (захиалга бүрт бүртгэгдсэнээр)
+  const [monthRows, wallet] = await Promise.all([
+    prisma.order.findMany({ where: { driverId: user.id, status: 'delivered', updatedAt: { gte: monthStart }, driverFee: { gt: 0 } }, select: { driverFee: true, driverCommission: true } }),
+    prisma.wallet.findUnique({ where: { userId: user.id }, select: { balance: true, pending: true } }),
+  ]);
+  const monthEarned = monthRows.reduce((s, o) => s + (o.driverFee || 0) - (o.driverCommission || 0), 0);
+
+  return json({
+    todayDelivered, monthDelivered, totalDelivered, active,
+    monthEarned,
+    balance: Math.round(wallet?.balance || 0),
+    pending: Math.round(wallet?.pending || 0),
+  });
 }

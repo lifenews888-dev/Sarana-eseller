@@ -4,6 +4,7 @@ import { requireDriver, json, errorJson } from '@/lib/api-auth';
 import { notifyUser } from '@/lib/notify';
 import { markDelivered } from '@/lib/escrow';
 import { confirmAffiliateCommission } from '@/lib/affiliate-attribution';
+import { recordDriverDelivery } from '@/lib/delivery-pay';
 
 // POST /api/driver/orders/[id]/deliver
 export async function POST(
@@ -40,6 +41,10 @@ export async function POST(
 
   // Төлбөр дундын дансанд үлдэнэ: худалдан авагч баталгаажуулах эсвэл 72 цагийн дараа дэлгүүрт шилжинэ
   await markDelivered(id).catch((e) => console.error('[driver/deliver] escrow:', e));
+
+  // Хүргэлтийн хөлс: дундын данстай бол тэндээс автоматаар, үгүй бол дэлгүүр бэлнээр өгсөн (шимтгэл хэтэвчнээс)
+  const escrow = await prisma.escrowTransaction.findUnique({ where: { orderId: id }, select: { status: true } }).catch(() => null);
+  await recordDriverDelivery(id, user.id, escrow?.status === 'HOLDING').catch((e) => console.error('[driver/deliver] pay:', e));
 
   const shop = order.shopId ? await prisma.shop.findUnique({ where: { id: order.shopId }, select: { userId: true } }) : null;
   if (shop?.userId) {

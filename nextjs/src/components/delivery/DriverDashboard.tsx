@@ -32,9 +32,10 @@ interface DriverOrder {
   updatedAt?: string;
   buyer?: { name?: string | null; phone?: string | null } | null;
   shop?: { name?: string | null; address?: string | null; phone?: string | null } | null;
+  pay?: { fee: number; commission: number; net: number; fromShop: boolean; status: string | null } | null;
 }
 
-interface Stats { todayDelivered: number; monthDelivered: number; totalDelivered: number; active: number }
+interface Stats { todayDelivered: number; monthDelivered: number; totalDelivered: number; active: number; monthEarned?: number; balance?: number; pending?: number }
 
 const TABS: { id: DriverTab; label: string; href: string }[] = [
   { id: 'available', label: 'Авах боломжтой', href: '/dashboard/delivery' },
@@ -159,9 +160,17 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
           { icon: Package, label: 'Авах боломжтой', value: availableCount ?? '—', tone: 'warning' },
           { icon: Truck, label: 'Миний хүргэлт', value: stats?.active ?? '—', tone: 'info' },
           { icon: CheckCircle, label: 'Өнөөдөр хүргэсэн', value: stats?.todayDelivered ?? '—', tone: 'success' },
-          { icon: Clock, label: 'Энэ сард хүргэсэн', value: stats?.monthDelivered ?? '—', tone: 'neutral' },
+          { icon: Clock, label: 'Энэ сарын хөлс', value: stats?.monthEarned != null ? formatPrice(stats.monthEarned) : '—', tone: 'neutral' },
         ]}
       />
+
+      {stats && (stats.balance != null) && (
+        <div className={cn('mb-4 rounded-xl border px-4 py-3 text-sm', (stats.balance ?? 0) < 0 ? 'border-amber-500/40 bg-amber-500/10' : 'border-[var(--esl-border)] bg-[var(--esl-bg-card)]')}>
+          <span className="font-bold text-[var(--esl-text-primary)]">Хэтэвч: {formatPrice(stats.balance ?? 0)}</span>
+          {(stats.pending ?? 0) > 0 && <span className="text-[var(--esl-text-muted)]"> · хүлээгдэж буй {formatPrice(stats.pending ?? 0)}</span>}
+          {(stats.balance ?? 0) < 0 && <span className="block text-xs text-amber-700">Хасах үлдэгдэл = дэлгүүрээс бэлнээр авсан хүргэлтийн платформын шимтгэл. QPay захиалгын хөлснөөс автоматаар суутгагдана.</span>}
+        </div>
+      )}
 
       <div className="mb-4 flex items-center gap-2">
         <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 sm:flex sm:flex-none">
@@ -226,6 +235,16 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span><b>Хүргэх:</b> {addr}</span>
                     </a>
+                  )}
+                  {o.pay && (
+                    <div className="mt-2 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-xs text-[var(--esl-text-primary)]">
+                      <b>Хөлс: {formatPrice(o.pay.net)}</b> <span className="text-[var(--esl-text-muted)]">(хүргэлт {formatPrice(o.pay.fee)} − шимтгэл {formatPrice(o.pay.commission)})</span>
+                      <span className="block text-[11px] text-[var(--esl-text-secondary)]">
+                        {o.pay.fromShop
+                          ? `Хүргэлтийн ${formatPrice(o.pay.fee)}-ийг дэлгүүрээс барааг авахдаа авна; шимтгэл хэтэвчнээс суутгагдана.`
+                          : o.pay.status === 'escrow_paid' ? 'Хэтэвчид орсон.' : o.pay.status === 'escrow_void' ? 'Захиалга буцаагдсан тул цуцлагдсан.' : 'Худалдан авагч хүлээн авмагц (72 цагт) хэтэвчид автоматаар орно.'}
+                      </span>
+                    </div>
                   )}
                   {tab === 'available' && (
                     <p className="m-0 mt-2 flex items-center gap-1.5 text-[11px] text-[var(--esl-text-muted)]"><Lock className="h-3 w-3" /> Утас, бүтэн хаяг захиалгыг авсны дараа харагдана</p>

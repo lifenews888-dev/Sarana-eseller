@@ -14,13 +14,13 @@ import SafeImage from '@/components/ui/SafeImage';
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
 import { UB_DISTRICTS, AIMAGS } from '@/lib/delivery-zones-data';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 
 /* ═══════════ Constants ═══════════ */
 const AIMAG_NAMES: string[] = AIMAGS.map((a) => a.name);
 const isAimagName = (d: string) => AIMAG_NAMES.includes(d);
 
-const DELIVERY_FEE = 3000;
 
 const BANK_LINKS = [
   { name: 'Хаан банк', color: '#00A551', icon: <Landmark size={16} color="#00A551" /> },

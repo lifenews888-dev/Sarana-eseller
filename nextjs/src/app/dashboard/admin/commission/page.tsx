@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Info, Loader2, Save } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
 
-type Data = { platformFeePct: number; min: number; max: number; affiliateMaxPct: number; lastChange: { at: string; platformFeePct?: number } | null };
+type Data = { platformFeePct: number; min: number; max: number; affiliateMaxPct: number; deliveryCommissionPct?: number; deliveryCommissionMax?: number; ubDeliveryFee?: number; lastChange: { at: string; platformFeePct?: number } | null };
 
 function headers(): Record<string, string> {
   let t: string | null = null;
@@ -60,6 +60,8 @@ export default function AdminCommissionPage() {
           eseller-ийн платформын шимтгэлийг зөвхөн энд тохируулна. Өөрчилмөгц төлбөр, дэлгүүрт очих дүн, борлуулагчийн тооцоо, нөхцөл, нийтэд харагдах бүх тоонд шууд үйлчилнэ.
         </p>
       </div>
+
+      <DeliveryCommission data={data} onSaved={load} />
 
       <section className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4 md:p-5">
         <p className="m-0 text-sm font-bold text-[var(--esl-text-primary)]">Платформын шимтгэл</p>
@@ -118,5 +120,48 @@ export default function AdminCommissionPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Хүргэлтийн шимтгэл — жолоочийн хүргэлтийн төлбөрөөс платформд (UBCab ≈ 10%) */
+function DeliveryCommission({ data, onSaved }: { data: Data; onSaved: () => void }) {
+  const toast = useToast();
+  const [v, setV] = useState(String(data.deliveryCommissionPct ?? 10));
+  const [saving, setSaving] = useState(false);
+  const max = data.deliveryCommissionMax ?? 50;
+  const n = Number(v);
+  const ok = v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= max;
+  const changed = ok && n !== data.deliveryCommissionPct;
+  const fee = data.ubDeliveryFee ?? 6000;
+  const save = async () => {
+    if (!changed) return;
+    if (!window.confirm(`Хүргэлтийн шимтгэлийг ${data.deliveryCommissionPct}% → ${n}% болгох уу? Цаашдын хүргэлтэд үйлчилнэ.`)) return;
+    setSaving(true);
+    const r = await fetch('/api/admin/commission', { method: 'PATCH', headers: headers(), credentials: 'include', body: JSON.stringify({ deliveryCommissionPct: n }) }).catch(() => null);
+    const b = await r?.json().catch(() => null);
+    setSaving(false);
+    if (!r?.ok) { toast.show(b?.error || 'Хадгалж чадсангүй', 'error'); return; }
+    toast.show(`Хүргэлтийн шимтгэл ${b.deliveryCommissionPct}% боллоо`, 'ok');
+    onSaved();
+  };
+  return (
+    <section className="rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-4 md:p-5">
+      <p className="m-0 text-sm font-bold text-[var(--esl-text-primary)]">Хүргэлтийн шимтгэл (жолоочоос)</p>
+      <p className="m-0 mt-0.5 text-xs text-[var(--esl-text-muted)]">
+        Платформын жолооч хүргэсэн захиалгын хүргэлтийн төлбөр жолоочид очно, платформ энэ хувийг авна. Жишээ: УБ {fmt(fee)} → жолоочид {fmt(fee - Math.round(fee * (ok ? n : 0) / 100))}.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="flex items-center rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3">
+          <input type="number" inputMode="decimal" step="1" min={0} max={max} value={v} onChange={(e) => setV(e.target.value)}
+            className="w-20 border-none bg-transparent py-2.5 text-lg font-extrabold text-[var(--esl-text-primary)] outline-none" />
+          <span className="text-lg font-bold text-[var(--esl-text-muted)]">%</span>
+        </div>
+        <button type="button" onClick={save} disabled={!changed || saving}
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border-none bg-[var(--esl-brand)] px-4 text-sm font-bold text-white disabled:opacity-40">
+          {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Хадгалах
+        </button>
+        {!changed && ok && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600"><CheckCircle2 size={14} /> Одоо үйлчилж байгаа</span>}
+      </div>
+    </section>
   );
 }
