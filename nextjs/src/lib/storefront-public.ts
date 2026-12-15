@@ -1,3 +1,4 @@
+import { cleanStorefrontClaims } from '@/lib/honest-claims';
 import type { Shop } from '@prisma/client';
 import { isDemoMode } from '@/lib/payment/qpay';
 import { publicImageOrNull } from '@/lib/image-url';
@@ -15,7 +16,7 @@ export function toPublicShop(shop: Shop) {
     district: shop.district,
     allowSellers: shop.allowSellers,
     sellerCommission: shop.sellerCommission,
-    storefrontConfig: (shop.storefrontConfig ?? null) as Record<string, unknown> | null,
+    storefrontConfig: (shop.storefrontConfig ? cleanStorefrontClaims(shop.storefrontConfig as Record<string, unknown>) : null) as Record<string, unknown> | null,
     locationStatus: shop.locationStatus,
     joinedAt: shop.createdAt.toISOString(),
     // Газрын зургийн холбоосонд л ашиглана (координатыг өөрөөр нь дамжуулахгүй)
