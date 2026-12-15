@@ -236,3 +236,20 @@ export async function fetchPublicLaunchProductPage<T extends PublicProductInput>
     reachedEnd,
   };
 }
+
+/** Үлдэгдэл хөтлөхгүй төрөл: дижитал файл, үйлчилгээ, урьдчилсан захиалга */
+const STOCKLESS_TYPES = ['DIGITAL', 'SERVICE', 'PRE_ORDER'];
+
+/**
+ * Худалдаалах нөөцтэй эсэх. Биет бараа заавал тоотой үлдэгдэлтэй (>0) байна —
+ * "нэртэй мөртлөө бараагүй / нөөцгүй" дэлгүүрийг идэвхтэйд тооцохгүй.
+ */
+export function hasStock(p: { stock?: number | null; entityType?: string | null }): boolean {
+  if (p.entityType && STOCKLESS_TYPES.includes(p.entityType)) return true;
+  return typeof p.stock === 'number' && p.stock > 0;
+}
+
+/** Prisma: нөөцтэй (эсвэл үлдэгдэл хөтлөхгүй төрлийн) бараа */
+export const inStockWhere: Prisma.ProductWhereInput = {
+  OR: [{ stock: { gt: 0 } }, { entityType: { in: STOCKLESS_TYPES } }],
+};

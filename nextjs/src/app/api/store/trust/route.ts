@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
-import { shopTrustChecklist, shopReliability } from '@/lib/shop-trust';
+import { inStockCounts, shopTrustChecklist, shopReliability } from '@/lib/shop-trust';
 
 async function loadShop(req: NextRequest, userId: string) {
   const shopId = await getShopForUser(userId, getPreferredShopId(req));
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const shop = await loadShop(req, auth.id);
   if (!shop) return errorJson('Дэлгүүр олдсонгүй', 404);
   const [checklist, reliability, openProducts] = await Promise.all([
-    Promise.resolve(shopTrustChecklist(shop)),
+    inStockCounts([shop.id]).then((m) => shopTrustChecklist(shop, m.get(shop.id) || 0)),
     shopReliability(shop.id),
     prisma.product.count({ where: { shopId: shop.id, allowAffiliate: true, affiliateCommission: { gt: 0 } } }).catch(() => 0),
   ]);
@@ -62,5 +62,6 @@ export async function PUT(req: NextRequest) {
       registrationDocUrl: doc || null,
     },
   });
-  return json(shopTrustChecklist(updated));
+  const counts = await inStockCounts([updated.id]);
+  return json(shopTrustChecklist(updated, counts.get(updated.id) || 0));
 }

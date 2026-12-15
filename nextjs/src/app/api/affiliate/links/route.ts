@@ -20,7 +20,7 @@ async function assertAffiliateOperator(auth: { id: string; role: string }, produ
     return { ok: false as const, status: 403, error: 'Энэ барааг борлуулагчаар борлуулах эрх нээгдээгүй байна' };
   }
   if (!product.shopId || !(await affiliateReadyShopIds([product.shopId])).has(product.shopId)) {
-    return { ok: false as const, status: 403, error: 'Энэ дэлгүүр итгэлийн шаардлагаа (байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул борлуулагчдад нээгдээгүй байна' };
+    return { ok: false as const, status: 403, error: 'Энэ дэлгүүр итгэлийн шаардлагаа (нөөцтэй бараа, байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул борлуулагчдад нээгдээгүй байна' };
   }
 
   const [dbUser, sellerProfile, ownedShop] = await Promise.all([

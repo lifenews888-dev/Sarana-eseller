@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       return errorJson('Энэ барааг борлуулагчаар борлуулах эрх нээгдээгүй байна', 403);
     }
     if (!product.shopId || !(await affiliateReadyShopIds([product.shopId])).has(product.shopId)) {
-      return errorJson('Энэ дэлгүүр итгэлийн шаардлагаа (байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул борлуулагчдад нээгдээгүй байна', 403);
+      return errorJson('Энэ дэлгүүр итгэлийн шаардлагаа (нөөцтэй бараа, байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул борлуулагчдад нээгдээгүй байна', 403);
     }
 
     const [dbUser, sellerProfile, ownedShop] = await Promise.all([
