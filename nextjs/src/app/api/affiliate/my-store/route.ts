@@ -11,7 +11,20 @@ export async function GET(req: NextRequest) {
   const profile = await prisma.sellerProfile.findUnique({ where: { userId: auth.id }, select: { id: true, userId: true, username: true, kycStatus: true } });
   if (!profile) return json({ store: null });
   const ids = await sellerStoreProductIds(profile);
-  return json({ store: { username: profile.username, url: `https://${profile.username}.eseller.mn`, products: ids.length, approved: profile.kycStatus === 'approved' } });
+  // Эзэмшсэн хэрэглэгчид (12 сар) ба тэдний давтан захиалгаас олсон шимтгэл
+  const [customers, ownerOrders] = await Promise.all([
+    prisma.customerOwnership.count({ where: { sellerProfileId: profile.id, expiresAt: { gt: new Date() } } }).catch(() => 0),
+    prisma.order.findMany({ where: { sellerProfileId: profile.id, attributionType: 'owner' }, select: { id: true }, take: 2000 }).catch(() => []),
+  ]);
+  const repeat = ownerOrders.length
+    ? await prisma.sellerCommission.findMany({ where: { orderId: { in: ownerOrders.map((o) => o.id) }, status: { not: 'cancelled' } }, select: { commissionAmount: true } }).catch(() => [])
+    : [];
+  return json({
+    store: { username: profile.username, url: `https://${profile.username}.eseller.mn`, products: ids.length, approved: profile.kycStatus === 'approved' },
+    customers,
+    repeatOrders: repeat.length,
+    repeatEarned: Math.round(repeat.reduce((s, c) => s + (Number(c.commissionAmount) || 0), 0)),
+  });
 }
 
 // DELETE ?productId= — барааг өөрийн дэлгүүрээс хасна (холбоосын статистик хадгалагдана)

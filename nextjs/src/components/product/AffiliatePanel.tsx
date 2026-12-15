@@ -56,7 +56,7 @@ function MoneySplit({ price, rate, earn }: { price: number; rate: number; earn: 
         </dl>
         <p className="m-0 mt-1 text-[11px] leading-relaxed text-[var(--esl-text-muted)]">
           Захиалга төлөгдмөгц шимтгэл самбарт тань &quot;хүлээгдэж буй&quot; гэж бүртгэгдэнэ. Бараа хүргэгдсэний дараа дэлгүүр таны банкны дансанд шилжүүлнэ.
-          Хүргэлтийн төлбөрөөс шимтгэл тооцохгүй.{' '}
+          Хүргэлтийн төлбөрөөс шимтгэл тооцохгүй. Таны холбоосоор анх авсан хүн 12 сар таны хэрэглэгч — дараагийн худалдан авалтаас нь шимтгэлийн хагас танд.{' '}
           <Link href="/earn" className="font-semibold no-underline" style={{ color: EARN }}>Дэлгэрэнгүй →</Link>
         </p>
       </div>

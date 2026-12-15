@@ -18,7 +18,13 @@ export type Referral = {
   referralCode: string;
   affiliateUserId: string;
   linkId: string | null;
+  /** link = холбоос/дэлгүүрээр шууд (бүтэн шимтгэл), owner = эзэмшсэн хэрэглэгчийн давтан захиалга (хагас) */
+  type: 'link' | 'owner';
 };
+
+/** Эзэмшлийн хугацаа ба давтан захиалгын шимтгэлийн хувь (барааны шимтгэлийн) */
+export const OWNERSHIP_MONTHS = 12;
+export const OWNER_SHARE = 0.5;
 
 /** Захиалга үүсэх үед cookie / body-оос борлуулагчийг олно. Өөрөөсөө худалдан авбал тооцохгүй. */
 export async function resolveReferral(
@@ -39,9 +45,28 @@ export async function resolveReferral(
       : await prisma.sellerProfile.findUnique({ where: { username: code.toLowerCase() }, select: { id: true, userId: true, isActive: true, kycStatus: true } });
     if (!profile || !isApprovedAffiliate(profile)) continue; // баталгаажаагүй борлуулагчид шимтгэл оноохгүй
     if (buyerId && profile.userId === buyerId) continue; // өөрийгөө урамшуулахгүй
-    return { sellerProfileId: profile.id, referralCode: code, affiliateUserId: profile.userId, linkId: link?.id ?? null };
+    return { sellerProfileId: profile.id, referralCode: code, affiliateUserId: profile.userId, linkId: link?.id ?? null, type: 'link' };
+  }
+
+  // Шинэ холбоосгүй бол — энэ хэрэглэгчийг эзэмшдэг борлуулагч (12 сарын дотор)
+  if (buyerId) {
+    const own = await prisma.customerOwnership.findUnique({ where: { buyerId } }).catch(() => null);
+    if (own && own.expiresAt.getTime() > Date.now()) {
+      const profile = await prisma.sellerProfile.findUnique({ where: { id: own.sellerProfileId }, select: { id: true, userId: true, username: true, isActive: true, kycStatus: true } });
+      if (profile && isApprovedAffiliate(profile) && profile.userId !== buyerId) {
+        return { sellerProfileId: profile.id, referralCode: profile.username, affiliateUserId: profile.userId, linkId: null, type: 'owner' };
+      }
+    }
   }
   return null;
+}
+
+/** Холбоосоор анх худалдан авсан хэрэглэгчийг тухайн борлуулагчид 12 сар оноох (нэг л удаа, эхнийх нь эзэмшинэ) */
+async function claimCustomer(buyerId: string | null | undefined, sellerProfileId: string, orderId: string): Promise<void> {
+  if (!buyerId || !/^[a-f0-9]{24}$/i.test(buyerId)) return;
+  const expiresAt = new Date();
+  expiresAt.setMonth(expiresAt.getMonth() + OWNERSHIP_MONTHS);
+  await prisma.customerOwnership.create({ data: { buyerId, sellerProfileId, firstOrderId: orderId, expiresAt } }).catch(() => null);
 }
 
 const PLATFORM_RATE = 2.5;
@@ -55,7 +80,7 @@ const PLATFORM_RATE = 2.5;
 export async function recordAffiliateCommission(orderId: string): Promise<void> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true, status: true },
+    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true, status: true, attributionType: true, userId: true },
   });
   if (!order?.sellerProfileId || !order.total || order.status === 'cancelled') return;
   const exists = await prisma.sellerCommission.findUnique({ where: { orderId }, select: { id: true } });
@@ -91,6 +116,9 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
     eligibleAmount += lineAmount;
     sellerAmount += lineAmount * Math.min(rate, 50) / 100;
   }
+  // Эзэмшсэн хэрэглэгчийн давтан захиалга — шимтгэлийн хагас
+  const isOwnerOrder = order.attributionType === 'owner';
+  if (isOwnerOrder) sellerAmount *= OWNER_SHARE;
   sellerAmount = Math.round(sellerAmount);
   if (sellerAmount <= 0) return;
 
@@ -124,6 +152,7 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
     where: { id: seller.id },
     data: { totalSales: { increment: 1 }, totalEarned: { increment: sellerAmount } },
   }).catch(() => null);
+  if (!isOwnerOrder) await claimCustomer(order.userId, seller.id, orderId);
 
   if (order.referralCode) {
     const link = await prisma.affiliateLink.findUnique({ where: { code: order.referralCode }, select: { id: true } });

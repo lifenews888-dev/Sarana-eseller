@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
       status: 'pending',
       referralCode: referral?.referralCode ?? null,
       sellerProfileId: referral?.sellerProfileId ?? null,
+      attributionType: referral?.type ?? null,
       delivery: sanitizeDelivery(body.delivery),
       paymentMethod,
       deliveryAddress: typeof body.deliveryAddress === 'string' ? body.deliveryAddress : null,

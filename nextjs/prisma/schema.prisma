@@ -284,6 +284,7 @@ model Order {
   paymentMethod    String?          // qpay | card | cash
   deliveryAddress  String?
   sellerProfileId  String?  @db.ObjectId
+  attributionType  String?  // 'link' (холбоос/дэлгүүрээр шууд) | 'owner' (борлуулагчийн эзэмшсэн хэрэглэгчийн давтан захиалга)
   couponCode        String?  // төлбөр баталгаажихад купоны usageCount нэмэгдэнэ
   loyaltyPointsUsed Int?     @default(0) // төлбөр баталгаажихад онооноос хасагдана
 
@@ -2993,4 +2994,19 @@ model ShopPost {
 
   @@index([shopId, published, publishedAt])
   @@map("shop_posts")
+}
+
+
+// Хэрэглэгчийн эзэмшил: борлуулагчаар анх худалдан авсан хэрэглэгч 12 сар тэр борлуулагчийнх.
+// Энэ хугацаанд шууд орж ирж авсан захиалгаас борлуулагч барааны шимтгэлийн хагасыг авна.
+model CustomerOwnership {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  buyerId         String   @unique @db.ObjectId
+  sellerProfileId String   @db.ObjectId
+  firstOrderId    String   @db.ObjectId
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+
+  @@index([sellerProfileId])
+  @@map("customer_ownerships")
 }
