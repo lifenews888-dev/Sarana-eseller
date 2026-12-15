@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, Loader2, ShieldCheck, ShieldAlert, XCircle } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
 
@@ -30,8 +31,13 @@ function headers(): Record<string, string> {
 
 /** Борлуулагчийн өргөдөл хянах — бодит хүн эсэх (утас, нэр, регистр, данс) шалгаад батлах/татгалзах */
 export default function AdminAffiliatesPage() {
+  return <Suspense fallback={null}><AdminAffiliatesInner /></Suspense>;
+}
+
+function AdminAffiliatesInner() {
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('pending');
+  const sp = useSearchParams();
+  const [tab, setTab] = useState<Tab>(sp.get('tab') === 'payout' ? 'payout' : 'pending');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<Record<Tab, number>>({ pending: 0, approved: 0, rejected: 0, none: 0, payout: 0 });
   const [busy, setBusy] = useState<string | null>(null);

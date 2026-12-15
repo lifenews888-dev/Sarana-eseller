@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, CircleAlert, CircleDashed, Loader2, Lock, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
 import ShopImportsPanel from '@/components/admin/ShopImportsPanel';
@@ -20,7 +21,12 @@ function headers(): Record<string, string> {
 
 /** Платформын бүх гадны холболт — админ нэг дор тохируулна; дэлгүүрүүд зөвхөн хэрэглэнэ */
 export default function AdminIntegrationsPage() {
+  return <Suspense fallback={null}><AdminIntegrationsInner /></Suspense>;
+}
+
+function AdminIntegrationsInner() {
   const toast = useToast();
+  const sp = useSearchParams();
   const [items, setItems] = useState<Item[] | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -29,7 +35,7 @@ export default function AdminIntegrationsPage() {
   const [tests, setTests] = useState<Record<string, { ok: boolean; message: string }>>({});
   const [pendingDeploy, setPendingDeploy] = useState(false);
   const [err, setErr] = useState('');
-  const [view, setView] = useState<'platform' | 'shops'>('platform');
+  const [view, setView] = useState<'platform' | 'shops'>(sp.get('view') === 'shops' ? 'shops' : 'platform');
 
   const load = useCallback(() => {
     fetch('/api/admin/integrations', { headers: headers(), credentials: 'include' })
