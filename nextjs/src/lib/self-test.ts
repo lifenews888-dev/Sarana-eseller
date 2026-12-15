@@ -11,6 +11,7 @@ import { newTrackingCode } from '@/lib/order-number';
 import { deliveryCommissionOf, getDeliveryCommissionPct, recordDriverDelivery, shopDeliveryShare } from '@/lib/delivery-pay';
 import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 import { checkDeliveryCode, deliveryCodeOf } from '@/lib/delivery-code';
+import { processWithdrawal, requestWithdrawal } from '@/lib/withdrawals';
 
 export type StepResult = { step: string; ok: boolean; detail: string };
 
@@ -165,6 +166,20 @@ export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[];
     await recordDriverDelivery(e2.id, driver.id, false);
     const wDrv4 = await prisma.wallet.findUnique({ where: { userId: driver.id } });
     check('6. Давхар дарахад давхар суутгахгүй', Math.round(wDrv4?.balance || 0) === Math.round(wDrv3?.balance || 0), `Үлдэгдэл ${wDrv4?.balance}₮`);
+
+    // ── 7. Хэтэвчнээс мөнгө татах: хүсэлт → хасагдана; татгалзвал буцна; давхар шийдэхгүй ──
+    const wBefore = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
+    const wr = await requestWithdrawal({ id: owner.id }, { amount: 10_000, bankName: 'Хаан банк', accountNumber: '5000123456', accountHolder: 'ТЕСТ дэлгүүр эзэн' });
+    const wAfterReq = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
+    check('7. Татах хүсэлтэд үлдэгдлээс хасагдана', wr.ok && wAfterReq === wBefore - 10_000, `${wBefore}₮ → ${wAfterReq}₮`);
+    const tooMuch = await requestWithdrawal({ id: owner.id }, { amount: wAfterReq + 1, bankName: 'Хаан банк', accountNumber: '5000123456', accountHolder: 'ТЕСТ' });
+    check('7. Үлдэгдлээс их дүн татахгүй', !tooMuch.ok, tooMuch.ok ? 'Зөвшөөрсөн!' : tooMuch.error);
+    if (wr.ok) {
+      const rej = await processWithdrawal(wr.id, owner.id, 'rejected', 'Системийн шалгалт');
+      const again = await processWithdrawal(wr.id, owner.id, 'paid');
+      const wAfterRej = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
+      check('7. Татгалзвал мөнгө буцна, дахин шийдэхгүй', rej.ok && !again.ok && wAfterRej === wBefore, `Үлдэгдэл ${wAfterRej}₮ (анх ${wBefore}₮)`);
+    }
   } catch (e) {
     check('Алдаа', false, e instanceof Error ? e.message : String(e));
   }
@@ -187,6 +202,8 @@ async function cleanupSelfTest(ids: { users: string[]; shopId: string; productId
     ids.profileId ? prisma.customerOwnership.deleteMany({ where: { sellerProfileId: ids.profileId } }) : { count: 0 },
     prisma.userNotification.deleteMany({ where: { userId: u } }),
     prisma.wallet.deleteMany({ where: { userId: u } }),
+    prisma.withdrawalRequest.deleteMany({ where: { userId: u } }),
+    prisma.adminLog.deleteMany({ where: { action: { startsWith: 'withdrawal.' }, note: 'Системийн шалгалт' } }),
   ]);
   await prisma.order.deleteMany({ where: { id: o } });
   if (ids.productId) await prisma.product.deleteMany({ where: { id: ids.productId } });

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { notifyUser } from '@/lib/notify';
 import { VEHICLE_TYPES } from '@/lib/driver-kyc';
+import { recordDebtPayment } from '@/lib/withdrawals';
 
 const STATUSES = ['pending', 'approved', 'rejected', 'suspended'] as const;
 type S = (typeof STATUSES)[number];
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
   const users = await prisma.user.findMany({ where: { id: { in: profiles.map((p) => p.userId) } }, select: { id: true, name: true, phone: true, phoneVerifiedAt: true, email: true, role: true } });
   const um = new Map(users.map((u) => [u.id, u]));
   const delivered = await Promise.all(profiles.map((p) => prisma.order.count({ where: { driverId: p.userId, status: 'delivered' } }).catch(() => 0)));
+  const wallets = new Map((await prisma.wallet.findMany({ where: { userId: { in: profiles.map((p) => p.userId) } }, select: { userId: true, balance: true, pending: true } })).map((w) => [w.userId, w]));
   return json({
     counts: countMap,
     rows: profiles.map((p, i) => {
@@ -43,6 +45,7 @@ export async function GET(req: NextRequest) {
         legalName: p.legalName, registerNumber: p.registerNumber, licenseNumber: p.licenseNumber || null,
         vehicle: VEHICLE_TYPES[p.vehicleType] || p.vehicleType, plateNumber: p.plateNumber, area: p.area,
         status: p.status, note: p.note, submittedAt: p.submittedAt, reviewedAt: p.reviewedAt, delivered: delivered[i],
+        balance: Math.round(wallets.get(p.userId)?.balance || 0), pending: Math.round(wallets.get(p.userId)?.pending || 0),
       };
     }),
   });
@@ -55,6 +58,14 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action || '');
   const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 300) : '';
+  // Жолооч шимтгэлийн өрөө eseller-ийн данс руу шилжүүлсэн — админ бүртгэнэ
+  if (action === 'debt_payment') {
+    const prof = typeof body?.id === 'string' ? await prisma.driverProfile.findUnique({ where: { id: body.id }, select: { userId: true } }).catch(() => null) : null;
+    if (!prof) return errorJson('Жолооч олдсонгүй', 404);
+    const r = await recordDebtPayment(prof.userId, auth.id, Number(body?.amount), note || undefined);
+    if (!r.ok) return errorJson(r.error);
+    return json({ balance: r.balance });
+  }
   const p = typeof body?.id === 'string' ? await prisma.driverProfile.findUnique({ where: { id: body.id } }).catch(() => null) : null;
   if (!p) return errorJson('Өргөдөл олдсонгүй', 404);
 
