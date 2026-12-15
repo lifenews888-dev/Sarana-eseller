@@ -6,6 +6,7 @@ import { resolveReferral } from '@/lib/affiliate-attribution';
 import { getAuthUser, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
 import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
 import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
+import { isDemoMode } from '@/lib/payment/qpay';
 
 function normalizeItems(items: unknown): Record<string, unknown>[] {
   return Array.isArray(items)
@@ -119,6 +120,9 @@ export async function POST(req: NextRequest) {
     if (!hasDirectPayment(shop?.paymentInfo)) {
       return NextResponse.json({ success: false, error: 'Энэ дэлгүүр шууд төлбөр хүлээн авах тохиргоо хийгээгүй байна' }, { status: 400 });
     }
+  } else if (isDemoMode()) {
+    // QPay гэрээ тохируулагдаагүй — төлөх боломжгүй захиалга үүсгэж, дэлгүүрт «шинэ захиалга» гэж мэдэгдэхгүй
+    return NextResponse.json({ success: false, error: 'Онлайн төлбөр (QPay) одоогоор ажиллахгүй байна. Дэлгүүрт шууд төлөх боломжтой бол түүнийг сонгоно уу.' }, { status: 400 });
   }
 
   const referral = await resolveReferral(req, user.id, body.referralCode).catch(() => null);
