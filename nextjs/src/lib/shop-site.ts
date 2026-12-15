@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import { cleanStorefrontClaims } from '@/lib/honest-claims';
 import type { Shop } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { districtLabel } from '@/lib/location/districtLabel';
@@ -46,7 +47,7 @@ export async function resolveShopSlug(shopSlug: string): Promise<string | null> 
 }
 
 export function shopSiteInfo(shop: Shop, viaHost: boolean, hasBlog = false): ShopSiteInfo {
-  const cfg = (shop.storefrontConfig || {}) as Record<string, unknown>;
+  const cfg = cleanStorefrontClaims((shop.storefrontConfig || {}) as Record<string, unknown>);
   const contact = (cfg.contactInfo || {}) as Record<string, string>;
   const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const slug = shop.storefrontSlug || shop.slug;
