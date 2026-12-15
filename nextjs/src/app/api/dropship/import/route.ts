@@ -3,20 +3,9 @@ import { requireSeller } from '@/lib/api-auth'
 import { prisma } from '@/lib/prisma'
 import { sanitizeImageUrls } from '@/lib/image-url'
 import { getPublicProductQualityIssue } from '@/lib/product-visibility'
+import { getUsdRate } from '@/lib/fx'
+import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { brandRiskReason, cleanDropshipTitle, shippingDaysFrom, DROPSHIP_FROM } from '@/lib/dropship'
-
-// USD → MNT ханш
-async function getUsdRate(): Promise<number> {
-  try {
-    const r = await fetch('https://open.er-api.com/v6/latest/USD', {
-      signal: AbortSignal.timeout(5000),
-    })
-    const d = await r.json()
-    return d.rates?.MNT || 3450
-  } catch {
-    return 3450
-  }
-}
 
 export async function POST(req: NextRequest) {
   const auth = requireSeller(req)
@@ -36,6 +25,7 @@ export async function POST(req: NextRequest) {
     description,
     shipping,
     shippingDays,
+    landed: landedRaw,
   } = await req.json()
   const productName = typeof name === 'string' ? cleanDropshipTitle(name) : ''
   const productDescription = typeof description === 'string' ? description : ''
@@ -72,11 +62,21 @@ export async function POST(req: NextRequest) {
     }, { status: 409 })
   }
 
-  // Үнэ тооцоолох
-  const usdRate = supplierCurrency === 'USD' ? await getUsdRate() : 1
-  const margin = Number.isFinite(numericProfitMargin) ? numericProfitMargin : 40
-  const costMnt = Math.round(numericSupplierPrice * usdRate)
-  const sellPrice = Math.round(costMnt * (1 + margin / 100))
+  // Үнэ: "Монголд буух өртөг" (бараа + тээвэр/карго + гааль + НӨАТ + ханшийн нөөц) дээр ашиг, шимтгэл
+  if (supplierCurrency && supplierCurrency !== 'USD') {
+    return NextResponse.json({ error: 'Одоогоор зөвхөн USD үнэтэй барааг импортлоно' }, { status: 400 })
+  }
+  const usdRate = await getUsdRate()
+  if (!usdRate) return NextResponse.json({ error: 'Ханш авч чадсангүй — түр хүлээгээд дахин оролдоно уу' }, { status: 502 })
+  const legacyMargin = Number.isFinite(numericProfitMargin) ? numericProfitMargin : 30
+  const params = sanitizeLanded(
+    landedRaw && typeof landedRaw === 'object' ? landedRaw : { marginPct: legacyMargin },
+    { supplierPrice: numericSupplierPrice, usdRate },
+  )
+  const calc = landedCost(params)
+  const margin = params.marginPct
+  const costMnt = calc.landed
+  const sellPrice = calc.sellPrice
   const qualityIssue = getPublicProductQualityIssue({
     name: productName,
     description: productDescription,
@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
       shopId: shop.id,
       isActive: true,
       category: category || 'dropship',
+      ...(params.affiliatePct > 0 ? { allowAffiliate: true, affiliateCommission: params.affiliatePct } : {}),
     },
   })
 
@@ -125,9 +126,10 @@ export async function POST(req: NextRequest) {
       profitMargin: margin,
       syncStatus: 'success',
       lastSyncAt: new Date(),
-      supplierData: { costMnt, usdRate, importedAt: new Date().toISOString() },
+      supplierShipping: params.supplierShippingUsd,
+      supplierData: { costMnt, usdRate, landed: { ...params, supplierPrice: undefined, usdRate: undefined }, breakdown: calc, importedAt: new Date().toISOString() },
     },
   })
 
-  return NextResponse.json({ success: true, product, dropship, costMnt, sellPrice, usdRate, days })
+  return NextResponse.json({ success: true, product, dropship, costMnt, sellPrice, usdRate, days, breakdown: calc })
 }

@@ -10,6 +10,7 @@
  * Төлөв бүрийн шилжилт updateMany(status нөхцөлтэй)-ээр нэг л удаа хийгдэнэ — давхар дарсан ч мөнгө давхар хөдлөхгүй.
  * Бүх дүн integer MNT.
  */
+import { PLATFORM_FEE_RATE_PUBLIC } from '@/lib/landed-cost-constants';
 import type { Order, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { restoreOrderStock } from '@/lib/order-stock';
@@ -18,7 +19,7 @@ import { getOrCreateWallet } from '@/lib/wallet-escrow';
 import { notifyUser } from '@/lib/notify';
 
 export const ESCROW_RELEASE_HOURS = 72;
-const PLATFORM_FEE_RATE = 0.02;
+const PLATFORM_FEE_RATE = PLATFORM_FEE_RATE_PUBLIC;
 // Хүргэгдээгүй захиалга автоматаар шилжихгүй — хүргэгдсэн үед л жинхэнэ хугацаа тавигдана
 const NOT_DELIVERED_YET = new Date('2999-12-31T00:00:00Z');
 
