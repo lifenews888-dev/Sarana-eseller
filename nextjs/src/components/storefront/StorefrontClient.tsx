@@ -22,7 +22,7 @@ import type { Product } from '@/lib/api';
 import { districtLabel } from '@/lib/location/districtLabel';
 import { categoryPathInfo, categoryLabel } from '@/lib/marketplaceCategories';
 import type { PublicShop, PublicWorkingHour, StorefrontPaymentFacts } from '@/lib/storefront-public';
-import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 const WL_KEY = 'eseller_wishlist';
 const EMPTY_SET: Set<string> = new Set();
@@ -197,7 +197,7 @@ export default function StorefrontClient({
     payment?.escrow
       ? { icon: Lock, title: 'Дундын данс', text: 'QPay-ээр төлсөн мөнгө тань хадгалагдаж, бараагаа хүлээн авсны дараа дэлгүүрт шилжинэ.' }
       : null,
-    { icon: Truck, title: 'Хүргэлт', text: `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад үнэгүй, бусад тохиолдолд ${DELIVERY_FEE.toLocaleString()}₮.` },
+    { icon: Truck, title: 'Хүргэлт', text: `Улаанбаатар хотод ${DELIVERY_FEE.toLocaleString()}₮, орон нутагт аймгийн тарифаар.` },
     payMethods.length > 0
       ? { icon: CreditCard, title: 'Төлбөр', text: `${payMethods.join(', ')}${payment?.ebarimt ? ' · еБаримт олгоно' : ''}` }
       : null,
@@ -212,7 +212,7 @@ export default function StorefrontClient({
   const policies = readPolicies(cfg);
   const faqs = readFaqs(cfg);
   const terms = [
-    { icon: Truck, title: 'Хүргэлтийн нөхцөл', text: policies.delivery || `${FREE_DELIVERY_THRESHOLD.toLocaleString()}₮-өөс дээш захиалгад хүргэлт үнэгүй, бусад тохиолдолд ${DELIVERY_FEE.toLocaleString()}₮.` },
+    { icon: Truck, title: 'Хүргэлтийн нөхцөл', text: policies.delivery || `Улаанбаатар хотод ${DELIVERY_FEE.toLocaleString()}₮, орон нутагт аймгийн тарифаар.` },
     { icon: CreditCard, title: 'Төлбөрийн мэдээлэл', text: policies.payment || (payMethods.length ? `Төлбөрийн арга: ${payMethods.join(', ')}.${payment?.ebarimt ? ' еБаримт олгоно.' : ''}` : 'Захиалга өгөхөд төлбөрийн заавар харагдана.') },
     { icon: RotateCcw, title: 'Үйлчилгээний нөхцөл', text: policies.service || (payment?.escrow ? 'QPay-ээр төлсөн мөнгө бараагаа авах хүртэл дундын дансанд хадгалагдана. Хүргэгдсэнээс хойш 72 цагийн дотор буцаалт хүсэх боломжтой.' : 'Буцаалт, солилтыг дэлгүүртэй шууд тохиролцоно.') },
   ];

@@ -1,5 +1,6 @@
 'use client';
 
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 import { useCartStore } from '@/lib/cart';
 import { formatPrice } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
@@ -17,7 +18,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
   const { items, updateQty, remove } = useCartStore();
   const count = useCartStore((s) => s.count());
   const subtotal = useCartStore((s) => s.total());
-  const delivery = subtotal >= 50000 ? 0 : 3000;
+  const delivery = DELIVERY_FEE;
   const total = subtotal + delivery;
   const { isLoggedIn } = useAuth();
   const router = useRouter();
@@ -136,18 +137,9 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
             <div className="flex justify-between text-sm">
               <span className="text-[var(--esl-text-muted)]">Хүргэлт</span>
               <span className="font-semibold text-[#0F172A]">
-                {delivery === 0 ? (
-                  <span className="text-green-600">Үнэгүй</span>
-                ) : (
-                  formatPrice(delivery)
-                )}
+                {formatPrice(delivery)}
               </span>
             </div>
-            {delivery > 0 && (
-              <div className="text-[11px] text-[var(--esl-text-muted)] bg-[var(--esl-bg-section)] rounded-lg px-3 py-2">
-                {formatPrice(50000 - subtotal)} нэмбэл үнэгүй хүргэлт
-              </div>
-            )}
             <div className="flex justify-between text-base font-bold pt-3 border-t border-[#F1F5F9]">
               <span className="text-[#0F172A]">Нийт</span>
               <span className="text-[#CC0000]">{formatPrice(total)}</span>

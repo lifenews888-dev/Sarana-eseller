@@ -22,7 +22,7 @@ export interface SiteSettings {
 
 const DEFAULT_SETTINGS: SiteSettings = {
   announcementBar: {
-    text: '🎉 Бүх барааг үнэгүй хүргэнэ — 50,000₮-с дээш захиалгад!',
+    text: 'Улаанбаатар болон 21 аймаг руу хүргэнэ — төлбөр дундын дансанд хамгаалагдана',
     bgColor: '#E8242C',
     textColor: '#FFFFFF',
     link: '/store',

@@ -20,7 +20,6 @@ import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContex
 const AIMAG_NAMES: string[] = AIMAGS.map((a) => a.name);
 const isAimagName = (d: string) => AIMAG_NAMES.includes(d);
 
-const FREE_DELIVERY_THRESHOLD = 50000;
 const DELIVERY_FEE = 3000;
 
 const BANK_LINKS = [
@@ -159,7 +158,7 @@ export default function CheckoutView() {
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteKey]);
-  const deliveryFee = quote && !quote.error ? quote.fee : subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  const deliveryFee = quote && !quote.error ? quote.fee : DELIVERY_FEE;
   const aimagSelected = isAimagName(form.district);
   const pointsDiscount = pointsApplied ? redeemPoints * POINTS_TO_MNT : 0;
   const [couponDiscount, setCouponDiscount] = useState(0);
@@ -580,7 +579,7 @@ export default function CheckoutView() {
                     <p className="mt-1 text-xs text-[var(--esl-text-muted)]">
                       {aimagSelected ? 'Орон нутгийн хүргэлт' : 'Хот доторх хүргэлт'}
                       {quote.days ? ` · ${quote.days} хоногт хүргэнэ` : ''}
-                      {` · ${quote.fee === 0 ? 'үнэгүй' : formatPrice(quote.fee)}`}
+                      {` · ${formatPrice(quote.fee)}`}
                     </p>
                   )}
                 </Field>
@@ -868,17 +867,8 @@ export default function CheckoutView() {
                 </div>
                 <div className="flex justify-between text-sm text-[var(--esl-text-secondary)]">
                   <span>Хүргэлт</span>
-                  {deliveryFee === 0 ? (
-                    <span className="text-[var(--esl-success)] font-medium">Үнэгүй</span>
-                  ) : (
-                    <span>{formatPrice(deliveryFee)}</span>
-                  )}
+                  <span>{deliveryFee === 0 ? 'Хүргэлтгүй' : formatPrice(deliveryFee)}</span>
                 </div>
-                {deliveryFee > 0 && !aimagSelected && subtotal < FREE_DELIVERY_THRESHOLD && (
-                  <p className="text-xs text-[var(--esl-text-muted)]">
-                    {formatPrice(FREE_DELIVERY_THRESHOLD - subtotal)} нэмбэл хүргэлт үнэгүй
-                  </p>
-                )}
                 {pointsApplied && pointsDiscount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span style={{ color: '#D4A017' }}>Оноо хямдрал</span>

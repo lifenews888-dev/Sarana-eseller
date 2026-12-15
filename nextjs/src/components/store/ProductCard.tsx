@@ -7,7 +7,6 @@ import { formatPrice, discountPercent } from '@/lib/utils';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 import type { Product } from '@/lib/api';
 import { Heart, Plus, Star, Truck } from 'lucide-react';
-import { FREE_DELIVERY_THRESHOLD } from '@/lib/order-pricing-constants';
 import SafeImage from '@/components/ui/SafeImage';
 import { useShopSite } from '@/components/storefront/ShopSiteContext';
 
@@ -68,7 +67,6 @@ export default function ProductCard({
   const soldOut = typeof p.stock === 'number' && p.stock <= 0;
   const lowStock = typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? p.stock : null;
   const rating = p.rating && p.rating > 0 ? Math.min(5, p.rating) : 0;
-  const freeShip = px >= FREE_DELIVERY_THRESHOLD && !soldOut;
   const caption = subtitle || p.store?.name;
   // Дэлгүүр энэ барааг борлуулагчдад нээсэн бол нэг борлуулалтаас олох шимтгэл — хүн бүрт ил тод.
   // Дэлгүүрийн өөрийн вэбсайт дээр харуулахгүй (тэнд зөвхөн худалдан авагч).
@@ -182,7 +180,7 @@ export default function ProductCard({
           </h3>
         </button>
 
-        {(rating > 0 || freeShip || lowStock) && (
+        {(rating > 0 || lowStock) && (
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]" style={{ color: 'var(--esl-text-muted)' }}>
             {rating > 0 && (
               <span className="inline-flex items-center gap-0.5">
@@ -191,7 +189,6 @@ export default function ProductCard({
                 {p.reviewCount ? <span>({p.reviewCount})</span> : null}
               </span>
             )}
-            {freeShip && <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-500"><Truck className="h-3 w-3" /> Үнэгүй хүргэлт</span>}
             {lowStock && <span className="font-semibold" style={{ color: accent }}>{lowStock} үлдсэн</span>}
           </div>
         )}

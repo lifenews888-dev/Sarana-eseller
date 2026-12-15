@@ -10,14 +10,13 @@ import { getEffectiveUnitPrice } from '@/lib/utils';
 import { isSellableProduct, normalizePublicPricing } from '@/lib/product-visibility';
 
 import {
-  FREE_DELIVERY_THRESHOLD,
   DELIVERY_FEE,
   POINTS_TO_MNT,
   MAX_REDEEM_PERCENT,
   MAX_REDEEM_POINTS,
 } from '@/lib/order-pricing-constants';
 
-export { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE, POINTS_TO_MNT, MAX_REDEEM_PERCENT, MAX_REDEEM_POINTS };
+export { DELIVERY_FEE, POINTS_TO_MNT, MAX_REDEEM_PERCENT, MAX_REDEEM_POINTS };
 
 export type PricedOrderItem = {
   productId: string;

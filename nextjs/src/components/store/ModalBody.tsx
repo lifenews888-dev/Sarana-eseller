@@ -130,7 +130,7 @@ export default function ModalBody({ product, qty, setQty, onAddToCart, isAffilia
             )}
             <div className="flex items-center gap-1 text-xs text-[var(--esl-text-secondary)]">
               <Truck className="w-3.5 h-3.5 text-[var(--esl-text-muted)]" />
-              {deliveryFee === 0 ? 'Үнэгүй хүргэлт' : `Хүргэлт: ${formatPrice(deliveryFee)}`}
+              {deliveryFee > 0 ? `Хүргэлт: ${formatPrice(deliveryFee)}` : 'Хүргэлтийн үнэ захиалах үед тооцогдоно'}
             </div>
           </div>
         )}

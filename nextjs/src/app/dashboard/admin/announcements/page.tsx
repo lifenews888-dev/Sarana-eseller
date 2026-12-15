@@ -14,7 +14,7 @@ interface Announcement {
 const DEMO: Announcement[] = [
   { id: '1', icon: '🔥', text: '50% хямдрал электроник бараанд', isActive: true },
   { id: '2', icon: '🎁', text: 'Шинэ хэрэглэгчдэд 10,000₮ купон', isActive: true },
-  { id: '3', icon: '🚚', text: '50,000₮+ үнэгүй хүргэлт', isActive: true },
+  { id: '3', icon: '🚚', text: '21 аймаг руу хүргэлттэй', isActive: true },
   { id: '4', icon: '⭐', text: '5,000+ баталгаат бараа', isActive: true },
   { id: '5', icon: '🎉', text: 'Шинэ жилийн тусгай хямдрал', isActive: false },
 ];

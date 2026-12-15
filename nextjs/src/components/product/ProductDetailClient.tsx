@@ -21,7 +21,7 @@ import { useCartStore } from '@/lib/cart';
 import EsellerWordmark from '@/components/shared/EsellerWordmark';
 import { useShopSite, useSitePath } from '@/components/storefront/ShopSiteContext';
 import { categoryPathInfo, categoryLabel } from '@/lib/marketplaceCategories';
-import { FREE_DELIVERY_THRESHOLD, DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
 
 /** Ангиллын түлхүүрийг ойлгомжтой нэр болгоно: "beauty-health-арьс-арчилгаа" → "Гоо сайхан › Арьс арчилгаа" */
 function readableCategory(product: { categoryRef?: { name: string } | null; category?: string | null }): string {
@@ -781,10 +781,8 @@ function PurchaseFacts({ product, price, accent }: { product: DetailProduct; pri
   const facts: { icon: React.ReactNode; title: string; text: string }[] = [
     {
       icon: <Truck size={18} />,
-      title: price >= FREE_DELIVERY_THRESHOLD ? 'Үнэгүй хүргэлт' : `Хүргэлт ${formatPrice(DELIVERY_FEE)}`,
-      text: price >= FREE_DELIVERY_THRESHOLD
-        ? 'Энэ барааны хүргэлт үнэгүй'
-        : `${formatPrice(FREE_DELIVERY_THRESHOLD)}-өөс дээш захиалгад үнэгүй`,
+      title: `Хүргэлт ${formatPrice(DELIVERY_FEE)}`,
+      text: 'Улаанбаатар хотод. Орон нутагт аймгийн тарифаар — захиалах үед тооцогдоно',
     },
   ];
   // Дэлгүүрийн амласан хүргэлтийн хугацаа — хэтрүүлбэл худалдан авагч мөнгөө буцааж авна
