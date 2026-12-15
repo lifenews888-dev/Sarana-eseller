@@ -44,6 +44,12 @@ export default async function EarnPage() {
             таны холбоосоор орж захиалсан хүн бүрээс шимтгэл авна. Бараа хадгалах, хүргэх нь дэлгүүрийн ажил.
           </p>
 
+          {data.productCount === 0 ? (
+            <div className="mt-6 max-w-[720px] rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-[var(--esl-text-primary)]">
+              <b>Одоогоор борлуулагчдад нээлттэй бараа алга.</b> Дэлгүүрүүд итгэлийн шаардлагаа (нөөц, байршил, хүргэлтийн хугацаа, дундын данс, регистр) хангаж байна.
+              Өргөдлөө одоо өгч батлуулбал бараа нээгдмэгц шууд зарж эхэлнэ.
+            </div>
+          ) : (
           <div className="mt-6 grid max-w-[720px] grid-cols-3 gap-2 sm:gap-3">
             {[
               { v: data.productCount.toLocaleString('en-US'), l: 'бараа зарахад нээлттэй' },
@@ -56,6 +62,7 @@ export default async function EarnPage() {
               </div>
             ))}
           </div>
+          )}
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/become-affiliate?next=/earn" className="inline-flex h-12 items-center rounded-xl px-6 text-sm font-extrabold text-white no-underline" style={{ background: EARN }}>
@@ -73,7 +80,7 @@ export default async function EarnPage() {
         {/* Яаж ажилладаг */}
         <section className="mt-10 grid gap-3 md:grid-cols-4">
           {[
-            { icon: Smartphone, t: 'Өргөдөл бөглө', d: 'Утсаа баталгаажуулж, нэр, регистр, дансаа оруулна. Админ батална — бодит хүмүүс л борлуулна. Үнэгүй.' },
+            { icon: Smartphone, t: 'Өргөдөл бөглө', d: 'Утсаа баталгаажуулж, нэр, регистр, дансаа оруулна. Админ батална — бодит хүмүүс л борлуулна.' },
             { icon: Link2, t: 'Бараа сонгоод холбоосоо ав', d: 'Бараа бүр дээр "Зарвал +₮" гэж хэдийг олохыг шууд харна. Нэг товчоор өөрийн холбоосыг авна.' },
             { icon: Share2, t: 'Хуваалц', d: 'Facebook, Instagram, Messenger, групп чат. AI бэлэн пост бичиж, зургийг нь татуулж өгнө.' },
             { icon: Banknote, t: 'Шимтгэлээ ав', d: 'Таны холбоосоор 30 хоногийн дотор захиалсан хүн бүрээс шимтгэл таны данс руу орно.' },
