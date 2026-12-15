@@ -1,24 +1,25 @@
-import { getShopPlan, getPlatformConfig } from './subscription-server';
+import { prisma } from './prisma';
+import { getPlatformFeePct, platformFeeOf } from './platform-fee';
 
-export async function calculateOrderCommission(
-  shopId: string,
-  orderTotal: number,
-  hasAffiliate: boolean
-) {
-  const { commissionRate } = await getShopPlan(shopId);
-  const affiliateRate = hasAffiliate
-    ? ((await getPlatformConfig('affiliate_rate')) ?? 15)
-    : 0;
-
-  const platformAmount = Math.round(orderTotal * commissionRate / 100);
-  const affiliateAmount = Math.round(orderTotal * affiliateRate / 100);
-  const sellerAmount = orderTotal - platformAmount - affiliateAmount;
-
+/**
+ * Хүргэгдсэн захиалгын мөнгөний хуваарилалт — бусад бүх газартай ижил дүрмээр:
+ *  - платформын шимтгэл: админы нэг тохиргоо (lib/platform-fee), багцаас хамаарахгүй
+ *  - борлуулагчийн комисс: бараа бүрийн тохиргоогоор бүртгэгдсэн бодит дүн (SellerCommission), таамаг хувь биш
+ */
+export async function calculateOrderCommission(orderId: string, orderTotal: number) {
+  const platformRate = await getPlatformFeePct();
+  const platformAmount = platformFeeOf(orderTotal, platformRate);
+  const commission = await prisma.sellerCommission.findUnique({
+    where: { orderId },
+    select: { commissionAmount: true, status: true },
+  }).catch(() => null);
+  const affiliateAmount = commission && commission.status !== 'cancelled' ? Math.round(commission.commissionAmount) : 0;
+  const sellerAmount = Math.max(0, Math.round(orderTotal - platformAmount - affiliateAmount));
   return {
     platformAmount,
     sellerAmount,
     affiliateAmount,
-    platformRate: commissionRate,
-    affiliateRate,
+    platformRate,
+    affiliateRate: orderTotal > 0 ? Math.round((affiliateAmount / orderTotal) * 1000) / 10 : 0,
   };
 }

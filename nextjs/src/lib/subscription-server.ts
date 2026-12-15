@@ -5,6 +5,7 @@
 
 import { prisma } from './prisma';
 import { PLANS, type PlanLimits } from './subscription';
+import { getPlatformFeePct } from './platform-fee';
 
 export async function getShopPlan(shopId: string) {
   const sub = await prisma.shopSubscription.findUnique({ where: { shopId } });
@@ -12,8 +13,8 @@ export async function getShopPlan(shopId: string) {
   const planKey = sub?.planKey ?? 'free';
   const plan = PLANS[planKey] ?? PLANS.free;
 
-  const platformDefault = await getPlatformConfig('commission_rate');
-  const commissionRate = sub?.commissionRate ?? plan.commissionRate ?? platformDefault ?? 5;
+  // Шимтгэл багцаас хамаарахгүй — бүх дэлгүүрт нэг платформын шимтгэл (lib/platform-fee)
+  const commissionRate = await getPlatformFeePct();
 
   const isActive = !sub || sub.status === 'active';
   const isExpired = sub?.expiresAt ? new Date(sub.expiresAt) < new Date() : false;

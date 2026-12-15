@@ -10,7 +10,7 @@
  * Төлөв бүрийн шилжилт updateMany(status нөхцөлтэй)-ээр нэг л удаа хийгдэнэ — давхар дарсан ч мөнгө давхар хөдлөхгүй.
  * Бүх дүн integer MNT.
  */
-import { PLATFORM_FEE_RATE_PUBLIC } from '@/lib/landed-cost-constants';
+import { platformFeePctCached } from '@/lib/platform-fee';
 import type { Order, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { restoreOrderStock } from '@/lib/order-stock';
@@ -19,7 +19,6 @@ import { getOrCreateWallet } from '@/lib/wallet-escrow';
 import { notifyUser } from '@/lib/notify';
 
 export const ESCROW_RELEASE_HOURS = 72;
-const PLATFORM_FEE_RATE = PLATFORM_FEE_RATE_PUBLIC;
 // Хүргэгдээгүй захиалга автоматаар шилжихгүй — хүргэгдсэн үед л жинхэнэ хугацаа тавигдана
 const NOT_DELIVERED_YET = new Date('2999-12-31T00:00:00Z');
 
@@ -33,7 +32,7 @@ function orderLabel(o: Pick<Order, 'id' | 'orderNumber'>) {
 export function sellerNetFor(o: Pick<Order, 'total' | 'sellerAmount' | 'affiliateAmount'>): number {
   if (o.sellerAmount && o.sellerAmount > 0) return Math.round(o.sellerAmount);
   const total = Math.round(Number(o.total) || 0);
-  return Math.max(0, Math.round(total * (1 - PLATFORM_FEE_RATE) - (Number(o.affiliateAmount) || 0)));
+  return Math.max(0, Math.round(total * (1 - platformFeePctCached() / 100) - (Number(o.affiliateAmount) || 0)));
 }
 
 const HELD_RE = /Цэвэр дүн (\d+)/;
@@ -151,7 +150,7 @@ export async function releaseEscrow(orderId: string, reason: string): Promise<bo
   if (moved.count === 0) return false;
 
   const order = (await prisma.order.findUnique({ where: { id: orderId } })) as OrderMoney | null;
-  const net = order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - PLATFORM_FEE_RATE));
+  const net = order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - platformFeePctCached() / 100));
   const held = heldNet(escrow.note, net);
 
   await prisma.order.update({ where: { id: orderId }, data: { escrowStatus: 'RELEASED' } });
@@ -204,7 +203,7 @@ export async function refundEscrow(orderId: string, reason: string): Promise<boo
   if (moved.count === 0) return false;
 
   const order = (await prisma.order.findUnique({ where: { id: orderId } })) as OrderMoney | null;
-  const net = heldNet(escrow.note, order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - PLATFORM_FEE_RATE)));
+  const net = heldNet(escrow.note, order ? sellerNetFor(order) : Math.round(escrow.amount * (1 - platformFeePctCached() / 100)));
   const refund = Math.round(escrow.amount);
   const label = order ? orderLabel(order) : orderId.slice(-6);
 

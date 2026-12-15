@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller } from '@/lib/api-auth'
 import { prisma } from '@/lib/prisma'
 import { getUsdRate } from '@/lib/fx'
+import { getPlatformFeePct } from '@/lib/platform-fee'
 import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { productKindOf, readPreorder } from '@/lib/product-kind'
 import { DROPSHIP_FROM } from '@/lib/dropship'
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
   let paused = 0
   // Албан ёсны AliExpress холбогдсон бол нийлүүлэгчийн одоогийн үнэ, төлөвийг шууд татна
   const aeLive = aeConfigured() && !!(await aeSession())
+  const feePct = await getPlatformFeePct()
 
   for (const d of dropships) {
     try {
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
       let costMnt: number
       let newPrice: number
       if (saved && d.supplierCurrency === 'USD') {
-        const calc = landedCost(sanitizeLanded(saved, { supplierPrice: d.supplierPrice, usdRate }))
+        const calc = landedCost({ ...sanitizeLanded(saved, { supplierPrice: d.supplierPrice, usdRate }), platformFeePct: feePct })
         costMnt = calc.landed
         newPrice = calc.sellPrice
       } else {

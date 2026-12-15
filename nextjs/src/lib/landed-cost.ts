@@ -13,6 +13,8 @@ export type LandedInput = {
   fxBufferPct: number;        // ханшийн эрсдэлийн нөөц %
   marginPct: number;          // буух өртөг дээрх цэвэр ашиг %
   affiliatePct: number;       // борлуулагчийн шимтгэл % (нээхгүй бол 0)
+  /** Платформын шимтгэл % — серверээс (админы тохиргоо). Өгөөгүй бол 2% */
+  platformFeePct?: number;
 };
 
 export type LandedResult = {
@@ -62,10 +64,11 @@ export function landedCost(i: LandedInput): LandedResult {
   const vat = (cif + duty) * (i.vatPct / 100);
   const landed = cif + duty + vat;
   // Платформын шимтгэл, борлуулагчийн шимтгэл зарах үнээс хасагдана — ашгийг түүний дараа үлдээнэ
-  const takeRate = PLATFORM_FEE_RATE_PUBLIC + i.affiliatePct / 100;
+  const feeRate = (Number.isFinite(i.platformFeePct) ? Number(i.platformFeePct) : PLATFORM_FEE_RATE_PUBLIC * 100) / 100;
+  const takeRate = feeRate + i.affiliatePct / 100;
   const raw = (landed * (1 + i.marginPct / 100)) / Math.max(0.05, 1 - takeRate);
   const sellPrice = Math.ceil(raw / 100) * 100; // 100₮-өөр дээш тоймлоно
-  const platformFee = sellPrice * PLATFORM_FEE_RATE_PUBLIC;
+  const platformFee = sellPrice * feeRate;
   const affiliate = sellPrice * (i.affiliatePct / 100);
   const r = (n: number) => Math.round(n);
   return {

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { json, errorJson, requireAuth } from '@/lib/api-auth';
 import { prisma } from '@/lib/prisma';
-import { HERDER_COMMISSION_RATE, getMyHerderShop } from '@/lib/herder';
+import { getMyHerderShop } from '@/lib/herder';
+import { getPlatformFeePct } from '@/lib/platform-fee';
 
 // GET /api/herder/my/earnings — орлогын хураангуй (integer MNT, шимтгэл хассан)
 export async function GET(req: NextRequest) {
@@ -16,8 +17,9 @@ export async function GET(req: NextRequest) {
     select: { id: true, orderNumber: true, total: true, sellerAmount: true, status: true, escrowStatus: true, confirmedAt: true, updatedAt: true },
   });
 
+  const feePct = await getPlatformFeePct();
   const net = (o: { total: number | null; sellerAmount: number | null }) =>
-    Math.round(o.sellerAmount && o.sellerAmount > 0 ? o.sellerAmount : (Number(o.total) || 0) * (1 - HERDER_COMMISSION_RATE));
+    Math.round(o.sellerAmount && o.sellerAmount > 0 ? o.sellerAmount : (Number(o.total) || 0) * (1 - feePct / 100));
 
   const released = { total: 0, count: 0 };
   const held = { total: 0, count: 0 };
@@ -48,6 +50,6 @@ export async function GET(req: NextRequest) {
       total: Math.round(Number(o.total) || 0),
       escrow: { holdAmount: net(o), releasedAt: (o.confirmedAt || o.updatedAt).toISOString() },
     })),
-    commissionRate: Math.round(HERDER_COMMISSION_RATE * 100), // хувиар (мобайл % гэж харуулна)
+    commissionRate: feePct, // хувиар (мобайл % гэж харуулна)
   });
 }

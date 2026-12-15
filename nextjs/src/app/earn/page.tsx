@@ -7,7 +7,8 @@ import MobileNav from '@/components/shared/MobileNav';
 import ProductCard from '@/components/store/ProductCard';
 import type { Product } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
-import { getEarnCatalog, PLATFORM_RATE, type EarnSummary } from '@/lib/earn-catalog';
+import { getEarnCatalog, type EarnSummary } from '@/lib/earn-catalog';
+import { getPlatformFeePct } from '@/lib/platform-fee';
 
 export const metadata: Metadata = {
   title: 'Зараад орлого ол — борлуулагч болох',
@@ -23,6 +24,7 @@ export default async function EarnPage() {
   const data: EarnSummary = await getEarnCatalog(60).catch(() => ({ products: [], productCount: 0, shopCount: 0, maxEarn: 0 }));
   const example = data.products[0];
   const exPrice = example ? (example.salePrice && example.salePrice > 0 && example.salePrice < example.price ? example.salePrice : example.price) : 0;
+  const PLATFORM_RATE = await getPlatformFeePct();
   const exPlatform = example ? Math.round((exPrice * PLATFORM_RATE) / 100) : 0;
 
   return (

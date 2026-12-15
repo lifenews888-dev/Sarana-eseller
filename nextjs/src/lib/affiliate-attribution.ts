@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 import { flagFraud, selfDealingReason } from '@/lib/fraud-guard';
+import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee';
 
 // Борлуулагчийн холбоосоор ирсэн худалдан авагчийг таних cookie.
 // Утга нь AffiliateLink.code (бараа тус бүрийн) эсвэл SellerProfile.username (ерөнхий) байна.
@@ -70,7 +71,6 @@ async function claimCustomer(buyerId: string | null | undefined, sellerProfileId
   await prisma.customerOwnership.create({ data: { buyerId, sellerProfileId, firstOrderId: orderId, expiresAt } }).catch(() => null);
 }
 
-const PLATFORM_RATE = 2; // escrow.ts PLATFORM_FEE_RATE-тэй ижил
 
 /**
  * Төлбөр баталгаажсаны дараа борлуулагчийн комиссыг бүртгэнэ.
@@ -138,7 +138,7 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
   const shopId = order.shopId || itemShop || products.find((p) => p.shopId)?.shopId;
   if (!shopId) return;
 
-  const platformAmount = Math.round((order.total * PLATFORM_RATE) / 100);
+  const platformAmount = platformFeeOf(order.total, await getPlatformFeePct());
   const effectiveRate = eligibleAmount > 0 ? Math.round((sellerAmount / eligibleAmount) * 1000) / 10 : 0;
   try {
     await prisma.sellerCommission.create({

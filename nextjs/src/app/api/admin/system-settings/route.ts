@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdminDB } from '@/lib/api-auth'
+import { clampFeePct, DEFAULT_PLATFORM_FEE_PCT } from '@/lib/platform-fee'
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdminDB(req)
@@ -28,7 +29,7 @@ export async function PUT(req: NextRequest) {
   const settings = await prisma.systemSettings.upsert({
     where: { key: 'main' },
     update: {
-      platformFee: body.platformFee,
+      // Шимтгэлийг «Шимтгэл» хуудас (/api/admin/commission) удирдана — энд өөрчлөхгүй
       storeMinCommission: body.storeMinCommission,
       storeMaxCommission: body.storeMaxCommission,
       listingMinCommission: body.listingMinCommission,
@@ -45,6 +46,7 @@ export async function PUT(req: NextRequest) {
     create: {
       key: 'main',
       ...body,
+      platformFee: clampFeePct(body?.platformFee) ?? DEFAULT_PLATFORM_FEE_PCT,
     },
   })
 

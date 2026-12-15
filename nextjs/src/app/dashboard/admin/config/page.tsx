@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { Save, Settings, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { confirmDialog } from '@/lib/confirm-dialog';
@@ -179,50 +180,10 @@ export default function AdminConfigPage() {
           </div>
         )}
 
-        {/* Commission */}
-        <div className="bg-dash-card border border-dash-border rounded-2xl p-6">
-          <h3 className="text-white font-bold mb-6 flex items-center gap-2">&#128176; Комисс тохиргоо</h3>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">
-                Platform комисс (%) <span className="text-white/20 font-normal">— бүх шинэ захиалгад</span>
-              </label>
-              <div className="flex gap-2">
-                <input id="commission_rate_input" type="number" defaultValue={getVal('commission_rate') || '5'}
-                  className="flex-1 bg-dash-elevated text-white border border-dash-border rounded-xl px-4 py-3 text-sm outline-none focus:border-dash-accent" />
-                <button onClick={() => {
-                  const el = document.getElementById('commission_rate_input') as HTMLInputElement;
-                  updateConfig('commission_rate', el?.value || '5');
-                }}
-                  disabled={saving === 'commission_rate'}
-                  className="px-4 bg-dash-accent text-white rounded-xl font-bold text-xs border-none cursor-pointer hover:bg-[#4F46E5] transition flex items-center gap-1.5">
-                  <Save className="w-3.5 h-3.5" /> {saving === 'commission_rate' ? '...' : 'Хадгалах'}
-                </button>
-              </div>
-              {getDate('commission_rate') && <p className="text-[10px] text-white/20 mt-1">Сүүлд: {getDate('commission_rate')}</p>}
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-white/40 uppercase tracking-widest mb-2">
-                Affiliate комисс (%) <span className="text-white/20 font-normal">— борлуулагчид</span>
-              </label>
-              <div className="flex gap-2">
-                <input id="affiliate_rate_input" type="number" defaultValue={getVal('affiliate_rate') || '15'}
-                  className="flex-1 bg-dash-elevated text-white border border-dash-border rounded-xl px-4 py-3 text-sm outline-none focus:border-dash-accent" />
-                <button onClick={() => {
-                  const el = document.getElementById('affiliate_rate_input') as HTMLInputElement;
-                  updateConfig('affiliate_rate', el?.value || '15');
-                }}
-                  disabled={saving === 'affiliate_rate'}
-                  className="px-4 bg-dash-accent text-white rounded-xl font-bold text-xs border-none cursor-pointer hover:bg-[#4F46E5] transition flex items-center gap-1.5">
-                  <Save className="w-3.5 h-3.5" /> {saving === 'affiliate_rate' ? '...' : 'Хадгалах'}
-                </button>
-              </div>
-              {getDate('affiliate_rate') && <p className="text-[10px] text-white/20 mt-1">Сүүлд: {getDate('affiliate_rate')}</p>}
-            </div>
-          </div>
-        </div>
+        {/* Шимтгэлийг зөвхөн «Шимтгэл» хуудсанд тохируулна (бодит тооцоонд үйлчилдэг ганц газар) */}
+        <Link href="/dashboard/admin/commission" className="block rounded-2xl border border-dash-border bg-dash-card p-4 text-sm text-white/70 no-underline hover:text-white">
+          &#128176; Платформын шимтгэл → <b>Шимтгэл</b> хуудсанд тохируулна
+        </Link>
 
         {/* Seller Registration */}
         <div className="bg-dash-card border border-dash-border rounded-2xl p-6">

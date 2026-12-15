@@ -1,6 +1,7 @@
 'use client';
 
 import Navbar from '@/components/shared/Navbar';
+import { usePlatformFeePct } from '@/lib/hooks/usePlatformFee';
 import Footer from '@/components/shared/Footer';
 
 const sections = [
@@ -41,7 +42,7 @@ const sections = [
     items: [
       'Гэрээт компани Eseller.mn-тэй гэрээ байгуулсны дараа зар оруулах эрхтэй.',
       'Агентууд гэрээт компанийн нэрийн өмнөөс зар оруулна.',
-      'Commission хуваалт: Платформ 2% + Агент % + Компани % (гэрээгээр тохируулна).',
+      'Commission хуваалт: Платформ {FEE}% + Агент % + Компани % (гэрээгээр тохируулна).',
       'Сар бүрийн 1-нд нэхэмжлэл гарна.',
     ],
   },
@@ -65,7 +66,7 @@ const sections = [
   {
     title: '8. COMMISSION СИСТЕМ',
     items: [
-      'Платформын fee: 2%.',
+      'Платформын шимтгэл: {FEE}%.',
       'Affiliate commission: дэлгүүр тохируулна (5-30%).',
       'Зарын зуучлал: зарын эзэн тохируулна (0-15%).',
       'ESL-XXXXXX баталгаажуулалтын код 48 цагийн дотор хүчинтэй.',
@@ -91,6 +92,7 @@ const sections = [
 ];
 
 export default function TermsPage() {
+  const feePct = usePlatformFeePct();
   return (
     <div className="min-h-screen bg-[var(--esl-bg-page)]">
       <Navbar />
@@ -110,7 +112,7 @@ export default function TermsPage() {
                     <span className="text-[var(--esl-text-disabled)] shrink-0">
                       {section.title.split('.')[0]}.{i + 1}
                     </span>
-                    {item}
+                    {item.replace('{FEE}', String(feePct))}
                   </li>
                 ))}
               </ul>

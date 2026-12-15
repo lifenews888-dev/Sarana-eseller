@@ -8,6 +8,7 @@ import { resolveReferral } from '@/lib/affiliate-attribution';
 import { notifyUser } from '@/lib/notify';
 import { DIRECT_PAYMENT_METHOD, hasDirectPayment } from '@/lib/shop-payment';
 import { newTrackingCode, nextOrderNumber } from '@/lib/order-number';
+import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee'
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,8 +50,8 @@ export async function POST(req: NextRequest) {
       image: i.image,
     }));
 
-    // Platform fee 2%
-    const platformFee = Math.round(amount * 0.02)
+    // Платформын шимтгэл — админы тохиргооноос (lib/platform-fee)
+    const platformFee = platformFeeOf(amount, await getPlatformFeePct())
     const sellerAmount = amount - platformFee
 
     // Шууд төлбөр (апп): худалдан авагч дэлгүүрийн данс/QR руу шилжүүлнэ — QPay нэхэмжлэл үүсгэхгүй
