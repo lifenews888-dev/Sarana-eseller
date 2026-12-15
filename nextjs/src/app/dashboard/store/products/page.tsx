@@ -95,6 +95,15 @@ export default function ProductsPage() {
   }), [products]);
 
   function openAdd() { setForm(EMPTY_FORM); setEditingId(null); setModalTab('info'); setShowModal(true); }
+  // «Бараа нэмэх» холбоос (/products/new → ?add=1) — шууд нэмэх цонх нээнэ
+  useEffect(() => {
+    if (typeof window === 'undefined' || new URLSearchParams(window.location.search).get('add') !== '1') return;
+    const t = window.setTimeout(() => {
+      setForm(EMPTY_FORM); setEditingId(null); setModalTab('info'); setShowModal(true);
+      window.history.replaceState(null, '', window.location.pathname);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
   function openEdit(p: Product) {
     setForm({
       name: p.name, description: p.description || '', price: String(p.price),

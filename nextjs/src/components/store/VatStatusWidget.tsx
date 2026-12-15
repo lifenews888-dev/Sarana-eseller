@@ -7,8 +7,9 @@ export default function VatStatusWidget() {
 
   useEffect(() => {
     fetch('/api/admin/system-settings')
-      .then((r) => r.json())
-      .then((d) => setVatEnabled(!!d.systemSettings?.vatEnabled))
+      // Админы API — дэлгүүр эзэнд 403 буцаадаг тул «НОАТ идэвхгүй» гэж худал харуулахгүй, нуух
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setVatEnabled(d?.systemSettings ? !!d.systemSettings.vatEnabled : null))
       .catch(() => setVatEnabled(null));
   }, []);
 

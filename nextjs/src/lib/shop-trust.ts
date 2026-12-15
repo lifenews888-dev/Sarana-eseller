@@ -26,7 +26,9 @@ export function shopTrustChecklist(shop: ShopTrustFields, inStockCount: number):
       key: 'location',
       label: 'Байршил баталгаажсан',
       ok: shop.locationStatus === 'verified',
-      hint: shop.locationStatus === 'rejected' ? 'Байршил татгалзагдсан — хаягаа засаад админд хандана уу' : 'Админ таны дэлгүүрийн хаягийг шалгаж баталгаажуулна',
+      hint: shop.locationStatus === 'rejected'
+        ? 'Байршил татгалзагдсан — Тохиргоо хэсэгт хаягаа засна уу, админ дахин шалгана'
+        : 'Тохиргоо хэсэгт дүүрэг, хаягаа бүрэн оруулна — админ шалгаж баталгаажуулна',
     },
     {
       key: 'delivery',
@@ -38,7 +40,9 @@ export function shopTrustChecklist(shop: ShopTrustFields, inStockCount: number):
       key: 'escrow',
       label: 'QPay дундын данс (escrow)',
       ok: facts.escrow,
-      hint: 'Худалдан авагчийн мөнгө бараа хүргэгдэх хүртэл дундын дансанд хадгалагдана',
+      hint: facts.escrow
+        ? 'Худалдан авагчийн мөнгө бараа хүргэгдэх хүртэл дундын дансанд хадгалагдана'
+        : 'eseller-ийн QPay дундын данс хараахан идэвхжээгүй — идэвхжмэгц автоматаар хангагдана, танаас хийх зүйлгүй',
     },
     {
       key: 'registration',
