@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle, Clock, MapPin, Package, Phone, RefreshCw, Store, Truck } from 'lucide-react';
+import { CheckCircle, Clock, Lock, MapPin, Package, Phone, RefreshCw, ShieldCheck, Store, Truck } from 'lucide-react';
 import { formatPrice, cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/shared/Toast';
@@ -66,6 +66,8 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [availableCount, setAvailableCount] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Админаар батлагдаагүй жолооч — захиалга харахгүй, өргөдөл рүү чиглүүлнэ
+  const [gate, setGate] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +77,8 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
         fetch(`/api/driver/orders?type=${type}`, { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
         fetch('/api/driver/revenue', { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
       ]);
+      if (list?.code === 'driver_not_approved') { setGate(list.error || 'Жолоочийн бүртгэл баталгаажаагүй'); setOrders([]); return; }
+      setGate(null);
       const rows: DriverOrder[] = list?.data?.orders || list?.orders || [];
       setOrders(rows);
       if (tab === 'available') setAvailableCount(rows.length);
@@ -122,6 +126,24 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
     : tab === 'mine'
       ? ['Идэвхтэй хүргэлт алга', '«Авах боломжтой» хэсгээс захиалга аваарай.']
       : ['Хүргэсэн захиалга алга', 'Хүргэсэн захиалгууд энд хадгалагдана.'];
+
+  if (gate) {
+    return (
+      <DashboardPage>
+        <DashboardHeader badge="Жолоочийн самбар" title={`Сайн байна уу, ${firstName}!`} subtitle="Захиалга авахын өмнө жолоочийн бүртгэлээ баталгаажуулна." />
+        <DashboardPanel title="Жолоочийн баталгаажуулалт">
+          <div className="py-6 text-center">
+            <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-[#E8242C]" />
+            <p className="m-0 text-sm font-semibold text-[var(--esl-text-primary)]">{gate}</p>
+            <p className="m-0 mx-auto mt-1 max-w-md text-xs text-[var(--esl-text-muted)]">
+              Худалдан авагчдын утас, хаяг зөвхөн шалгагдсан жолоочид харагдана. Утас, овог нэр, регистр, жолооны үнэмлэх, улсын дугаараа бөглөнө — админ хянаж батална.
+            </p>
+            <Link href="/become-driver" className="mt-4 inline-flex h-11 items-center rounded-xl bg-[#E8242C] px-5 text-sm font-bold text-white no-underline">Өргөдөл бөглөх / төлөв харах</Link>
+          </div>
+        </DashboardPanel>
+      </DashboardPage>
+    );
+  }
 
   return (
     <DashboardPage>
@@ -204,6 +226,9 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span><b>Хүргэх:</b> {addr}</span>
                     </a>
+                  )}
+                  {tab === 'available' && (
+                    <p className="m-0 mt-2 flex items-center gap-1.5 text-[11px] text-[var(--esl-text-muted)]"><Lock className="h-3 w-3" /> Утас, бүтэн хаяг захиалгыг авсны дараа харагдана</p>
                   )}
                   {o.delivery?.note && (
                     <p className="m-0 mt-2 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-600">📝 {o.delivery.note}</p>

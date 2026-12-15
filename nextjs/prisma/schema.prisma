@@ -104,6 +104,29 @@ model User {
   savedAddresses SavedAddress[]
 }
 
+// Жолоочийн баталгаажуулалт — админ батлахаас өмнө захиалга, худалдан авагчийн мэдээлэл харагдахгүй
+model DriverProfile {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String    @unique @db.ObjectId
+  legalName      String
+  registerNumber String
+  licenseNumber  String
+  vehicleType    String    // car | motorbike | bicycle | foot
+  plateNumber    String?
+  area           String?   // ажиллах дүүрэг/бүс
+  status         String    @default("pending") // pending | approved | rejected | suspended
+  note           String?
+  submittedAt    DateTime  @default(now())
+  reviewedBy     String?   @db.ObjectId
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([registerNumber])
+  @@map("driver_profiles")
+}
+
 model Product {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId
   userId        String?  @db.ObjectId
