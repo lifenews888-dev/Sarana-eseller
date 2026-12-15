@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 
 // GET — бүх hero banner жагсаалт
 export async function GET(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   const banners = await prisma.heroBanner.findMany({
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
 // POST — шинэ banner нэмэх
 export async function POST(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   const body = await req.json();

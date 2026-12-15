@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 
 // GET /api/admin/config — list all platform configs
 export async function GET(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   try {
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
 
 // PATCH /api/admin/config — upsert a config value
 export async function PATCH(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   try {

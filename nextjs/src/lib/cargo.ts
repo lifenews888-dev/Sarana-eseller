@@ -237,3 +237,48 @@ export async function parcelBlocksShopStatus(orderId: string, nextStatus: string
   if (['OUT_FOR_DELIVERY', 'HANDED_AIMAG', 'DELIVERED', 'CANCELLED'].includes(p.status)) return null;
   return `Энэ захиалга карго-гоор ирж байна (${CARGO_LABEL[p.status as CargoStatus] || p.status}). eseller агуулахаас гарсны дараа хүргэлтэд шилжинэ.`;
 }
+
+// ── Админы засвар (бүгд түүхэнд бичигдэнэ) ─────────────
+
+/** Жинг засах — суутгасан дүнгийн зөрүүг нэмж суутгах эсвэл буцаана */
+export async function reweighParcel(parcelId: string, kg: number, byId: string, reason: string) {
+  if (!(kg > 0 && kg <= 500)) throw new CargoError('Жин 0–500 кг байна');
+  const p = await prisma.cargoParcel.findUnique({ where: { id: parcelId } });
+  if (!p) throw new CargoError('Ачаа олдсонгүй', 404);
+  if (p.cargoFee == null) throw new CargoError('Жинлээгүй ачаа — "Жинлэх" ашиглана уу');
+  const cfg = await getCargoConfig();
+  const fee = cargoFeeFor(kg, cfg);
+  const diff = fee - p.cargoFee;
+  if (diff > 0) {
+    const ok = await charge(p.shopId, diff, `Карго ${p.code} жин засвар: +${diff.toLocaleString('en-US')}₮ (${reason})`, p.id, byId);
+    if (!ok) throw new CargoError(`Дэлгүүрийн үлдэгдэл ${diff.toLocaleString('en-US')}₮ нэмж суутгахад хүрэлцэхгүй`);
+  } else if (diff < 0) {
+    await credit(p.shopId, -diff, 'refund', `Карго ${p.code} жин засвар: буцаалт (${reason})`, byId, { parcelId: p.id });
+  }
+  return prisma.cargoParcel.update({
+    where: { id: p.id },
+    data: { weightKg: kg, cargoFee: fee, events: { push: event(p.status, byId, `Жин засвар ${p.weightKg ?? '?'} → ${kg} кг (${reason})`) } },
+  });
+}
+
+/** Ачааг цуцлах — сонговол суутгасан карго, хүргэлтийн төлбөрийг дэлгүүрт буцаана */
+export async function cancelParcel(parcelId: string, byId: string, reason: string, refund: boolean) {
+  const p = await prisma.cargoParcel.findUnique({ where: { id: parcelId } });
+  if (!p) throw new CargoError('Ачаа олдсонгүй', 404);
+  if (['DELIVERED', 'CANCELLED'].includes(p.status)) throw new CargoError('Хүргэгдсэн эсвэл цуцлагдсан ачаа');
+  const paid = (p.cargoFee ?? 0) + (p.lastMileFee ?? 0);
+  if (refund && paid > 0) await credit(p.shopId, paid, 'refund', `Ачаа ${p.code} цуцлагдсан — буцаалт (${reason})`, byId, { parcelId: p.id });
+  return setStatus(p.id, 'CANCELLED', byId, `Админ цуцалсан: ${reason}${refund && paid ? ` · ${paid.toLocaleString('en-US')}₮ буцаасан` : ''}`, { holdReason: null });
+}
+
+/** Буруу дарсан төлвийг засах (мөнгөний хөдөлгөөнгүй алхмуудын хооронд) */
+export const OVERRIDABLE: CargoStatus[] = ['AWAITING_ORDER', 'ORDERED', 'RECEIVED_CN', 'IN_TRANSIT', 'AT_UB'];
+export async function overrideStatus(parcelId: string, status: CargoStatus, byId: string, reason: string) {
+  if (!OVERRIDABLE.includes(status)) throw new CargoError('Энэ төлөвт гараар шилжүүлэхгүй — зохих товчийг ашиглана уу');
+  const p = await prisma.cargoParcel.findUnique({ where: { id: parcelId } });
+  if (!p) throw new CargoError('Ачаа олдсонгүй', 404);
+  if (!OVERRIDABLE.includes(p.status as CargoStatus) && p.status !== 'HOLD') throw new CargoError('Агуулахаас гарсан, хүргэгдсэн эсвэл цуцлагдсан ачааг засахгүй');
+  if (p.cargoFee != null && status !== 'AT_UB') throw new CargoError('Каргоны төлбөр суутгагдсан ачааг өмнөх алхам руу буцаахгүй — цуцалж буцаалт хийнэ үү');
+  const data: Prisma.CargoParcelUpdateInput = ['AWAITING_ORDER', 'ORDERED'].includes(status) ? { shipmentId: null } : {};
+  return setStatus(p.id, status, byId, `Админ засвар (${p.status} → ${status}): ${reason}`, { ...data, holdReason: null });
+}

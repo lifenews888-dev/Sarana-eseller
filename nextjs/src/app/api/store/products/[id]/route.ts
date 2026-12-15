@@ -39,6 +39,11 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const saleError = getSalePriceWriteError(price, salePrice);
   if (saleError) return NextResponse.json({ success: false, error: saleError }, { status: 400 });
 
+  // Админ хориглосон барааг дэлгүүр засварлах, идэвхжүүлэх боломжгүй
+  if (loaded.product.adminBlocked) {
+    return NextResponse.json({ success: false, error: `Энэ барааг админ хориглосон: ${loaded.product.adminBlockReason || 'журам зөрчсөн'}` }, { status: 403 });
+  }
+
   const product = await prisma.product.update({
     where: { id: loaded.product.id },
     data: {

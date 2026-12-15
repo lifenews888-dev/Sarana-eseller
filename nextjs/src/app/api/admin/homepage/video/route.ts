@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 
 function uploadStorageUnavailable(): NextResponse {
@@ -11,7 +11,7 @@ function uploadStorageUnavailable(): NextResponse {
 }
 
 export async function POST(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
   if (!process.env.BLOB_READ_WRITE_TOKEN) return uploadStorageUnavailable();
 

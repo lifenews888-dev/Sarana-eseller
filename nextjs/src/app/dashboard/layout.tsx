@@ -208,6 +208,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
       { href: '/dashboard/admin/affiliates', icon: '🪪', label: 'Борлуулагчийн өргөдөл', isNew: true },
       { href: '/dashboard/admin/fraud', icon: '🚨', label: 'Шударга байдал', isNew: true },
       { href: '/dashboard/admin/cargo', icon: '📦', label: 'Карго нэгтгэл', isNew: true },
+      { href: '/dashboard/admin/products', icon: '🛍️', label: 'Барааны хяналт', isNew: true },
       { href: '/dashboard/admin/shops', icon: '🏪', label: 'Дэлгүүрүүд' },
       { href: '/dashboard/admin/listing-reports', icon: '🚩', label: 'Зарын гомдол', isNew: true },
       { href: '/dashboard/admin/herders', icon: '🐑', label: 'Малчид', isNew: true },

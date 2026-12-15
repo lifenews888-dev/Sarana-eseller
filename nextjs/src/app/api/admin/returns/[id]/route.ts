@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 import { sendEmail, buildEmailTemplate } from '@/lib/marketing/EmailService';
 import { sendSMS } from '@/lib/marketing/SMSService';
 import { refundEscrow, releaseEscrow } from '@/lib/escrow';
@@ -11,7 +11,7 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   const { id } = await params;

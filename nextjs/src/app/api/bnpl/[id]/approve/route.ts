@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { json, errorJson, requireAdmin } from '@/lib/api-auth';
+import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(req: NextRequest,
   ctx: { params: Promise<{ id: string }> },) {
   // Аюулгүй байдал: зөвхөн админ (өмнө нь нэвтрэлтгүй дуудагдах боломжтой байсан)
-  const adminUser = requireAdmin(req);
+  const adminUser = await requireAdminDB(req);
   if (adminUser instanceof NextResponse) return adminUser;
   const { id } = await ctx.params;
 

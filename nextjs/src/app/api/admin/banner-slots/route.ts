@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 
 export async function GET(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireAdminDB(req);
     if (admin instanceof NextResponse) return admin;
     const slots = await prisma.bannerSlot.findMany({
       orderBy: { sortOrder: 'asc' },
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
+    const admin = await requireAdminDB(req);
     if (admin instanceof NextResponse) return admin;
     const body = await req.json();
     const slot = await prisma.bannerSlot.create({

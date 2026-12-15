@@ -25,6 +25,8 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if ('error' in loaded) return loaded.error;
   const { herder, product } = loaded;
 
+  if (product.adminBlocked) return errorJson(`Энэ барааг админ хориглосон: ${product.adminBlockReason || 'журам зөрчсөн'}`, 403);
+
   const body = await req.json().catch(() => ({}));
   const parsed = parseHerderProductInput(body, true);
   if ('error' in parsed) return errorJson(parsed.error);

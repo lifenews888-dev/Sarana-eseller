@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { generateWorkReport } from '@/lib/ai/analyzeSystem';
 
 // GET /api/admin/ai/report — хийгдсэн ажлын тайлан + AI дүгнэлт
 export async function GET(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   try {
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/admin/ai/report — git commit тайлан үүсгэх
 export async function POST(req: NextRequest) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   try {

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 import { LIVE_PLANS, LivePlanKey } from '@/lib/live-plans';
 
 // GET /api/admin/live-plans — list all shops with live plans + stats
 export async function GET(req: NextRequest) {
-  const user = requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   try {
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
 
 // PUT /api/admin/live-plans — update a shop's plan
 export async function PUT(req: NextRequest) {
-  const user = requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   try {

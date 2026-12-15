@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // PUT — засах
 export async function PUT(req: NextRequest, ctx: Ctx) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   const { id } = await ctx.params;
@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
 
 // DELETE — устгах
 export async function DELETE(req: NextRequest, ctx: Ctx) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   const { id } = await ctx.params;
@@ -54,7 +54,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
 
 // PATCH — order/isActive өөрчлөх
 export async function PATCH(req: NextRequest, ctx: Ctx) {
-  const admin = await requireAdmin(req);
+  const admin = await requireAdminDB(req);
   if (admin instanceof NextResponse) return admin;
 
   const { id } = await ctx.params;

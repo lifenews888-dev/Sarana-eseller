@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 import { LIVE_PLANS } from '@/lib/live-plans';
 
 // GET /api/admin/live-plans/revenue — live plan revenue stats
 export async function GET(req: NextRequest) {
-  const user = requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   try {
