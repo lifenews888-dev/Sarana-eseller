@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, requireAdminDB } from '@/lib/api-auth';
+import { envMeta, integrationConfig } from '@/lib/vercel-env';
 
 // GET /api/admin/system-health — зөвхөн уншина: DB хурд, хэмжээ, гол коллекцийн тоо, индексүүд
 const COLLECTIONS = ['users', 'shops', 'products', 'orders', 'feed_items', 'seller_profiles', 'cargo_parcels', 'reviews', 'user_notifications'];
@@ -32,8 +33,13 @@ export async function GET(req: NextRequest) {
   await prisma.product.findMany({ where: { isActive: true }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true } });
   const productQueryMs = Date.now() - t1;
 
+  // DATABASE_URL хэрхэн үүссэн (Vercel-ийн MongoDB интеграц уу, гараар уу) — утгагүй
+  const dbEnv = await envMeta('DATABASE_URL').catch(() => null);
+  const integId = dbEnv?.find((e) => e.configurationId)?.configurationId;
+  const dbIntegration = integId ? await integrationConfig(integId).catch(() => null) : null;
+
   return json({
-    pingMs, productQueryMs,
+    pingMs, dbEnv, dbIntegration, productQueryMs,
     db: db ? { dataMB: db.dataSize, storageMB: db.storageSize, indexMB: db.indexSize, objects: db.objects, collections: db.collections } : null,
     mongoVersion: build?.version ?? null,
     region: process.env.VERCEL_REGION ?? null,
