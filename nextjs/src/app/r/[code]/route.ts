@@ -19,7 +19,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
     const link = await prisma.affiliateLink.findUnique({ where: { code }, select: { id: true, productId: true } });
     if (link) {
       matched = true;
-      await prisma.affiliateLink.update({ where: { id: link.id }, data: { clicks: { increment: 1 } } }).catch(() => null);
+      // Нэг хүний давтан товшилтыг тоолохгүй (cookie нь аль хэдийн энэ код бол)
+      if (req.cookies.get(REF_COOKIE)?.value !== code) {
+        await prisma.affiliateLink.update({ where: { id: link.id }, data: { clicks: { increment: 1 } } }).catch(() => null);
+      }
       target = `${origin}/product/${link.productId}`;
     } else {
       const profile = await prisma.sellerProfile.findUnique({

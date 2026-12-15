@@ -29,11 +29,26 @@ export async function POST(req: NextRequest) {
   const existing = await prisma.review.findFirst({ where: { productId, buyerId: user.id } });
   if (existing) return NextResponse.json({ error: 'Та аль хэдийн үнэлгээ өгсөн' }, { status: 400 });
 
-  let isVerified = false;
-  if (orderId) { const order = await prisma.order.findFirst({ where: { id: orderId, userId: user.id, status: 'delivered' } }); isVerified = !!order; }
+  // Шударга үнэлгээ: зөвхөн энэ барааг худалдан авч, хүлээн авсан хүн бичнэ
+  if (typeof productId !== 'string' || !/^[a-f0-9]{24}$/i.test(productId)) return NextResponse.json({ error: 'Бараа буруу' }, { status: 400 });
+  const delivered = await prisma.order.findMany({
+    where: { userId: user.id, status: 'delivered' },
+    select: { id: true, items: true },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+  });
+  const bought = delivered.find((o) => (Array.isArray(o.items) ? o.items : []).some((i) => {
+    const it = i as { productId?: unknown; product?: unknown } | null;
+    return it && (it.productId === productId || it.product === productId);
+  }));
+  if (!bought) {
+    return NextResponse.json({ error: 'Үнэлгээг зөвхөн энэ барааг худалдан авч хүлээн авсан хүн бичнэ' }, { status: 403 });
+  }
+  const isVerified = true;
+  const verifiedOrderId = typeof orderId === 'string' && orderId === bought.id ? orderId : bought.id;
 
   const review = await prisma.review.create({
-    data: { productId, buyerId: user.id, buyerName: user.name, orderId, rating, title, comment, images: sanitizeImageUrls(images), isVerified, status: 'APPROVED' },
+    data: { productId, buyerId: user.id, buyerName: user.name, orderId: verifiedOrderId, rating, title, comment, images: sanitizeImageUrls(images), isVerified, status: 'APPROVED' },
   });
 
   // Update product rating

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
+import { flagFraud, selfDealingReason } from '@/lib/fraud-guard';
 
 // Борлуулагчийн холбоосоор ирсэн худалдан авагчийг таних cookie.
 // Утга нь AffiliateLink.code (бараа тус бүрийн) эсвэл SellerProfile.username (ерөнхий) байна.
@@ -80,7 +81,7 @@ const PLATFORM_RATE = 2.5;
 export async function recordAffiliateCommission(orderId: string): Promise<void> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true, status: true, attributionType: true, userId: true },
+    select: { id: true, total: true, shopId: true, items: true, sellerProfileId: true, referralCode: true, status: true, attributionType: true, userId: true, delivery: true },
   });
   if (!order?.sellerProfileId || !order.total || order.status === 'cancelled') return;
   const exists = await prisma.sellerCommission.findUnique({ where: { orderId }, select: { id: true } });
@@ -88,9 +89,16 @@ export async function recordAffiliateCommission(orderId: string): Promise<void> 
 
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: order.sellerProfileId },
-    select: { id: true, isActive: true },
+    select: { id: true, isActive: true, userId: true },
   });
   if (!seller?.isActive) return;
+
+  // Шударга байдал: өөрөөсөө / өөрийн утсаар / өөрийн дэлгүүрээс авсан бол шимтгэлгүй, админд дохио
+  const selfReason = await selfDealingReason(order, seller.userId);
+  if (selfReason) {
+    await flagFraud({ kind: 'self_dealing', severity: 'high', orderId, sellerProfileId: seller.id, userId: order.userId, detail: `${selfReason} — шимтгэл тооцоогүй` });
+    return;
+  }
 
   type Item = { productId?: unknown; product?: unknown; price?: unknown; quantity?: unknown; shopId?: unknown };
   const items: Item[] = (Array.isArray(order.items) ? (order.items as unknown[]) : [])
@@ -177,7 +185,14 @@ export async function voidAffiliateCommission(orderId: string): Promise<void> {
   await prisma.affiliateConversion.updateMany({ where: { orderId }, data: { status: 'cancelled' } }).catch(() => null);
 }
 
-/** Захиалга хүргэгдвэл комисс баталгаажна (дэлгүүр борлуулагчид төлөх ёстой болно). */
-export async function confirmAffiliateCommission(orderId: string): Promise<void> {
+/**
+ * Комисс баталгаажих: дундын данстай захиалгад зөвхөн escrow RELEASED (72ц маргаангүй / худалдан авагч баталгаажуулсан) үед,
+ * шууд төлбөртэй захиалгад хүргэгдмэгц. Хүргэгдмэгц шууд баталгаажуулбал буцаалт/маргааны үед мөнгө алдагдана.
+ */
+export async function confirmAffiliateCommission(orderId: string, opts: { fromEscrowRelease?: boolean } = {}): Promise<void> {
+  if (!opts.fromEscrowRelease) {
+    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { escrowStatus: true } }).catch(() => null);
+    if (o?.escrowStatus === 'HOLDING' || o?.escrowStatus === 'DISPUTED') return;
+  }
   await prisma.sellerCommission.updateMany({ where: { orderId, status: 'pending' }, data: { status: 'confirmed' } }).catch(() => null);
 }
