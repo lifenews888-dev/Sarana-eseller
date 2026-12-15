@@ -2,15 +2,22 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { ALLOWED_KEYS, INTEGRATIONS, integrationStatus } from '@/lib/platform-integrations';
+import { aeAuthStatus, aeConfigured, aeSearch, aeSession } from '@/lib/aliexpress-ds';
 import { redeployProduction, removeEnv, upsertEnv, vercelEnvEnabled, vercelProjectOk } from '@/lib/vercel-env';
 
 // GET /api/admin/integrations — бүх холболтын төлөв (утга хэзээ ч буцаахгүй)
 export async function GET(req: NextRequest) {
   const auth = await requireAdminDB(req);
   if (auth instanceof Response) return auth;
+  const ae = await aeAuthStatus();
   return json({
     canEdit: vercelEnvEnabled(),
-    integrations: INTEGRATIONS.map((i) => ({ ...i, status: integrationStatus(i) })),
+    integrations: INTEGRATIONS.map((i) => {
+      const status = integrationStatus(i);
+      // AliExpress: түлхүүрээс гадна AliExpress бүртгэл (OAuth) холбогдсон байх ёстой
+      if (i.id === 'aliexpress' && status.configured && !ae.connected) return { ...i, status: { ...status, configured: false, partial: true } };
+      return { ...i, status };
+    }),
   });
 }
 
@@ -28,6 +35,12 @@ async function test(id: string): Promise<{ ok: boolean; message: string }> {
         return r.ok ? { ok: true, message: 'QPay токен авлаа' } : { ok: false, message: `QPay ${r.status} — нэвтрэх мэдээлэл буруу` };
       }
       case 'aliexpress': {
+        if (!aeConfigured()) return { ok: false, message: 'App Key, App Secret тохируулаагүй' };
+        if (!(await aeSession())) return { ok: false, message: 'AliExpress бүртгэл холбогдоогүй — «AliExpress бүртгэлээ холбох» дарна уу' };
+        const found = await aeSearch('scarf', 1);
+        return found.length ? { ok: true, message: `AliExpress ажиллаж байна (${found.length} бараа олдлоо)` } : { ok: false, message: 'Холбогдсон ч хайлт хоосон буцлаа' };
+      }
+      case 'aliexpress_rapid': {
         if (!env.RAPIDAPI_KEY) return { ok: false, message: 'Тохируулаагүй' };
         const r = await fetch('https://aliexpress-datahub.p.rapidapi.com/item_search_3?q=scarf&page=1', {
           signal: t(15000), headers: { 'x-rapidapi-host': 'aliexpress-datahub.p.rapidapi.com', 'x-rapidapi-key': env.RAPIDAPI_KEY },

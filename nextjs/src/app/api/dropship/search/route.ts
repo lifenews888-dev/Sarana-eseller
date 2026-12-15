@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller } from '@/lib/api-auth'
 import { shippingDaysFrom } from '@/lib/dropship'
+import { aeConfigured, aeSearch, aeSession } from '@/lib/aliexpress-ds'
 
-async function searchAliExpress(keyword: string, page = 1) {
+/** Хуучин, төлбөртэй гуравдагч үйлчилгээ — албан ёсны AliExpress холбогдоогүй үед л ашиглагдана */
+async function searchAliExpressRapid(keyword: string, page = 1) {
   if (!process.env.RAPIDAPI_KEY) throw new Error('NOT_CONFIGURED')
   const res = await fetch(
     `https://aliexpress-datahub.p.rapidapi.com/item_search_3?q=${encodeURIComponent(keyword)}&page=${page}`,
@@ -70,8 +72,20 @@ export async function GET(req: NextRequest) {
   try {
     let products: DropshipSearchItem[] = []
 
-    if (source === 'aliexpress') {
-      const data = await searchAliExpress(q, page)
+    if (source === 'aliexpress' && aeConfigured() && await aeSession()) {
+      // Албан ёсны AliExpress Dropshipping API — үнэгүй, AliExpress-ээс шууд
+      products = (await aeSearch(q, page)).map((p) => ({
+        ...p,
+        supplierName: 'aliexpress',
+        // Хайлтын хариунд нөөц, хүргэлт ирдэггүй — импортлох үед барааны дэлгэрэнгүйгээс бодитоор авна
+        supplierStock: null,
+        shipping: 'Импортлох үед тодорхойлогдоно',
+        shippingDays: null,
+        official: true,
+      }))
+    } else if (source === 'aliexpress') {
+      if (aeConfigured() && !process.env.RAPIDAPI_KEY) throw new Error('NOT_CONNECTED')
+      const data = await searchAliExpressRapid(q, page)
       const items =
         data.result?.resultList ||
         data.result?.items ||
@@ -130,6 +144,9 @@ export async function GET(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('Dropship search error:', message)
     // Хуурамч/жишээ бараа хэзээ ч буцаахгүй — бодит алдааг хэлнэ
+    if (message === 'NOT_CONNECTED') {
+      return NextResponse.json({ error: 'AliExpress-ийн албан ёсны холболт эцэслэгдээгүй байна (админ AliExpress бүртгэлээ холбоно)', products: [] }, { status: 503 })
+    }
     if (message === 'NOT_CONFIGURED') {
       return NextResponse.json({ error: `${source === 'cj' ? 'CJ Dropship' : 'AliExpress'}-ийн холболт тохируулаагүй байна`, products: [] }, { status: 503 })
     }

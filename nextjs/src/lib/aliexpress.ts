@@ -1,9 +1,8 @@
 /**
- * AliExpress / CJDropshipping API integration
+ * CJDropshipping API integration.
+ * AliExpress-ийн албан ёсны Dropshipping API: src/lib/aliexpress-ds.ts
  */
 
-const ALIEXPRESS_APP_KEY = process.env.ALIEXPRESS_APP_KEY || '';
-const ALIEXPRESS_APP_SECRET = process.env.ALIEXPRESS_APP_SECRET || '';
 const CJ_ACCESS_TOKEN = process.env.CJ_ACCESS_TOKEN || '';
 
 interface ShippingAddress {
@@ -14,32 +13,6 @@ interface ShippingAddress {
   city: string;
   address: string;
   zip: string;
-}
-
-/** Search products on AliExpress via Affiliate API */
-export async function searchAliExpress(keyword: string, page = 1) {
-  if (!ALIEXPRESS_APP_KEY) {
-    console.log(`[ALIEXPRESS DEMO] Search: ${keyword}, page ${page}`);
-    return { products: [], total: 0 };
-  }
-
-  try {
-    const params = new URLSearchParams({
-      method: 'aliexpress.affiliate.product.query',
-      app_key: ALIEXPRESS_APP_KEY,
-      keywords: keyword,
-      page_no: String(page),
-      page_size: '20',
-      target_currency: 'USD',
-      sort: 'SALE_PRICE_ASC',
-    });
-
-    const res = await fetch(`https://api-sg.aliexpress.com/sync?${params}`);
-    return res.json();
-  } catch (err) {
-    console.error('[AliExpress] Search error:', err);
-    return { products: [], total: 0 };
-  }
 }
 
 /** Place order via CJDropshipping */

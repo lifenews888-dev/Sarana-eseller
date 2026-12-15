@@ -5,6 +5,7 @@ import { getUsdRate } from '@/lib/fx'
 import { landedCost, sanitizeLanded } from '@/lib/landed-cost'
 import { productKindOf, readPreorder } from '@/lib/product-kind'
 import { DROPSHIP_FROM } from '@/lib/dropship'
+import { aeConfigured, aeProduct, aeSession } from '@/lib/aliexpress-ds'
 
 // POST — dropship барааны үнэ/нөөц sync хийх
 export async function POST(req: NextRequest) {
@@ -23,6 +24,9 @@ export async function POST(req: NextRequest) {
   if (!usdRate) return NextResponse.json({ error: 'Ханш авч чадсангүй — үнэ шинэчлэгдсэнгүй' }, { status: 502 })
   let synced = 0
   let errors = 0
+  let paused = 0
+  // Албан ёсны AliExpress холбогдсон бол нийлүүлэгчийн одоогийн үнэ, төлөвийг шууд татна
+  const aeLive = aeConfigured() && !!(await aeSession())
 
   for (const d of dropships) {
     try {
@@ -30,6 +34,30 @@ export async function POST(req: NextRequest) {
         where: { id: d.id },
         data: { syncStatus: 'syncing' },
       })
+
+      const meta = (d.product.metadata && typeof d.product.metadata === 'object' ? d.product.metadata : {}) as Record<string, unknown>
+      if (aeLive && d.supplierName === 'aliexpress') {
+        const live = await aeProduct(d.supplierId)
+        if (!live.available) {
+          // Нийлүүлэгч зогсоосон/дууссан бараа зарагдах ёсгүй — түр нууна, буцаж гарвал автоматаар сэргээнэ
+          await prisma.product.update({ where: { id: d.productId }, data: { isActive: false, metadata: { ...meta, supplierPaused: true } } })
+          await prisma.dropshipProduct.update({
+            where: { id: d.id },
+            data: { syncStatus: 'error', lastSyncAt: new Date(), syncError: 'AliExpress дээр зарагдахаа больсон — бараа түр нуугдлаа', supplierStock: 0 },
+          })
+          paused++
+          continue
+        }
+        if (live.currency === 'USD' && live.minPrice > 0) {
+          d.supplierPrice = live.minPrice
+          await prisma.dropshipProduct.update({ where: { id: d.id }, data: { supplierPrice: live.minPrice, supplierStock: live.stock ?? 0 } })
+        }
+        if (meta.supplierPaused) {
+          delete meta.supplierPaused
+          await prisma.product.update({ where: { id: d.productId }, data: { isActive: !d.product.adminBlocked, metadata: meta as object } })
+          d.product.metadata = meta as typeof d.product.metadata
+        }
+      }
 
       // Импортлох үеийн буух өртгийн тохиргоогоор шинэ ханшаар дахин тооцно; хуучин импорт — хуучин томьёогоор
       const sd = (d.supplierData && typeof d.supplierData === 'object' ? d.supplierData : {}) as Record<string, unknown>
@@ -89,7 +117,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ synced, errors, total: dropships.length, usdRate })
+  return NextResponse.json({ synced, errors, paused, total: dropships.length, usdRate, liveSupplierPrices: aeLive })
 }
 
 // GET — dropship барааны жагсаалт
