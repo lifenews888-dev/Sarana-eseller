@@ -444,6 +444,7 @@ model Shop {
   locationNote  String?  // Ойролцоох газар
   locationStatus String  @default("pending") // pending | verified | rejected
   locationVerifiedAt DateTime?
+  locationPhotoUrl   String?  // дэлгүүр/агуулахын гадна талын зураг (хаяг, самбар харагдахаар) — админ байршлыг батлах баталгаа
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

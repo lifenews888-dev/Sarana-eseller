@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAuth, getPreferredShopId, getShopForUser } from '@/lib/api-auth';
 import { isValidPublicImageUrl } from '@/lib/image-url';
 import { inStockCounts, shopTrustChecklist, shopReliability } from '@/lib/shop-trust';
+import { locationProofMissing, parseLatLng } from '@/lib/shop-location';
+import { validateCoords } from '@/lib/location/validateCoords';
 
 async function loadShop(req: NextRequest, userId: string) {
   const shopId = await getShopForUser(userId, getPreferredShopId(req));
@@ -27,6 +29,11 @@ export async function GET(req: NextRequest) {
     registrationNumber: shop.registrationNumber || shop.paymentInfo?.taxId || '',
     registrationDocUrl: shop.registrationDocUrl || '',
     locationStatus: shop.locationStatus,
+    location: {
+      district: shop.district || '', khoroo: shop.khoroo || '', address: shop.address || '', note: shop.locationNote || '',
+      lat: shop.lat ?? null, lng: shop.lng ?? null, photoUrl: shop.locationPhotoUrl || '',
+      missing: locationProofMissing(shop),
+    },
     reliability,
     openProducts,
   });
@@ -53,13 +60,41 @@ export async function PUT(req: NextRequest) {
   const doc = typeof b.registrationDocUrl === 'string' ? b.registrationDocUrl.trim() : '';
   if (doc && !isValidPublicImageUrl(doc)) return errorJson('Гэрчилгээний зураг буруу');
 
+  // Байршил (заавал биш хэсэгчлэн): өөрчлөгдвөл админ дахин шалгана
+  const loc: Record<string, unknown> = {};
+  if (b.location && typeof b.location === 'object') {
+    const L = b.location as Record<string, unknown>;
+    const str = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : undefined);
+    const district = str(L.district, 60); const khoroo = str(L.khoroo, 40); const address = str(L.address, 300); const note = str(L.note, 200);
+    if (district !== undefined) loc.district = district || null;
+    if (khoroo !== undefined) loc.khoroo = khoroo || null;
+    if (address !== undefined) loc.address = address || null;
+    if (note !== undefined) loc.locationNote = note || null;
+    if (L.lat !== undefined || L.lng !== undefined || L.mapLink !== undefined) {
+      const fromLink = parseLatLng(L.mapLink);
+      const lat = fromLink ? fromLink.lat : Number(L.lat); const lng = fromLink ? fromLink.lng : Number(L.lng);
+      if (L.mapLink && !fromLink) return errorJson('Газрын зургийн холбоосоос байршил уншиж чадсангүй — "Одоо энд байна" товчийг ашиглана уу');
+      if (!validateCoords(lat, lng).valid) return errorJson('Газрын зураг дээрх цэг Монголын нутагт биш байна');
+      loc.lat = lat; loc.lng = lng;
+    }
+    if (L.photoUrl !== undefined) {
+      const ph = typeof L.photoUrl === 'string' ? L.photoUrl.trim() : '';
+      if (ph && !isValidPublicImageUrl(ph)) return errorJson('Зураг буруу');
+      loc.locationPhotoUrl = ph || null;
+    }
+    const changed = Object.entries(loc).some(([k, v]) => (shop as Record<string, unknown>)[k] !== v);
+    if (changed) { loc.locationStatus = 'pending'; loc.locationVerifiedAt = null; }
+  }
+
   const updated = await prisma.shop.update({
     where: { id: shop.id },
     data: {
-      deliveryDaysUB: ub,
-      deliveryDaysAimag: aimag,
-      registrationNumber: regNo || null,
-      registrationDocUrl: doc || null,
+      ...loc,
+      // Зөвхөн ирсэн талбарыг шинэчилнэ (байршлыг тусад нь хадгалахад хүргэлтийн хоног арилахгүй)
+      ...(b.deliveryDaysUB !== undefined ? { deliveryDaysUB: ub } : {}),
+      ...(b.deliveryDaysAimag !== undefined ? { deliveryDaysAimag: aimag } : {}),
+      ...(b.registrationNumber !== undefined ? { registrationNumber: regNo || null } : {}),
+      ...(b.registrationDocUrl !== undefined ? { registrationDocUrl: doc || null } : {}),
     },
   });
   const counts = await inStockCounts([updated.id]);

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import { notifyUser } from '@/lib/notify';
+import { locationProofMissing } from '@/lib/shop-location';
 
 type Ctx = { params: Promise<{ shopId: string }> };
 
@@ -15,7 +16,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const { shopId } = await ctx.params;
   const body = await req.json().catch(() => ({}));
   const { lat, lng, district, khoroo, locationNote, locationStatus } = body ?? {};
-  const before = await prisma.shop.findUnique({ where: { id: shopId }, select: { id: true, userId: true, name: true, locationStatus: true } }).catch(() => null);
+  const before = await prisma.shop.findUnique({ where: { id: shopId }, select: { id: true, userId: true, name: true, locationStatus: true, district: true, address: true, lat: true, lng: true, locationPhotoUrl: true } }).catch(() => null);
   if (!before) return errorJson('Дэлгүүр олдсонгүй', 404);
 
   const data: Record<string, unknown> = {};
@@ -28,7 +29,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (!STATUSES.has(locationStatus)) return errorJson('Буруу төлөв');
     if (locationStatus === 'rejected' && !(typeof locationNote === 'string' && locationNote.trim())) return errorJson('Татгалзах шалтгаанаа бичнэ үү');
     data.locationStatus = locationStatus;
-    if (locationStatus === 'verified') data.locationVerifiedAt = new Date();
+    if (locationStatus === 'verified') {
+      // Баталгаагүй байршлыг батлахгүй — админ юуг үндэслэж батлахыг харах ёстой
+      const miss = locationProofMissing({ ...before, ...(lat !== undefined ? { lat: Number(lat) } : {}), ...(lng !== undefined ? { lng: Number(lng) } : {}) });
+      if (miss.length) return errorJson(`Батлах боломжгүй — дэлгүүр эзэн дараахыг оруулаагүй: ${miss.join(', ')}`);
+      data.locationVerifiedAt = new Date();
+    } else data.locationVerifiedAt = null;
   }
 
   const shop = await prisma.shop.update({ where: { id: shopId }, data });
