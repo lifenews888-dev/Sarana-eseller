@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAdmin(req);
+  const auth = await requireAdminDB(req);
   if (auth instanceof NextResponse) return auth;
 
   const now = new Date();

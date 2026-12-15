@@ -171,6 +171,12 @@ model Product {
   boostScore    Int      @default(0)
   isDemo        Boolean  @default(false)
 
+  // Админы хориг — дэлгүүр өөрөө дахин идэвхжүүлж чадахгүй
+  adminBlocked     Boolean   @default(false)
+  adminBlockReason String?
+  adminBlockedAt   DateTime?
+  adminBlockedById String?   @db.ObjectId
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

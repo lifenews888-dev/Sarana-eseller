@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 import {
   CargoError, arriveShipment, createShipment, credit, departShipment, dispatchParcel, getCargoConfig,
-  receiveInChina, retryHolds, weighParcel,
+  receiveInChina, retryHolds, weighParcel, reweighParcel, cancelParcel, overrideStatus, type CargoStatus,
 } from '@/lib/cargo';
 import { notifyUser } from '@/lib/notify';
 
@@ -12,6 +12,29 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdminDB(req);
   if (auth instanceof Response) return auth;
   const status = req.nextUrl.searchParams.get('status');
+
+  // Нэг ачааны дэлгэрэнгүй: бүх түүх + дансны гүйлгээ
+  const parcelId = req.nextUrl.searchParams.get('parcel');
+  if (parcelId) {
+    const p = await prisma.cargoParcel.findUnique({ where: { id: parcelId } });
+    if (!p) return errorJson('Ачаа олдсонгүй', 404);
+    const [txns, shop, order] = await Promise.all([
+      prisma.cargoTxn.findMany({ where: { parcelId: p.id }, orderBy: { createdAt: 'asc' } }),
+      prisma.shop.findUnique({ where: { id: p.shopId }, select: { id: true, name: true, phone: true } }),
+      prisma.order.findUnique({ where: { id: p.orderId }, select: { orderNumber: true, status: true, delivery: true, items: true } }),
+    ]);
+    const actorIds = [...new Set((p.events as { by?: string }[]).map((e) => e.by).filter((b): b is string => !!b && /^[a-f0-9]{24}$/i.test(b)))];
+    const actors = await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true, role: true } });
+    return json({ parcel: p, txns, shop, order, actors });
+  }
+
+  // Бүх дэлгүүрийн карго данс
+  if (req.nextUrl.searchParams.get('wallets')) {
+    const wallets = await prisma.cargoWallet.findMany({ orderBy: { updatedAt: 'desc' }, take: 300 });
+    const shops = await prisma.shop.findMany({ where: { id: { in: wallets.map((w) => w.shopId) } }, select: { id: true, name: true, phone: true } });
+    const sm = new Map(shops.map((s) => [s.id, s]));
+    return json({ wallets: wallets.map((w) => ({ ...w, shop: sm.get(w.shopId) ?? null })) });
+  }
 
   const [cfg, parcels, shipments, topups, counts] = await Promise.all([
     getCargoConfig(),
@@ -134,9 +157,28 @@ export async function POST(req: NextRequest) {
       case 'adjust': {
         const amount = int(b.amount, -50_000_000, 50_000_000);
         const note = str(b.note, 300);
-        if (!amount || !note || typeof b.shopId !== 'string') return errorJson('Дэлгүүр, дүн, шалтгаан шаардлагатай');
-        const balance = await credit(b.shopId, amount, amount > 0 ? 'adjust' : 'adjust', note, auth.id);
+        if (!amount || !note || typeof b.shopId !== 'string' || !/^[a-f0-9]{24}$/i.test(b.shopId)) return errorJson('Дэлгүүр, дүн, шалтгаан шаардлагатай');
+        const balance = await credit(b.shopId, amount, 'adjust', `Админ засвар: ${note}`, auth.id);
+        await prisma.adminLog.create({ data: { adminId: auth.id, action: 'cargo.wallet.adjust', shopId: b.shopId, after: { amount, balance }, note } });
+        if (amount > 0) await retryHolds(b.shopId, auth.id);
         return json({ balance });
+      }
+      case 'reweigh': {
+        const reason = str(b.reason, 300);
+        if (!reason) return errorJson('Шалтгаан бичнэ үү');
+        return json({ parcel: await reweighParcel(String(b.parcelId || ''), Number(b.weightKg), auth.id, reason) });
+      }
+      case 'cancel': {
+        const reason = str(b.reason, 300);
+        if (!reason) return errorJson('Шалтгаан бичнэ үү');
+        const p = await cancelParcel(String(b.parcelId || ''), auth.id, reason, b.refund !== false);
+        await prisma.adminLog.create({ data: { adminId: auth.id, action: 'cargo.parcel.cancel', shopId: p.shopId, after: { parcelId: p.id, refund: b.refund !== false }, note: reason } });
+        return json({ parcel: p });
+      }
+      case 'override': {
+        const reason = str(b.reason, 300);
+        if (!reason) return errorJson('Шалтгаан бичнэ үү');
+        return json({ parcel: await overrideStatus(String(b.parcelId || ''), String(b.status) as CargoStatus, auth.id, reason) });
       }
       default:
         return errorJson('Үйлдэл буруу');

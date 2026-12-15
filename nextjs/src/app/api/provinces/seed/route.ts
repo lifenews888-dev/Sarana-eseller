@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { json, errorJson, requireAdmin } from '@/lib/api-auth';
+import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 
 const PROVINCES = [
   { name: 'Архангай', code: 'AKH', deliveryDays: 7, fee: 15000 },
@@ -28,7 +28,7 @@ const PROVINCES = [
 
 // POST /api/provinces/seed — seed all 21 Mongolian provinces (admin only)
 export async function POST(req: NextRequest) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdminDB(req);
   if (auth instanceof NextResponse) return auth;
 
   try {

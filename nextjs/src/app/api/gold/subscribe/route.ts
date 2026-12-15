@@ -1,10 +1,10 @@
-import { requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { goldService } from '@/lib/loyalty/GoldService';
 
 export async function POST(req: NextRequest) {
   // Аюулгүй байдал: зөвхөн админ (өмнө нь нэвтрэлтгүй дуудагдах боломжтой байсан)
-  const adminUser = requireAdmin(req);
+  const adminUser = await requireAdminDB(req);
   if (adminUser instanceof NextResponse) return adminUser;
   try {
     const { userId, plan, paymentId } = await req.json();

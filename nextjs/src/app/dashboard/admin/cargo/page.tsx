@@ -1,9 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, Scale, Ship, Truck, Wallet, Settings, BarChart3, Package } from 'lucide-react';
+import { Loader2, Plus, Scale, Ship, Truck, Wallet, Settings, BarChart3, Package, Coins, X } from 'lucide-react';
 import { useToast } from '@/components/shared/Toast';
 import { CARGO_LABEL, type CargoStatus } from '@/lib/cargo-labels';
+
+const OVERRIDABLE: CargoStatus[] = ['AWAITING_ORDER', 'ORDERED', 'RECEIVED_CN', 'IN_TRANSIT', 'AT_UB'];
+type Detail = {
+  parcel: Parcel & { events: { status: string; at: string; by: string; note?: string }[] };
+  txns: { id: string; type: string; amount: number; note: string | null; createdAt: string }[];
+  order: { orderNumber: string | null; status: string } | null;
+  actors: { id: string; name: string | null; role: string }[];
+};
+type WalletRow = { id: string; shopId: string; balance: number; updatedAt: string; shop: { name: string; phone: string | null } | null };
 
 type Parcel = {
   id: string; code: string; status: CargoStatus; holdReason: string | null; zone: string | null; shopId: string;
@@ -32,6 +41,7 @@ const TABS = [
   { key: 'parcels', label: 'Ачаа', icon: Package },
   { key: 'shipments', label: 'Багц', icon: Ship },
   { key: 'topups', label: 'Цэнэглэлт', icon: Wallet },
+  { key: 'wallets', label: 'Данс', icon: Coins },
   { key: 'config', label: 'Тохиргоо', icon: Settings },
   { key: 'report', label: 'Тайлан', icon: BarChart3 },
 ] as const;
@@ -49,6 +59,18 @@ export default function AdminCargoPage() {
   const [busy, setBusy] = useState(false);
   const [cfg, setCfg] = useState<Config | null>(null);
   const [costs, setCosts] = useState<Record<string, string>>({});
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [wallets, setWallets] = useState<WalletRow[] | null>(null);
+
+  const loadDetail = useCallback((id: string) => {
+    fetch(`/api/admin/cargo?parcel=${id}`, { headers: headers(), credentials: 'include' }).then((r) => r.json()).then((b) => { if (b?.success) setDetail(b.data); }).catch(() => null);
+  }, []);
+  useEffect(() => { if (detailId) loadDetail(detailId); }, [detailId, loadDetail]);
+  const loadWallets = useCallback(() => {
+    fetch('/api/admin/cargo?wallets=1', { headers: headers(), credentials: 'include' }).then((r) => r.json()).then((b) => setWallets(b?.success ? b.data.wallets : [])).catch(() => setWallets([]));
+  }, []);
+  useEffect(() => { if (tab === 'wallets') loadWallets(); }, [tab, loadWallets]);
 
   const load = useCallback(() => {
     fetch(`/api/admin/cargo${filter !== 'ACTIVE' ? `?status=${filter}` : ''}`, { headers: headers(), credentials: 'include' })
@@ -66,6 +88,8 @@ export default function AdminCargoPage() {
     if (ok) toast.show(ok(b.data), 'ok');
     setSel(new Set());
     load();
+    if (detailId) loadDetail(detailId);
+    if (tab === 'wallets') loadWallets();
     return b.data;
   };
 
@@ -138,7 +162,7 @@ export default function AdminCargoPage() {
                 {data.parcels.map((p) => (
                   <tr key={p.id} className="border-t border-[var(--esl-border)] align-top">
                     <td className="p-3"><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggle(p.id)} /></td>
-                    <td className="p-3 font-mono font-bold text-[var(--esl-text-primary)]">{p.code}</td>
+                    <td className="p-3"><button type="button" onClick={() => { setDetail(null); setDetailId(p.id); }} className="cursor-pointer border-none bg-transparent p-0 font-mono font-bold text-[var(--esl-brand)] underline">{p.code}</button></td>
                     <td className="p-3 text-[var(--esl-text-secondary)]">{p.shop?.name}<br /><span className={p.balance < 0 ? 'text-red-600' : 'text-[var(--esl-text-muted)]'}>{fmt(p.balance)}</span></td>
                     <td className="p-3 text-[var(--esl-text-secondary)]">#{p.orderNumber}<br /><span className="text-[var(--esl-text-muted)]">{p.zone === 'AIMAG' ? `Аймаг · ${p.district}` : `УБ · ${p.district || ''}`}</span></td>
                     <td className="p-3">
@@ -267,6 +291,115 @@ export default function AdminCargoPage() {
           <div className={card}><p className="m-0 text-xs text-[var(--esl-text-muted)]">Дэлгүүрүүдээс суутгасан (карго + хүргэлт)</p><p className="m-0 mt-1 text-2xl font-black text-[var(--esl-text-primary)]">{fmt(data.report.charged)}</p></div>
           <div className={card}><p className="m-0 text-xs text-[var(--esl-text-muted)]">Тээвэрлэгчид төлсөн (бүртгэсэн)</p><p className="m-0 mt-1 text-2xl font-black text-[var(--esl-text-primary)]">{fmt(data.report.carrierCost)}</p></div>
           <div className={card}><p className="m-0 text-xs text-[var(--esl-text-muted)]">Каргоны ашиг (жолоочийн зардал ороогүй)</p><p className={`m-0 mt-1 text-2xl font-black ${data.report.charged - data.report.carrierCost >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(data.report.charged - data.report.carrierCost)}</p></div>
+        </div>
+      )}
+
+      {tab === 'wallets' && (
+        <div className="space-y-4">
+          <form className={`${card} grid gap-3 sm:grid-cols-4`} onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const amount = Number(String(f.get('amount') || '').replace(/[^\d-]/g, ''));
+            const note = String(f.get('note') || '');
+            if (!amount || !note.trim()) { toast.show('Дүн, шалтгаан бичнэ үү', 'error'); return; }
+            if (!window.confirm(`${amount > 0 ? 'Нэмэх' : 'Хасах'}: ${fmt(Math.abs(amount))} — итгэлтэй юу?`)) return;
+            act({ action: 'adjust', shopId: String(f.get('shopId')), amount, note }, (d) => `Үлдэгдэл ${fmt(d.balance as number)}`);
+            e.currentTarget.reset();
+          }}>
+            <select name="shopId" required className="rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3 py-2 text-sm text-[var(--esl-text-primary)]">
+              <option value="">Дэлгүүр сонгох</option>
+              {(wallets || []).map((w) => <option key={w.shopId} value={w.shopId}>{w.shop?.name || w.shopId} · {fmt(w.balance)}</option>)}
+            </select>
+            <input name="amount" placeholder="Дүн (хасах бол -5000)" className="rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3 py-2 text-sm text-[var(--esl-text-primary)] outline-none" />
+            <input name="note" placeholder="Шалтгаан (заавал)" className="rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-3 py-2 text-sm text-[var(--esl-text-primary)] outline-none" />
+            <button type="submit" disabled={busy} className={`${btn} justify-center bg-[var(--esl-brand)] text-sm text-white`}>Данс засах</button>
+            <p className="m-0 text-[11px] text-[var(--esl-text-muted)] sm:col-span-4">Засвар бүр шалтгаантай гүйлгээ болж, админы түүхэнд бичигдэнэ. Нэмэх үед данс хүлээж буй ачаа автоматаар хөдөлнө.</p>
+          </form>
+          <div className={`${card} p-0`}>
+            {!wallets ? <div className="flex justify-center py-10"><Loader2 className="animate-spin text-[var(--esl-text-muted)]" /></div> : wallets.length === 0 ? <p className="m-0 p-6 text-center text-sm text-[var(--esl-text-muted)]">Данс алга</p> : (
+              <ul className="m-0 list-none divide-y divide-[var(--esl-border)] p-0">
+                {wallets.map((w) => (
+                  <li key={w.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <span className="text-[var(--esl-text-secondary)]">{w.shop?.name || w.shopId} <span className="text-xs text-[var(--esl-text-muted)]">{w.shop?.phone}</span></span>
+                    <b className={w.balance < 0 ? 'text-red-600' : 'text-[var(--esl-text-primary)]'}>{fmt(w.balance)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {detailId && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => setDetailId(null)}>
+          <aside className="h-full w-full max-w-md overflow-y-auto bg-[var(--esl-bg-card)] p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between">
+              <p className="m-0 font-mono text-lg font-bold text-[var(--esl-text-primary)]">{detail?.parcel.code || '…'}</p>
+              <button type="button" onClick={() => setDetailId(null)} className="cursor-pointer border-none bg-transparent text-[var(--esl-text-muted)]"><X size={20} /></button>
+            </div>
+            {!detail ? <Loader2 className="animate-spin text-[var(--esl-text-muted)]" /> : (() => {
+              const p = detail.parcel;
+              const actor = (id: string) => detail.actors.find((a) => a.id === id)?.name || (id === 'system' ? 'Систем' : id.slice(-6));
+              const ask = (msg: string) => { const r = window.prompt(msg); return r && r.trim() ? r.trim() : null; };
+              return (
+                <div className="space-y-5 text-sm">
+                  <div className="text-[var(--esl-text-secondary)]">
+                    <b className="text-[var(--esl-text-primary)]">{CARGO_LABEL[p.status]}</b> · захиалга #{detail.order?.orderNumber} ({detail.order?.status}) · {p.zone === 'AIMAG' ? 'Аймаг' : 'УБ'}
+                    <br />{p.weightKg ? `${p.weightKg} кг` : 'Жинлээгүй'}{p.cargoFee != null ? ` · карго ${fmt(p.cargoFee)}` : ''}{p.lastMileFee != null ? ` · хүргэлт ${fmt(p.lastMileFee)}` : ''}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {OVERRIDABLE.includes(p.status) || p.status === 'HOLD' ? (
+                      <select defaultValue="" disabled={busy} onChange={(e) => {
+                        const st = e.target.value as CargoStatus; e.target.value = '';
+                        if (!st) return; const reason = ask(`${CARGO_LABEL[st]} болгох шалтгаан:`); if (reason) act({ action: 'override', parcelId: p.id, status: st, reason }, () => 'Төлөв засагдлаа');
+                      }} className="rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-2 py-1.5 text-xs text-[var(--esl-text-primary)]">
+                        <option value="">Төлөв засах…</option>
+                        {OVERRIDABLE.filter((s) => s !== p.status).map((s) => <option key={s} value={s}>{CARGO_LABEL[s]}</option>)}
+                      </select>
+                    ) : null}
+                    {p.cargoFee != null && !['DELIVERED', 'CANCELLED'].includes(p.status) && (
+                      <button type="button" disabled={busy} className={`${btn} bg-[var(--esl-bg-section)] text-[var(--esl-text-primary)]`} onClick={() => {
+                        const kg = ask('Зөв жин (кг):'); if (!kg) return; const reason = ask('Засварын шалтгаан:'); if (reason) act({ action: 'reweigh', parcelId: p.id, weightKg: parseFloat(kg.replace(',', '.')), reason }, () => 'Жин засагдаж, зөрүү тооцогдлоо');
+                      }}><Scale size={12} /> Жин засах</button>
+                    )}
+                    {!['DELIVERED', 'CANCELLED'].includes(p.status) && (
+                      <button type="button" disabled={busy} className={`${btn} bg-red-600/10 text-red-600`} onClick={() => {
+                        const reason = ask('Цуцлах шалтгаан (гэмтсэн, алдагдсан…):'); if (!reason) return;
+                        const paid = (p.cargoFee ?? 0) + (p.lastMileFee ?? 0);
+                        const refund = paid > 0 ? window.confirm(`Суутгасан ${fmt(paid)}-ийг дэлгүүрт буцаах уу? (Үгүй бол "Cancel")`) : false;
+                        act({ action: 'cancel', parcelId: p.id, reason, refund }, () => 'Ачаа цуцлагдлаа');
+                      }}>Цуцлах</button>
+                    )}
+                  </div>
+                  <div>
+                    <p className="m-0 mb-2 text-xs font-bold uppercase text-[var(--esl-text-muted)]">Түүх</p>
+                    <ol className="m-0 list-none space-y-2 border-l-2 border-[var(--esl-border)] p-0 pl-3">
+                      {[...p.events].reverse().map((e, i) => (
+                        <li key={i} className="text-xs">
+                          <b className="text-[var(--esl-text-primary)]">{CARGO_LABEL[e.status as CargoStatus] || e.status}</b>
+                          <span className="text-[var(--esl-text-muted)]"> · {new Date(e.at).toLocaleString('mn-MN')} · {actor(e.by)}</span>
+                          {e.note && <div className="text-[var(--esl-text-secondary)]">{e.note}</div>}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                  <div>
+                    <p className="m-0 mb-2 text-xs font-bold uppercase text-[var(--esl-text-muted)]">Дансны гүйлгээ</p>
+                    {detail.txns.length === 0 ? <p className="m-0 text-xs text-[var(--esl-text-muted)]">Алга</p> : (
+                      <ul className="m-0 list-none space-y-1 p-0">
+                        {detail.txns.map((t) => (
+                          <li key={t.id} className="flex justify-between gap-2 text-xs">
+                            <span className="text-[var(--esl-text-secondary)]">{t.note}</span>
+                            <b className={t.amount >= 0 ? 'text-emerald-600' : 'text-[var(--esl-text-primary)]'}>{t.amount >= 0 ? '+' : ''}{fmt(t.amount)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </aside>
         </div>
       )}
     </div>

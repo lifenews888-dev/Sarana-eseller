@@ -345,6 +345,9 @@ export default function ProductsPage() {
               <div className="p-3">
                 <button type="button" onClick={() => setTryonFor(p)} className="mb-2 w-full h-8 rounded-lg border border-[var(--esl-border)] bg-transparent text-xs font-bold text-[var(--esl-text-primary)] cursor-pointer hover:border-[#E8242C] hover:text-[#E8242C]">3D шоурум · өмсөж үзэх</button>
                 <h3 className="text-sm font-bold text-[var(--esl-text-primary)] truncate">{p.name}</h3>
+                {(p as Product & { adminBlocked?: boolean; adminBlockReason?: string | null }).adminBlocked && (
+                  <p className="m-0 mt-0.5 text-[11px] font-semibold text-red-600">Админ хориглосон: {(p as Product & { adminBlockReason?: string | null }).adminBlockReason || 'журам зөрчсөн'}</p>
+                )}
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-base font-extrabold text-[#E8242C]">{formatPrice(p.salePrice || p.price)}</span>
                   {p.salePrice && <span className="text-xs text-[var(--esl-text-muted)] line-through">{formatPrice(p.price)}</span>}

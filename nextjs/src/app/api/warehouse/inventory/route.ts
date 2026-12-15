@@ -1,10 +1,10 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 
 // GET /api/warehouse/inventory — list inventory with low stock alerts
 export async function GET(req: NextRequest) {
-  const user = requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof Response) return user;
 
   const warehouseId = req.nextUrl.searchParams.get('warehouseId');
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/warehouse/inventory — add/update stock
 export async function POST(req: NextRequest) {
-  const user = requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof Response) return user;
 
   const { warehouseId, productId, quantity, type = 'IN', note, shopId } = await req.json();

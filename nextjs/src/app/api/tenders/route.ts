@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { json, errorJson, requireAdmin } from '@/lib/api-auth';
+import { json, errorJson, requireAdminDB } from '@/lib/api-auth';
 
 // GET /api/tenders — list tenders with filters and pagination
 export async function GET(req: NextRequest) {
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/tenders — create tender (admin only)
 export async function POST(req: NextRequest) {
-  const auth = requireAdmin(req);
+  const auth = await requireAdminDB(req);
   if (auth instanceof Response) return auth;
 
   try {

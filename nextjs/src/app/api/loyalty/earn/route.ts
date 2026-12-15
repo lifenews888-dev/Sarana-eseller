@@ -1,4 +1,4 @@
-import { requireAdmin } from '@/lib/api-auth';
+import { requireAdminDB } from '@/lib/api-auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ok, fail } from '@/lib/api-envelope';
@@ -16,7 +16,7 @@ function getTier(lifetime: number) {
 
 export async function POST(req: NextRequest) {
   // Аюулгүй байдал: зөвхөн админ (өмнө нь нэвтрэлтгүй дуудагдах боломжтой байсан)
-  const adminUser = requireAdmin(req);
+  const adminUser = await requireAdminDB(req);
   if (adminUser instanceof NextResponse) return adminUser;
   try {
     const { userId, type, points, description, refType, refId } = await req.json();

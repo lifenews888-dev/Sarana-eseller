@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 
 // GET /api/admin/returns — list all return requests
 export async function GET(req: NextRequest) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   const status = req.nextUrl.searchParams.get('status');

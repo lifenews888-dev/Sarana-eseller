@@ -1,10 +1,10 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 
 // POST /api/admin/ai/analyze — run full system analysis
 export async function POST(req: NextRequest) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof Response) return user;
 
   try {
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/admin/ai/analyze — history
 export async function GET(req: NextRequest) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof Response) return user;
 
   const history = await prisma.aiInsight.findMany({

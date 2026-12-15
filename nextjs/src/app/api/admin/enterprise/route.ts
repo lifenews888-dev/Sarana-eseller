@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdminDB as requireAdmin, json, errorJson } from '@/lib/api-auth';
+import { requireAdminDB, json, errorJson } from '@/lib/api-auth';
 
 // GET /api/admin/enterprise — list all enterprise shops
 export async function GET(req: NextRequest) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   const shops = await prisma.enterpriseShop.findMany({
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
 
 // PATCH /api/admin/enterprise — update enterprise shop
 export async function PATCH(req: NextRequest) {
-  const user = await requireAdmin(req);
+  const user = await requireAdminDB(req);
   if (user instanceof NextResponse) return user;
 
   const { id, isActive, plan, customDomain } = await req.json();
