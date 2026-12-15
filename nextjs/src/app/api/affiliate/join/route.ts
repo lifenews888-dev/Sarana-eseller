@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
     phoneVerified: Boolean(user.phoneVerifiedAt),
     phoneVerifyEnabled: isVerifyConfigured(),
     legalName: profile?.legalName || '',
+    storeName: profile?.username && !/^\d+$/.test(profile.username) ? profile.username : '',
     registerMasked: maskRegister(profile?.registerNumber),
     bankName: profile?.payoutInfo?.bankName || '',
     accountHolder: profile?.payoutInfo?.accountHolder || '',
@@ -89,6 +90,16 @@ export async function POST(req: NextRequest) {
     return errorJson('Шимтгэл авах банкны дансаа бүрэн бөглөнө үү');
   }
 
+  // Дэлгүүрийн хаяг (нэр.eseller.mn) — борлуулагч өөрөө сонгоно. Утасны дугаар хаяг болохгүй.
+  const storeName = typeof body?.storeName === 'string' ? body.storeName.trim().toLowerCase() : '';
+  if (!/^[a-z][a-z0-9-]{2,29}$/.test(storeName) || storeName.endsWith('-') || /^\d+$/.test(storeName.replace(/-/g, ''))) {
+    return errorJson('Дэлгүүрийн хаяг: латин жижиг үсгээр эхэлсэн 3–30 тэмдэгт (үсэг, тоо, зураас)');
+  }
+  const nameTaken = RESERVED.has(storeName)
+    || await prisma.sellerProfile.findFirst({ where: { username: storeName, NOT: { userId: user.id } }, select: { id: true } })
+    || await prisma.shop.findFirst({ where: { OR: [{ slug: storeName }, { storefrontSlug: storeName }] }, select: { id: true } });
+  if (nameTaken) return errorJson('Энэ хаяг аль хэдийн ашиглагдаж байна — өөр нэр сонгоно уу', 409);
+
   const dup = await prisma.sellerProfile.findFirst({
     where: { registerNumber, NOT: { userId: user.id }, kycStatus: { in: ['pending', 'approved'] } },
     select: { id: true },
@@ -105,18 +116,9 @@ export async function POST(req: NextRequest) {
   };
 
   if (existing) {
-    await prisma.sellerProfile.update({ where: { id: existing.id }, data: { ...kyc, isActive: true } });
+    await prisma.sellerProfile.update({ where: { id: existing.id }, data: { ...kyc, username: storeName, isActive: true } });
   } else {
-    const base = (user.username || user.email?.split('@')[0] || user.phone || `aff${user.id.slice(-6)}`)
-      .toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || `aff${user.id.slice(-6)}`;
-    let username = base.length >= 3 ? base : `aff${base}${user.id.slice(-4)}`;
-    // Нэр нь нэр.eseller.mn хаяг болно — борлуулагч болон дэлгүүрийн нэртэй давхцахгүй
-    const taken = async (u: string) => Boolean(
-      await prisma.sellerProfile.findUnique({ where: { username: u }, select: { id: true } })
-      || await prisma.shop.findFirst({ where: { OR: [{ slug: u }, { storefrontSlug: u }] }, select: { id: true } })
-      || RESERVED.has(u),
-    );
-    for (let i = 1; await taken(username); i++) username = `${base}${i}`;
+    const username = storeName;
     await prisma.sellerProfile.create({
       data: { userId: user.id, username, displayName: user.name || legalName, isActive: true, commissionRate: 10, sellerType: 'REGULAR', ...kyc },
     });
