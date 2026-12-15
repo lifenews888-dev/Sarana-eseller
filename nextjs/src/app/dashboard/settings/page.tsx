@@ -188,18 +188,8 @@ export default function SettingsPage() {
       </DashboardPanel>
 
       <div className="mt-4 sm:mt-5">
-        <DashboardPanel title="Аюулгүй байдал">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--esl-bg-section)] text-[var(--esl-text-secondary)]">
-              <Lock className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-[var(--esl-text-primary)]">Нууц үг / нэвтрэлт</p>
-              <p className="mt-0.5 text-xs text-[var(--esl-text-muted)]">
-                Нууц үг солих, 2FA зэрэг нэмэлт тохиргоо удахгүй нэмэгдэнэ.
-              </p>
-            </div>
-          </div>
+        <DashboardPanel title="Аюулгүй байдал" action={<Lock className="h-4 w-4 text-[#E8242C]" />}>
+          <PasswordChange phone={savedPhone} phoneVerified={Boolean(phoneVerifiedAt)} verifyEnabled={phoneVerifyEnabled} authHeaders={headers} onDone={showToast} />
         </DashboardPanel>
       </div>
 
@@ -209,5 +199,70 @@ export default function SettingsPage() {
         </div>
       )}
     </DashboardPage>
+  );
+}
+
+/** Нууц үг солих: хуучин нууц үгээр, эсвэл мартсан бол бүртгэлтэй утсаа баталгаажуулж */
+function PasswordChange({ phone, verifyEnabled, authHeaders, onDone }: {
+  phone: string; phoneVerified: boolean; verifyEnabled: boolean;
+  authHeaders: () => Record<string, string>; onDone: (msg: string) => void;
+}) {
+  const [mode, setMode] = useState<'current' | 'phone'>('current');
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [verifyingPhone, setVerifyingPhone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const field = 'w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] px-4 py-3 text-sm text-[var(--esl-text-primary)] outline-none focus:border-[#E8242C]';
+  const canPhone = Boolean(phone) && verifyEnabled;
+
+  const submit = async (extra: Record<string, string>) => {
+    setErr('');
+    if (next.length < 8) { setErr('Шинэ нууц үг дор хаяж 8 тэмдэгт байна'); return; }
+    if (next !== again) { setErr('Шинэ нууц үг давтан оруулсантай таарахгүй байна'); return; }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/auth/change-password', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ newPassword: next, ...extra }) });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok || !b?.success) throw new Error(b?.error || 'Алдаа гарлаа');
+      setCurrent(''); setNext(''); setAgain('');
+      onDone('Нууц үг шинэчлэгдлээ ✓');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Алдаа гарлаа');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="m-0 text-sm font-semibold text-[var(--esl-text-primary)]">Нууц үг солих</p>
+      {canPhone && (
+        <div className="flex gap-2 text-xs">
+          <button type="button" onClick={() => { setMode('current'); setErr(''); }} className={`cursor-pointer rounded-full border px-3 py-1.5 font-semibold ${mode === 'current' ? 'border-transparent bg-[#E8242C] text-white' : 'border-[var(--esl-border)] bg-transparent text-[var(--esl-text-secondary)]'}`}>Хуучин нууц үгээр</button>
+          <button type="button" onClick={() => { setMode('phone'); setErr(''); }} className={`cursor-pointer rounded-full border px-3 py-1.5 font-semibold ${mode === 'phone' ? 'border-transparent bg-[#E8242C] text-white' : 'border-[var(--esl-border)] bg-transparent text-[var(--esl-text-secondary)]'}`}>Мартсан — утсаар</button>
+        </div>
+      )}
+      {mode === 'current' && <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Одоогийн нууц үг" className={field} />}
+      <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Шинэ нууц үг (8+ тэмдэгт)" className={field} />
+      <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Шинэ нууц үг давтах" className={field} />
+      {err && <p className="m-0 text-sm text-red-500">{err}</p>}
+      {mode === 'phone' && verifyingPhone ? (
+        <PhoneSmsVerify phone={phone} purpose="link" onCancel={() => setVerifyingPhone(false)}
+          onVerified={async (id) => { setVerifyingPhone(false); await submit({ phoneVerificationId: id }); }} />
+      ) : (
+        <button type="button" disabled={busy || !next || !again || (mode === 'current' && !current)}
+          onClick={() => {
+            if (mode === 'current') { void submit({ currentPassword: current }); return; }
+            if (next.length < 8 || next !== again) { setErr(next.length < 8 ? 'Шинэ нууц үг дор хаяж 8 тэмдэгт байна' : 'Шинэ нууц үг давтан оруулсантай таарахгүй байна'); return; }
+            setVerifyingPhone(true);
+          }}
+          className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border-none bg-[#E8242C] px-5 text-sm font-bold text-white disabled:opacity-50">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} {mode === 'current' ? 'Нууц үг солих' : `${phone} утсаа баталгаажуулж солих`}
+        </button>
+      )}
+      {!canPhone && <p className="m-0 text-xs text-[var(--esl-text-muted)]">Нууц үгээ мартсан бол дээр утсаа холбож баталгаажуулсны дараа утсаар сэргээх боломжтой.</p>}
+    </div>
   );
 }

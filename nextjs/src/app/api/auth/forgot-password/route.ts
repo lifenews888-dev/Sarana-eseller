@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import crypto from 'crypto';
-import { sendEmail, buildEmailTemplate } from '@/lib/marketing/EmailService';
+import { sendEmail, buildEmailTemplate, isEmailConfigured } from '@/lib/marketing/EmailService';
 import { ok, fail } from '@/lib/api-envelope';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -10,8 +10,13 @@ export async function POST(req: NextRequest) {
     return Response.json({ success: false, error: 'Хэт олон хүсэлт. Түр хүлээгээд дахин оролдоно уу.' }, { status: 429 });
   }
   try {
-    const { email } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!email) return fail('Email шаардлагатай', 400);
+
+    // Имэйл илгээх систем тохируулагдаагүй бол «илгээгдлээ» гэж худал хэлэхгүй — утсаар сэргээх замыг заана
+    const NO_EMAIL = 'Имэйлээр сэргээх систем одоогоор ажиллахгүй байна. Нэвтрэх хуудасны «SMS-ээр нэвтрэх»-ээр бүртгэлтэй утсаараа нэвтэрч, Тохиргоо → Нууц үг хэсгээс шинэ нууц үг тохируулна уу.';
+    if (!isEmailConfigured()) return fail(NO_EMAIL, 503);
 
     const user = await prisma.user.findUnique({ where: { email } });
 
@@ -36,7 +41,8 @@ export async function POST(req: NextRequest) {
       resetUrl,
       'Нууц үг сэргээх →'
     );
-    await sendEmail(email, 'Нууц үг сэргээх — eseller.mn', html);
+    const sent = await sendEmail(email, 'Нууц үг сэргээх — eseller.mn', html);
+    if (!sent.success) return fail(NO_EMAIL, 503);
 
     return ok({ message: 'Сэргээх линк илгээгдлээ! Имэйл шалгана уу.' });
   } catch {

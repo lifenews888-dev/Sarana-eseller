@@ -101,6 +101,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // QPay гэрээ тохируулагдаагүй — төлөх боломжгүй захиалга үүсгэж, дэлгүүрт мэдэгдэхгүй
+    if (isDemoMode()) {
+      return NextResponse.json({ error: 'Онлайн төлбөр (QPay) одоогоор ажиллахгүй байна. Дэлгүүрт шууд төлөх боломжтой бол түүнийг сонгоно уу.' }, { status: 400 });
+    }
+
     // Create pending order
     const order = await prisma.order.create({
       data: {

@@ -187,7 +187,9 @@ export default function CheckoutView() {
       .catch(() => null);
     return () => { cancelled = true; };
   }, [firstProductId]);
-  const showQpayOption = !payOptions || payOptions.qpay || !payOptions.direct;
+  // QPay тохируулагдаагүй, дэлгүүр шууд төлбөр хүлээн авахгүй бол төлөх арга алга — захиалга үүсгэхгүй
+  const noPaymentMethod = Boolean(payOptions && !payOptions.qpay && !payOptions.direct);
+  const showQpayOption = !noPaymentMethod && (!payOptions || payOptions.qpay || !payOptions.direct);
 
   /* ── Field change helper ── */
   function updateField(field: keyof DeliveryForm, value: string) {
@@ -250,6 +252,11 @@ export default function CheckoutView() {
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       toast.show('Мэдээллээ бүрэн бөглөнө үү', 'warn');
+      return;
+    }
+
+    if (noPaymentMethod) {
+      toast.show('Энэ дэлгүүр одоогоор төлбөр хүлээн авах боломжгүй байна', 'error');
       return;
     }
 
@@ -628,6 +635,11 @@ export default function CheckoutView() {
               </h2>
 
               <div className="space-y-3">
+                {noPaymentMethod && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-[var(--esl-text-primary)]">
+                    <b>{payOptions?.shopName || 'Энэ дэлгүүр'}</b> одоогоор онлайн төлбөр хүлээн авах тохиргоо хийгээгүй байна. Төлөх боломжгүй захиалга үүсгэхгүйн тулд захиалгыг түр хаасан. Дэлгүүртэй холбогдоно уу.
+                  </div>
+                )}
                 {payOptions?.direct && (
                   <label
                     className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${
@@ -896,7 +908,7 @@ export default function CheckoutView() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || noPaymentMethod}
                 className="w-full py-3.5 rounded-xl font-bold text-white text-center transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer bg-[var(--esl-brand)] hover:bg-[var(--esl-brand-dark)] disabled:bg-[var(--esl-text-muted)]"
               >
                 {submitting ? (

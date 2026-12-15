@@ -6,6 +6,11 @@
 const RESEND_KEY = process.env.RESEND_API_KEY || '';
 const FROM_EMAIL = process.env.EMAIL_FROM || 'eseller.mn <noreply@eseller.mn>';
 
+/** Resend тохируулагдсан эсэх — тохируулаагүй үед имэйл бодитоор очихгүй */
+export function isEmailConfigured(): boolean {
+  return Boolean(RESEND_KEY);
+}
+
 export interface EmailResult {
   success: boolean;
   provider: 'resend' | 'demo';
