@@ -5,6 +5,7 @@ import { notifyUser } from '@/lib/notify';
 import { markDelivered } from '@/lib/escrow';
 import { confirmAffiliateCommission } from '@/lib/affiliate-attribution';
 import { recordDriverDelivery } from '@/lib/delivery-pay';
+import { checkDeliveryCode } from '@/lib/delivery-code';
 
 // POST /api/driver/orders/[id]/deliver
 export async function POST(
@@ -25,6 +26,11 @@ export async function POST(
   if (['pending', 'cancelled', 'refunded'].includes(order.status)) {
     return errorJson('Энэ захиалгыг хүргэсэн болгох боломжгүй');
   }
+
+  // Худалдан авагчийн хүргэлтийн код — хүргээгүй захиалгыг «хүргэсэн» болгохоос хамгаална
+  const body = await req.json().catch(() => ({}));
+  const codeOk = await checkDeliveryCode(order, body?.code);
+  if (!codeOk.ok) return errorJson(codeOk.error, codeOk.status);
 
   // Нэг л удаа: давхар дарсан ч дэлгүүрт хоёр удаа мөнгө орохгүй
   const marked = await prisma.order.updateMany({

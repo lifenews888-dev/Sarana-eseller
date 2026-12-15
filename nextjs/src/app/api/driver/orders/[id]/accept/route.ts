@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDriver, json, errorJson } from '@/lib/api-auth';
 import { notifyUser } from '@/lib/notify';
 import { DRIVER_DEBT_LIMIT, driverBalance } from '@/lib/delivery-pay';
+import { deliveryCodeOf } from '@/lib/delivery-code';
 
 // POST /api/driver/orders/[id]/accept
 export async function POST(
@@ -41,7 +42,9 @@ export async function POST(
   await notifyUser(order.userId, {
     type: 'delivery',
     title: 'Жолооч таны захиалгыг авлаа',
-    body: 'Хүргэлт замдаа гарлаа',
+    body: deliveryCodeOf(order.trackingCode)
+      ? `Хүргэлт замдаа гарлаа. Барааг хүлээн авахдаа жолоочид хэлэх код: ${deliveryCodeOf(order.trackingCode)}`
+      : 'Хүргэлт замдаа гарлаа',
     data: { orderId: id },
   });
 

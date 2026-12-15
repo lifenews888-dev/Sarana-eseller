@@ -10,6 +10,7 @@ import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee';
 import { newTrackingCode } from '@/lib/order-number';
 import { deliveryCommissionOf, getDeliveryCommissionPct, recordDriverDelivery, shopDeliveryShare } from '@/lib/delivery-pay';
 import { DELIVERY_FEE } from '@/lib/order-pricing-constants';
+import { checkDeliveryCode, deliveryCodeOf } from '@/lib/delivery-code';
 
 export type StepResult = { step: string; ok: boolean; detail: string };
 
@@ -139,6 +140,10 @@ export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[];
     await applyPaidEffects({ orderId: d.id, metadata: { kind: 'order' } });
     const ownerBefore = Math.round((await prisma.wallet.findUnique({ where: { userId: owner.id } }))?.balance || 0);
     await prisma.order.update({ where: { id: d.id }, data: { status: 'delivered' } });
+    const dFull = await prisma.order.findUnique({ where: { id: d.id } });
+    const wrong = dFull ? await checkDeliveryCode(dFull, '0000') : { ok: true };
+    const right = dFull ? await checkDeliveryCode({ ...dFull, deliveryCodeFails: 1 }, deliveryCodeOf(dFull.trackingCode)) : { ok: false };
+    check('6. Хүргэлтийн код: буруу код татгалзана, зөв код зөвшөөрнө', !wrong.ok && right.ok, `Буруу: ${wrong.ok ? 'зөвшөөрсөн!' : 'татгалзсан'} · Зөв (${deliveryCodeOf(dFull?.trackingCode)}): ${right.ok ? 'зөвшөөрсөн' : 'татгалзсан!'}`);
     await markDelivered(d.id, { notifyBuyer: false });
     await recordDriverDelivery(d.id, driver.id, true);
     const wDrv1 = await prisma.wallet.findUnique({ where: { userId: driver.id } });

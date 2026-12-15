@@ -57,20 +57,22 @@ export default function StoreMoneyPage() {
     const paid = orders.filter(isPaid);
     const monthIn = paid.filter((o) => sameMonth(o.createdAt)).reduce((s, o) => s + (o.total || 0), 0);
     const totalIn = paid.reduce((s, o) => s + (o.total || 0), 0);
+    // Платформын жолооч хүргэсэн: хүргэлтийн мөнгө жолоочид (QPay-д дундын данснаас, шууд төлбөрт та барааг өгөхдөө жолоочид өгнө)
+    const driverMonth = paid.filter((o) => sameMonth(o.createdAt) && (o.driverFee || 0) > 0).reduce((s, o) => s + (o.driverFee || 0), 0);
     const awaiting = orders.filter((o) => o.paymentMethod === 'direct' && o.status === 'pending' && o.buyerPaidAt && !o.paymentConfirmedAt);
     const owe = commissions.filter((c) => c.status === 'confirmed');
     const upcoming = commissions.filter((c) => c.status === 'pending');
     const paidOut = commissions.filter((c) => c.status === 'paid');
     const sum = (list: Commission[]) => list.reduce((s, c) => s + c.commissionAmount, 0);
     return {
-      monthIn, totalIn, paidCount: paid.length,
+      monthIn, totalIn, paidCount: paid.length, driverMonth,
       awaiting, awaitingSum: awaiting.reduce((s, o) => s + (o.total || 0), 0),
       owe, oweSum: sum(owe), upcomingSum: sum(upcoming), paidOutSum: sum(paidOut),
     };
   }, [orders, commissions]);
 
   const cards = [
-    { icon: Wallet, label: 'Энэ сард орсон', value: formatPrice(stats.monthIn), sub: `Нийт ${formatPrice(stats.totalIn)} · ${stats.paidCount} захиалга`, color: '#16A34A' },
+    { icon: Wallet, label: 'Энэ сард орсон', value: formatPrice(stats.monthIn), sub: `Нийт ${formatPrice(stats.totalIn)} · ${stats.paidCount} захиалга${stats.driverMonth ? ` · үүнээс жолоочийн хүргэлт ${formatPrice(stats.driverMonth)}` : ''}`, color: '#16A34A' },
     { icon: Clock, label: 'Шалгах төлбөр', value: formatPrice(stats.awaitingSum), sub: `${stats.awaiting.length} худалдан авагч "төлсөн" гэсэн`, color: '#D97706' },
     { icon: HandCoins, label: 'Борлуулагчид төлөх', value: formatPrice(stats.oweSum), sub: `Хүргэгдээгүй: ${formatPrice(stats.upcomingSum)}`, color: '#E8242C' },
     { icon: CheckCircle2, label: 'Төлсөн комисс', value: formatPrice(stats.paidOutSum), sub: 'Борлуулагчдад шилжүүлсэн', color: '#2563EB' },

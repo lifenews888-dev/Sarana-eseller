@@ -32,6 +32,7 @@ interface DriverOrder {
   updatedAt?: string;
   buyer?: { name?: string | null; phone?: string | null } | null;
   shop?: { name?: string | null; address?: string | null; phone?: string | null } | null;
+  needsCode?: boolean;
   pay?: { fee: number; commission: number; net: number; fromShop: boolean; status: string | null } | null;
 }
 
@@ -67,6 +68,7 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [availableCount, setAvailableCount] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [codes, setCodes] = useState<Record<string, string>>({});
   // Админаар батлагдаагүй жолооч — захиалга харахгүй, өргөдөл рүү чиглүүлнэ
   const [gate, setGate] = useState<string | null>(null);
 
@@ -104,10 +106,16 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
   }, [tab]);
 
   async function act(o: DriverOrder, action: 'accept' | 'deliver') {
-    if (action === 'deliver' && !await confirmDialog(`#${o.orderNumber || o.id.slice(-6)} захиалгыг хүлээлгэн өгсөн үү?`)) return;
+    const code = (codes[o.id] || '').trim();
+    if (action === 'deliver' && o.needsCode && code.length !== 4) { toast.show('Худалдан авагчаас 4 тэмдэгт кодыг асууж оруулна уу', 'error'); return; }
+    if (action === 'deliver' && !o.needsCode && !await confirmDialog(`#${o.orderNumber || o.id.slice(-6)} захиалгыг хүлээлгэн өгсөн үү?`)) return;
     setBusyId(o.id);
     try {
-      const res = await fetch(`/api/driver/orders/${o.id}/${action}`, { method: 'POST', headers: authHeaders() });
+      const res = await fetch(`/api/driver/orders/${o.id}/${action}`, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(action === 'deliver' ? { code } : {}),
+      });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j?.error || 'Алдаа гарлаа');
       toast.show(action === 'accept' ? 'Захиалгыг авлаа — «Миний хүргэлт»-д орлоо' : 'Хүргэгдсэн гэж тэмдэглэлээ', 'ok');
@@ -253,6 +261,15 @@ export default function DriverDashboard({ tab }: { tab: DriverTab }) {
                     <p className="m-0 mt-2 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-600">📝 {o.delivery.note}</p>
                   )}
 
+                  {tab === 'mine' && o.needsCode && (
+                    <label className="mt-3 block text-xs font-semibold text-[var(--esl-text-secondary)]">
+                      Худалдан авагчийн хүргэлтийн код
+                      <input value={codes[o.id] || ''} onChange={(e) => setCodes((c) => ({ ...c, [o.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) }))}
+                        inputMode="text" autoCapitalize="characters" autoComplete="off" placeholder="XXXX"
+                        className="mt-1 w-full rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-3 py-2.5 text-center font-mono text-lg font-black tracking-[0.4em] text-[var(--esl-text-primary)] outline-none focus:border-emerald-600" />
+                      <span className="mt-1 block font-normal text-[var(--esl-text-muted)]">Барааг өгөхдөө худалдан авагчаас асууна. Код зөв орсон үед л хүргэсэн болно.</span>
+                    </label>
+                  )}
                   {tab !== 'history' && (
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                       {tab === 'mine' && tel && (
