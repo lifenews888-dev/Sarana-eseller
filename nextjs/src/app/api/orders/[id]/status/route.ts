@@ -114,7 +114,18 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
     const { userId: _u, shopId: _s, items, total, paymentMethod, escrowStatus, refundReason, ...pub } = order;
     void _s;
-    return json(full ? { ...pub, items, total, paymentMethod, escrowStatus, refundReason, isBuyer: viewer?.id === _u } : pub);
+    // Дижитал бараанууд — худалдан авагч төлбөр баталгаажсаны дараа захиалгын хуудаснаас татна
+    let digitalProductIds: string[] = [];
+    if (full) {
+      const ids = (Array.isArray(items) ? items : [])
+        .map((i) => { const it = i as { productId?: unknown; product?: unknown } | null; return typeof it?.productId === 'string' ? it.productId : typeof it?.product === 'string' ? it.product : ''; })
+        .filter((v) => /^[a-f0-9]{24}$/i.test(v));
+      if (ids.length) {
+        const dig = await prisma.product.findMany({ where: { id: { in: ids }, entityType: 'DIGITAL' }, select: { id: true } }).catch(() => []);
+        digitalProductIds = dig.map((d) => d.id);
+      }
+    }
+    return json(full ? { ...pub, items, total, paymentMethod, escrowStatus, refundReason, isBuyer: viewer?.id === _u, digitalProductIds } : pub);
   } catch {
     return errorJson('Алдаа');
   }

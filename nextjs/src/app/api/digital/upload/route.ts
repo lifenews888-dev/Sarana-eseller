@@ -18,6 +18,10 @@ export async function POST(req: NextRequest) {
     if (!productId || !fileUrl || !fileType) {
       return errorJson('productId, fileUrl, fileType шаардлагатай', 400);
     }
+    // Зөвхөн манай Vercel Blob сан дахь файл (гадны холбоос худалдах боломжгүй)
+    let host = '';
+    try { host = new URL(String(fileUrl)).hostname; } catch { host = ''; }
+    if (!host.endsWith('.blob.vercel-storage.com')) return errorJson('Файлыг eseller-ээр дамжуулж оруулна уу', 400);
 
     // Verify product belongs to this seller
     const product = await prisma.product.findFirst({
@@ -74,6 +78,16 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const user = requireSeller(req);
   if (user instanceof NextResponse) return user;
+
+  // ?productId= — нэг барааны файлын мэдээлэл (засах маягтад)
+  const one = req.nextUrl.searchParams.get('productId');
+  if (one) {
+    if (!/^[a-f0-9]{24}$/i.test(one)) return errorJson('productId буруу', 400);
+    const owned = await prisma.product.findFirst({ where: { id: one, userId: user.id }, select: { id: true } });
+    if (!owned) return errorJson('Бүтээгдэхүүн олдсонгүй', 404);
+    const d = await prisma.digitalProduct.findUnique({ where: { productId: one } });
+    return json(d ? { fileUrl: d.fileUrl, fileType: d.fileType, fileSize: d.fileSize, maxDownloads: d.maxDownloads } : null);
+  }
 
   try {
     const products = await prisma.product.findMany({

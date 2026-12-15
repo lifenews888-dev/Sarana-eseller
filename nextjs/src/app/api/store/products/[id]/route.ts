@@ -1,3 +1,4 @@
+import { sanitizeKindInput } from '@/lib/product-kind';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireShopForRequest } from '@/lib/api-auth';
@@ -48,7 +49,10 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
       category: body.category !== undefined ? body.category || null : undefined,
       emoji: body.emoji !== undefined ? body.emoji || null : undefined,
       images: body.images !== undefined ? sanitizeImageUrls(body.images) : undefined,
-      stock: body.stock !== undefined ? Number(body.stock) || 0 : undefined,
+      stock: sanitizeKindInput(body).entityType && sanitizeKindInput(body).entityType !== 'STORE'
+        ? null
+        : body.stock !== undefined ? Number(body.stock) || 0 : undefined,
+      ...(sanitizeKindInput(body).entityType ? { entityType: sanitizeKindInput(body).entityType } : {}),
       commission: body.commission !== undefined ? Number(body.commission) || 0 : undefined,
       deliveryFee: body.deliveryFee !== undefined ? (body.deliveryFee ? Number(body.deliveryFee) : null) : undefined,
       estimatedMins: body.estimatedMins !== undefined ? (body.estimatedMins ? Number(body.estimatedMins) : null) : undefined,

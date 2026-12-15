@@ -19,6 +19,8 @@ import {
 import CategorySelector from '@/components/shared/CategorySelector';
 import { MediaUploader } from '@/components/shared/MediaUploader';
 import TryOnEditor from '@/components/seller/TryOnEditor';
+import DigitalFileInput, { type DigitalFile } from '@/components/seller/DigitalFileInput';
+import { productKindOf, readPreorder, type ProductKind } from '@/lib/product-kind';
 import { confirmDialog } from '@/lib/confirm-dialog';
 
 /* ═══ Types ═══ */
@@ -32,12 +34,19 @@ interface ProductForm {
   deliveryFee: string; estimatedMins: string;
   /** Борлуулагчид нээх эсэх — commission нь борлуулагчийн комисс (%) */
   allowAffiliate: boolean;
+  /** Барааны төрөл: бэлэн / захиалгаар ирэх / дижитал файл */
+  kind: ProductKind;
+  preorderDays: string;
+  preorderFrom: string;
+  digital: DigitalFile | null;
+  maxDownloads: string;
 }
 
 const EMPTY_FORM: ProductForm = {
   name: '', description: '', price: '', salePrice: '', category: '',
   stock: '10', commission: '10', emoji: '📦', images: [], videoUrl: '',
   specs: [], sections: [], deliveryFee: '', estimatedMins: '', allowAffiliate: true,
+  kind: 'STORE', preorderDays: '', preorderFrom: '', digital: null, maxDownloads: '5',
 };
 
 const EMOJIS = ['📦', '👕', '👟', '🧢', '👜', '🍕', '🍔', '📱', '🎧', '💄', '✨', '🌿', '🧘', '⚽', '🎮', '📚', '🎁', '🧸', '🖨️', '🔧', '💇', '🎨'];
@@ -103,8 +112,24 @@ export default function ProductsPage() {
         : [],
       deliveryFee: p.deliveryFee ? String(p.deliveryFee) : '',
       estimatedMins: p.estimatedMins ? String(p.estimatedMins) : '',
+      kind: productKindOf(p as { entityType?: string | null }),
+      preorderDays: String(readPreorder((p as { metadata?: unknown }).metadata)?.days || ''),
+      preorderFrom: readPreorder((p as { metadata?: unknown }).metadata)?.from || '',
+      digital: null,
+      maxDownloads: '5',
     });
     setEditingId(p._id); setModalTab('info'); setShowModal(true);
+    // Дижитал бараа бол одоо байгаа файлын мэдээллийг ачаална
+    if (productKindOf(p as { entityType?: string | null }) === 'DIGITAL') {
+      const token = localStorage.getItem('token');
+      fetch(`/api/digital/upload?productId=${p._id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((r) => r.json())
+        .then((b) => {
+          const d = b?.data;
+          if (d?.fileUrl) setForm((f) => ({ ...f, digital: { url: d.fileUrl, type: d.fileType, size: d.fileSize, name: decodeURIComponent(String(d.fileUrl).split('/').pop() || 'Файл') }, maxDownloads: String(d.maxDownloads || 5) }));
+        })
+        .catch(() => {});
+    }
   }
 
   async function handleSave() {
@@ -114,6 +139,15 @@ export default function ProductsPage() {
       toast.show('Ангилал сонгоно уу — худалдан авагч ангиллаар хайж олно', 'warn');
       setModalTab('info');
       return;
+    }
+    if (form.kind === 'PRE_ORDER' && !(Number(form.preorderDays) >= 1)) {
+      toast.show('Захиалгаар ирэх хугацааг (хоног) оруулна уу', 'warn'); setModalTab('price'); return;
+    }
+    if (form.kind === 'DIGITAL' && !form.digital) {
+      toast.show('Зарах файлаа оруулна уу', 'warn'); setModalTab('price'); return;
+    }
+    if (!editingId && form.kind === 'STORE' && !(Number(form.stock) > 0)) {
+      toast.show('Бэлэн барааны нөөцийг (ширхэг) оруулна уу — нөөцгүй бараа худалдаалагдахгүй', 'warn'); setModalTab('price'); return;
     }
     setSaving(true);
     const listPrice = Number(form.price) || 0;
@@ -126,7 +160,7 @@ export default function ProductsPage() {
     const data: Partial<Product> = {
       name: form.name, description: form.description, price: listPrice,
       salePrice: salePrice ?? undefined,
-      category: form.category, stock: Number(form.stock),
+      category: form.category, stock: form.kind === 'STORE' ? Number(form.stock) : (null as unknown as number),
       emoji: form.emoji, images: form.images.length ? form.images : undefined,
       // Борлуулагчийн комисс — шимтгэл яг энэ хувиар бодогдоно
       allowAffiliate: form.allowAffiliate,
@@ -139,17 +173,32 @@ export default function ProductsPage() {
       .map((x) => ({ title: x.title.trim().slice(0, 60), body: x.body.trim().slice(0, 3000) }))
       .filter((x) => x.title && x.body)
       .slice(0, 8);
-    (data as Partial<Product> & { metadata?: unknown }).metadata = { specs, sections, videoUrl: form.videoUrl.trim() || null };
+    (data as Partial<Product> & { metadata?: unknown }).metadata = {
+      specs, sections, videoUrl: form.videoUrl.trim() || null,
+      preorder: form.kind === 'PRE_ORDER' ? { days: Number(form.preorderDays), from: form.preorderFrom.trim() || null } : null,
+    };
+    (data as Partial<Product> & { entityType?: string }).entityType = form.kind;
     try {
+      let savedId = editingId;
       if (editingId) {
         const updated = await ProductsAPI.update(editingId, data);
         setProducts((prev) => prev.map((p) => (p._id === editingId ? { ...p, ...updated } : p)));
-        toast.show('Шинэчлэгдлээ', 'ok');
       } else {
         const created = await ProductsAPI.create(data);
+        savedId = created?._id || (created as { id?: string })?.id || null;
         setProducts((prev) => [created, ...prev]);
-        toast.show('Нэмэгдлээ', 'ok');
       }
+      // Дижитал файлыг бараатай холбоно (татах эрх зөвхөн төлбөр баталгаажсаны дараа)
+      if (form.kind === 'DIGITAL' && form.digital && savedId) {
+        const token = localStorage.getItem('token');
+        const res = await fetch('/api/digital/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ productId: savedId, fileUrl: form.digital.url, fileType: form.digital.type, fileSize: form.digital.size, maxDownloads: Math.min(50, Math.max(1, Number(form.maxDownloads) || 5)) }),
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Файлыг бараатай холбож чадсангүй');
+      }
+      toast.show(editingId ? 'Шинэчлэгдлээ' : 'Нэмэгдлээ', 'ok');
       setShowModal(false);
     } catch (err) {
       // Өмнө нь алдааг нууж "Нэмэгдлээ" гэж хуурамч бараа харуулдаг байсан — хадгалагдаагүй бараа
@@ -490,10 +539,56 @@ export default function ProductsPage() {
               {modalTab === 'price' && (
                 <>
                   <div>
-                    <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Нөөц (ширхэг)</label>
-                    <input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                      className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                    <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Барааны төрөл</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { k: 'STORE', t: 'Бэлэн бараа', d: 'Нөөцөөс хүргэнэ' },
+                        { k: 'PRE_ORDER', t: 'Захиалгаар', d: 'Ирэх хугацаатай' },
+                        { k: 'DIGITAL', t: 'Дижитал файл', d: 'Татаж авна' },
+                      ] as const).map((o) => (
+                        <button key={o.k} type="button" onClick={() => setForm({ ...form, kind: o.k })}
+                          className={`cursor-pointer rounded-lg border px-2 py-2 text-left text-xs ${form.kind === o.k ? 'border-[#E8242C] bg-[#E8242C]/8 font-bold text-[var(--esl-text-primary)]' : 'border-[var(--esl-border)] bg-transparent text-[var(--esl-text-secondary)]'}`}>
+                          {o.t}<span className="block font-normal text-[10px] text-[var(--esl-text-muted)]">{o.d}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  {form.kind === 'STORE' && (
+                    <div>
+                      <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Нөөц (ширхэг)</label>
+                      <input type="number" min={0} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                        className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                      <p className="m-0 mt-1 text-[11px] text-[var(--esl-text-muted)]">Захиалга төлөгдөх бүрт автоматаар хасагдана. 0 бол &quot;Дууссан&quot;.</p>
+                    </div>
+                  )}
+                  {form.kind === 'PRE_ORDER' && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Ирэх хугацаа (хоног)</label>
+                        <input type="number" min={1} max={180} value={form.preorderDays} onChange={(e) => setForm({ ...form, preorderDays: e.target.value })} placeholder="14"
+                          className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-[var(--esl-text-secondary)] mb-1.5 block">Хаанаас</label>
+                        <input value={form.preorderFrom} onChange={(e) => setForm({ ...form, preorderFrom: e.target.value })} placeholder="Солонгос"
+                          className="w-full px-3 py-2.5 border border-[var(--esl-border)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#E8242C]/40" />
+                      </div>
+                      <p className="col-span-2 m-0 text-[11px] leading-relaxed text-[var(--esl-text-muted)]">
+                        Худалдан авагч бүтэн үнээр төлнө, мөнгө бараа хүргэгдэх хүртэл дундын дансанд хадгалагдана. Ирэх хугацаа + хүргэлтийн хоногоос хэтэрвэл худалдан авагч цуцалж буцаалт авна.
+                      </p>
+                    </div>
+                  )}
+                  {form.kind === 'DIGITAL' && (
+                    <div className="space-y-2">
+                      <DigitalFileInput value={form.digital} onChange={(digital) => setForm({ ...form, digital })} />
+                      <div className="flex items-center gap-2 text-xs text-[var(--esl-text-secondary)]">
+                        Нэг худалдан авагч
+                        <input type="number" min={1} max={50} value={form.maxDownloads} onChange={(e) => setForm({ ...form, maxDownloads: e.target.value })}
+                          className="w-16 px-2 py-1.5 border border-[var(--esl-border)] rounded-lg text-sm" />
+                        удаа татах боломжтой
+                      </div>
+                    </div>
+                  )}
                   {/* Борлуулагчид нээх — шимтгэл зөвхөн энд тохируулсан хувиар бодогдоно */}
                   <div className="rounded-xl border border-[var(--esl-border)] p-4 space-y-3">
                     <label className="flex items-start gap-3 cursor-pointer">

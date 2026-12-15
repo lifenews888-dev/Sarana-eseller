@@ -8,6 +8,7 @@ import EsellerLogo from '@/components/shared/EsellerLogo';
 import { Package, Check, Clock, Truck, ChefHat, ShoppingBag, X, RefreshCw } from 'lucide-react';
 import DirectPaymentPanel from '@/components/checkout/DirectPaymentPanel';
 import DeliveryPromise from '@/components/checkout/DeliveryPromise';
+import DigitalDownloads from '@/components/checkout/DigitalDownloads';
 
 const STEPS = [
   { key: 'pending', label: 'Захиалга өгсөн', icon: ShoppingBag },
@@ -26,7 +27,8 @@ interface OrderData {
   estimatedMinutes?: number;
   total?: number;
   paymentMethod?: string | null;
-  items?: { name?: string; price?: number; quantity?: number; image?: string }[];
+  items?: { name?: string; price?: number; quantity?: number; image?: string; productId?: string; product?: string }[];
+  digitalProductIds?: string[];
   createdAt: string;
   deliveryDueAt?: string | null;
   deliveredAt?: string | null;
@@ -87,6 +89,8 @@ export default function OrderTrackingPage() {
             {order.status === 'pending' && order.paymentMethod === 'direct' && <DirectPaymentPanel orderId={order.id} />}
 
             {/* Дэлгүүрийн амласан хүргэлтийн хугацаа — хэтэрвэл худалдан авагч цуцалж мөнгөө буцааж авна */}
+            <DigitalDownloads status={order.status} items={order.items || []} digitalIds={order.digitalProductIds || []} isBuyer={order.isBuyer} onChanged={fetchOrder} />
+
             <DeliveryPromise order={order} onChanged={fetchOrder} />
 
             {/* Header */}

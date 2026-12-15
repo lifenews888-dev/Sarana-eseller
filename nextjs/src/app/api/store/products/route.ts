@@ -1,3 +1,4 @@
+import { sanitizeKindInput } from '@/lib/product-kind';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireShopForRequest } from '@/lib/api-auth';
@@ -51,6 +52,10 @@ export async function POST(req: NextRequest) {
       }, { status: 403 });
     }
 
+    const kind = sanitizeKindInput(body);
+    if (kind.entityType === 'PRE_ORDER' && !kind.preorder) {
+      return NextResponse.json({ success: false, error: 'Захиалгаар ирэх барааны ирэх хугацааг (хоног) оруулна уу' }, { status: 400 });
+    }
     const product = await prisma.product.create({
       data: {
         userId: ctx.user.id,
@@ -62,9 +67,12 @@ export async function POST(req: NextRequest) {
         category: body.category || null,
         emoji: body.emoji || null,
         images: sanitizeImageUrls(body.images),
-        stock: Number(body.stock) || 0,
+        // Захиалгаар / дижитал бараанд үлдэгдэл хамаарахгүй (null = хязгааргүй)
+        stock: kind.entityType && kind.entityType !== 'STORE' ? null : Number(body.stock) || 0,
         commission: Number(body.commission) || 15,
         metadata: body.metadata || undefined,
+        // Барааны төрөл: бэлэн / захиалгаар / дижитал
+        ...(kind.entityType ? { entityType: kind.entityType } : {}),
         deliveryFee: body.deliveryFee ? Number(body.deliveryFee) : null,
         estimatedMins: body.estimatedMins ? Number(body.estimatedMins) : null,
         deliveryType: body.deliveryType || 'standard',

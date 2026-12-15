@@ -10,6 +10,7 @@ import { isValidPublicImageUrl } from '@/lib/image-url';
 import { ENTITY_CARD_CONFIG, type EntityType } from '@/lib/cards/entityCardConfig';
 import MediaCarousel, { type MediaItem } from './MediaCarousel';
 import AddToCartButton from './AddToCartButton';
+import { productKindOf, readPreorder } from '@/lib/product-kind';
 import AffiliatePanel from './AffiliatePanel';
 import ShareWishlistBar from './ShareWishlistBar';
 import ReviewSection from './ReviewSection';
@@ -716,7 +717,13 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
 }) {
   const category = readableCategory(product);
   const stock = product.stock;
-  const stockLine = stock === undefined || stock === null
+  const kind = productKindOf(product as { entityType?: string | null });
+  const pre = kind === 'PRE_ORDER' ? readPreorder((product as { metadata?: unknown }).metadata) : null;
+  const stockLine = kind === 'DIGITAL'
+    ? { text: 'Дижитал файл · төлбөр баталгаажмагц татаж авна', color: '#8b5cf6' }
+    : kind === 'PRE_ORDER'
+      ? { text: `Захиалгаар${pre?.from ? ` · ${pre.from}-оос` : ''}${pre ? ` · ${pre.days} хоногт ирнэ` : ''}`, color: '#3b82f6' }
+      : stock === undefined || stock === null
     ? null
     : stock <= 0
       ? { text: 'Дууссан', color: '#ef4444' }
@@ -761,7 +768,7 @@ function StoreLayout({ product, price, hasDiscount, discount, accent }: {
       )}
 
       <div className="hidden sm:block">
-        <AddToCartButton product={product} label="Сагсанд нэмэх" buyNow />
+        <AddToCartButton product={product} label={kind === 'PRE_ORDER' ? 'Урьдчилан захиалах' : kind === 'DIGITAL' ? 'Худалдаж авах' : 'Сагсанд нэмэх'} buyNow />
       </div>
 
     </>
