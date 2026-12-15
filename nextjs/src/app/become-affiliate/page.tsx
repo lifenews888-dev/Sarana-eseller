@@ -24,6 +24,7 @@ type AppState = {
   phoneVerified: boolean;
   phoneVerifyEnabled: boolean;
   legalName: string;
+  storeName: string;
   registerMasked: string;
   bankName: string;
   accountHolder: string;
@@ -46,7 +47,7 @@ export default function BecomeAffiliatePage() {
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [phone, setPhone] = useState('');
-  const [form, setForm] = useState({ legalName: '', registerNumber: '', bankName: '', accountNumber: '', accountHolder: '' });
+  const [form, setForm] = useState({ storeName: '', legalName: '', registerNumber: '', bankName: '', accountNumber: '', accountHolder: '' });
 
   // ?next=/product/… — батлагдсаны дараа тэр бараа руу буцна
   const nextPath = () => {
@@ -66,6 +67,7 @@ export default function BecomeAffiliatePage() {
         setPhone((p) => p || b.data.phone || '');
         setForm((f) => ({
           ...f,
+          storeName: f.storeName || b.data.storeName || '',
           legalName: f.legalName || b.data.legalName || '',
           bankName: f.bankName || b.data.bankName || '',
           accountHolder: f.accountHolder || b.data.accountHolder || '',
@@ -116,7 +118,8 @@ export default function BecomeAffiliatePage() {
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const phoneOk = Boolean(app?.phoneVerified || (app && !app.phoneVerifyEnabled));
-  const canSubmit = phoneOk && form.legalName.trim() && form.registerNumber.trim() && form.bankName && form.accountNumber.trim() && form.accountHolder.trim();
+  const storeOk = /^[a-z][a-z0-9-]{2,29}$/.test(form.storeName) && !form.storeName.endsWith('-');
+  const canSubmit = phoneOk && storeOk && form.legalName.trim() && form.registerNumber.trim() && form.bankName && form.accountNumber.trim() && form.accountHolder.trim();
 
   return (
     <div className="min-h-screen bg-[var(--esl-bg-page)]">
@@ -200,7 +203,17 @@ export default function BecomeAffiliatePage() {
               </div>
 
               <div className={phoneOk ? '' : 'pointer-events-none opacity-50'}>
-                <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">2. Хувийн мэдээлэл</p>
+                <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">2. Таны дэлгүүрийн хаяг</p>
+                <div className="flex items-center overflow-hidden rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-section)] focus-within:border-[#16a34a]">
+                  <input value={form.storeName} onChange={(e) => setForm((f) => ({ ...f, storeName: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) }))}
+                    placeholder="miniidelguur" className="min-w-0 flex-1 border-none bg-transparent px-4 py-3 text-sm text-[var(--esl-text-primary)] outline-none" />
+                  <span className="shrink-0 pr-4 text-sm text-[var(--esl-text-muted)]">.eseller.mn</span>
+                </div>
+                <p className="m-0 mt-1 text-[11px] text-[var(--esl-text-muted)]">Латин жижиг үсгээр эхэлнэ, 3–30 тэмдэгт. Утасны дугаар бүү ашигла — энэ хаяг бүх хүнд харагдана.</p>
+              </div>
+
+              <div className={phoneOk ? '' : 'pointer-events-none opacity-50'}>
+                <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">3. Хувийн мэдээлэл</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <input value={form.legalName} onChange={set('legalName')} placeholder="Овог нэр (үнэмлэх дээрхээр)" className={input} />
                   <input value={form.registerNumber} onChange={set('registerNumber')} placeholder="Регистр (УБ99112233)" className={`${input} uppercase`} />
@@ -208,7 +221,7 @@ export default function BecomeAffiliatePage() {
               </div>
 
               <div className={phoneOk ? '' : 'pointer-events-none opacity-50'}>
-                <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">3. Шимтгэл авах данс</p>
+                <p className="m-0 mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--esl-text-muted)]">4. Шимтгэл авах данс</p>
                 <div className="grid gap-2">
                   <select value={form.bankName} onChange={set('bankName')} className={input}>
                     <option value="">Банк сонгох</option>
