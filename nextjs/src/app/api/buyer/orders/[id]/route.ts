@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, json, errorJson } from '@/lib/api-auth';
+import { deliveryCodeOf } from '@/lib/delivery-code';
 
 // GET /api/buyer/orders/[id] — order detail for current buyer
 export async function GET(
@@ -72,6 +73,8 @@ export async function GET(
       canConfirmReceipt: !order.confirmedByBuyer && ['delivering', 'delivered'].includes(order.status) && (!escrow || escrow.status === 'HOLDING'),
       canRequestReturn: !pendingReturn && !['pending', 'cancelled', 'refunded'].includes(order.status) && (escrow ? escrow.status === 'HOLDING' : false),
       returnPending: !!pendingReturn,
+      // Жолоочид хэлэх хүргэлтийн код (зөвхөн худалдан авагчид, хүргэгдэх хүртэл)
+      deliveryCode: !['delivered', 'cancelled', 'refunded'].includes(order.status) ? deliveryCodeOf(order.trackingCode) : null,
     },
   });
 }
