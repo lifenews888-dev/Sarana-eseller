@@ -127,7 +127,7 @@ export default function MarketingPage() {
         push: '🔥 Flash Sale эхэллээ! Зөвхөн 2 цагийн дотор 50% хүртэл хямдрал. Gold гишүүд 1 цагийн өмнө нэвтэрнэ!',
       };
       setBody(templates[type] || templates.sms);
-      if (!title) setTitle('Маркетинг кампани');
+      if (!title) setTitle('Маркетинг кампанит ажил');
     }
     setAiLoading(false);
   };
@@ -159,15 +159,15 @@ export default function MarketingPage() {
   });
 
   return (
-    <div>
+    <div className="legacy-dark">
       {/* Header */}
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-xl font-black flex items-center gap-2">
-              <Megaphone className="w-6 h-6 text-[var(--esl-accent)]" /> Маркетинг кампани
+              <Megaphone className="w-6 h-6 text-[var(--esl-accent)]" /> Маркетинг кампанит ажил
             </h1>
-            <p className="text-white/35 text-xs mt-1">SMS / Email / Push — AI текст генераци · Сегмент · Хуваарь · Аналитик</p>
+            <p className="text-white/35 text-xs mt-1">SMS / Имэйл / Мэдэгдэл — AI текст · Бүлэг · Хуваарь · Тайлан</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => window.location.reload()} className="p-2 rounded-lg bg-white/[.05] border border-white/10 text-white/50 hover:text-white transition cursor-pointer">
@@ -330,7 +330,7 @@ export default function MarketingPage() {
                   <span className="text-[10px] text-white/30">{recipientCount} хүн × {unitPrice}₮</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-white/40 block mb-1">ROI таамаг</span>
+                  <span className="text-[10px] text-white/40 block mb-1">Өгөөжийн таамаг</span>
                   <span className="text-lg font-bold text-emerald-400">~{Math.round(totalCost * 3.5).toLocaleString()}₮</span>
                   <span className="text-[10px] text-white/30 block">3.5x дундаж</span>
                 </div>

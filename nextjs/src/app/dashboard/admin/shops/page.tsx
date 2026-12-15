@@ -113,7 +113,7 @@ export default function AdminShopsPage() {
   };
 
   return (
-    <div>
+    <div className="legacy-dark">
       {/* Header */}
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-5">
         <div className="flex items-center justify-between">

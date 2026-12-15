@@ -78,7 +78,7 @@ export default function ReferenceIdPage() {
   const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
 
   return (
-    <div className="space-y-6">
+    <div className="legacy-dark space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

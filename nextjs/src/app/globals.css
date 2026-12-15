@@ -296,3 +296,17 @@
   .dashboard-main textarea { min-width: 0; max-width: 100%; }
   .dashboard-main .grid > * { min-width: 0; }
 }
+
+/* Хуучин хар загвартай админ хуудсууд (.legacy-dark) — сонгосон горимд (цайвар/бараан) тааруулна */
+.legacy-dark .bg-dash-card { background-color: var(--esl-bg-card); }
+.legacy-dark .bg-dash-sidebar,
+.legacy-dark .bg-dash-elevated { background-color: var(--esl-bg-section); }
+.legacy-dark .border-dash-border,
+.legacy-dark [class*="border-white/"] { border-color: var(--esl-border); }
+.legacy-dark .divide-dash-border > :not(:last-child) { border-color: var(--esl-border); }
+.legacy-dark .text-white:not([class*="bg-"]) { color: var(--esl-text-primary); }
+.legacy-dark [class*="text-white/"]:not([class*="bg-"]) { color: var(--esl-text-muted); }
+.legacy-dark [class*="bg-white/"] { background-color: var(--esl-bg-section); }
+.legacy-dark [class*="bg-white/"][class*="text-white"] { color: var(--esl-text-secondary); }
+.legacy-dark :is(input, select, textarea) { color: var(--esl-text-primary); }
+.legacy-dark :is(input, textarea)::placeholder { color: var(--esl-text-muted); }

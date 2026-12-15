@@ -213,7 +213,7 @@ export default function AdminDisputesPage() {
                   >
                     <CheckCircle size={16} className="mx-auto mb-1" />
                     Борлуулагчийн талд
-                    <p className="text-[10px] mt-0.5 opacity-60">Commission олгох</p>
+                    <p className="text-[10px] mt-0.5 opacity-60">Комисс олгох</p>
                   </button>
                   <button
                     onClick={() => setResolveForm({ ...resolveForm, winner: 'store' })}
@@ -225,7 +225,7 @@ export default function AdminDisputesPage() {
                   >
                     <CheckCircle size={16} className="mx-auto mb-1" />
                     Дэлгүүрийн талд
-                    <p className="text-[10px] mt-0.5 opacity-60">Commission цуцлах</p>
+                    <p className="text-[10px] mt-0.5 opacity-60">Комисс цуцлах</p>
                   </button>
                 </div>
               </div>

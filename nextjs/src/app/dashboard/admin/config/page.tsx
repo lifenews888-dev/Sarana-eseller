@@ -166,10 +166,10 @@ export default function AdminConfigPage() {
   }
 
   return (
-    <div>
+    <div className="legacy-dark">
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <h1 className="text-white text-lg font-black">&#9881;&#65039; Платформ тохиргоо</h1>
-        <p className="text-white/35 text-xs mt-0.5">Комисс, бүртгэл, maintenance</p>
+        <p className="text-white/35 text-xs mt-0.5">Бүртгэл, засварын горим</p>
       </div>
 
       <div className="pt-4 md:p-8 max-w-2xl space-y-6">
@@ -190,7 +190,7 @@ export default function AdminConfigPage() {
           <h3 className="text-white font-bold mb-4 flex items-center gap-2"><Settings className="w-4 h-4" /> Платформ</h3>
           <div className="flex items-center justify-between py-2">
             <div>
-              <div className="text-sm text-white font-medium">Seller бүртгэл нээлттэй</div>
+              <div className="text-sm text-white font-medium">Дэлгүүрийн бүртгэл нээлттэй</div>
               <div className="text-xs text-white/30">Шинэ дэлгүүр эзэн бүртгүүлэх боломж</div>
             </div>
             <button

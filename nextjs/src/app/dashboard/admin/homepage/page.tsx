@@ -135,7 +135,7 @@ export default function AdminHomepagePage() {
   }, [loadAll]);
 
   const tabs = [
-    { key: 'hero' as const, label: 'Hero Banner', count: banners.length },
+    { key: 'hero' as const, label: 'Том баннер', count: banners.length },
     { key: 'sections' as const, label: 'Хэсгүүд', count: sections.length },
     { key: 'products' as const, label: 'Онцлох бараа', count: featuredProducts.length },
     { key: 'shops' as const, label: 'Онцлох дэлгүүр', count: featuredShops.length },
@@ -151,16 +151,16 @@ export default function AdminHomepagePage() {
   }
 
   return (
-    <div>
+    <div className="legacy-dark">
       {/* Header */}
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-white text-lg font-black flex items-center gap-2">
-              <Home className="w-5 h-5" /> Нүүр хуудас CMS
+              <Home className="w-5 h-5" /> Нүүр хуудас
             </h1>
             <p className="text-white/35 text-xs mt-0.5">
-              Hero banner, онцлох бараа/дэлгүүр, хэсгүүд удирдах
+              Том баннер, онцлох бараа/дэлгүүр, хэсгүүдийг удирдах
             </p>
           </div>
         </div>
@@ -259,7 +259,7 @@ function HeroTab({ banners, onRefresh, onEdit, onAdd }: {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-white font-bold text-sm">Hero Banner ({banners.length})</h3>
+        <h3 className="text-white font-bold text-sm">Том баннер ({banners.length})</h3>
         <button onClick={onAdd}
           className="flex items-center gap-1.5 px-4 py-2 bg-dash-accent text-white rounded-lg text-xs font-semibold border-none cursor-pointer">
           <Plus className="w-3.5 h-3.5" /> Нэмэх
@@ -494,7 +494,7 @@ function SectionsTab({ sections, onRefresh }: { sections: Section[]; onRefresh: 
   return (
     <div className="space-y-3">
       <h3 className="text-white font-bold text-sm mb-4">Хэсгүүдийн удирдлага</h3>
-      <p className="text-white/30 text-xs mb-4">Toggle-ээр идэвхжүүлэх/унтраах, сумаар дараалал өөрчлөх</p>
+      <p className="text-white/30 text-xs mb-4">Товчоор асаах/унтраах, сумаар дараалал өөрчлөх</p>
 
       {sections.map((s, i) => (
         <div key={s.id} className="bg-dash-card border border-dash-border rounded-xl px-3 md:px-4 py-3 flex items-center gap-2 md:gap-4">
@@ -778,7 +778,7 @@ function StatsTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-white font-bold text-sm">Stats Bar тохиргоо</h3>
+        <h3 className="text-white font-bold text-sm">Статистик мөрийн тохиргоо</h3>
         <button onClick={saveStats} disabled={saving}
           className="flex items-center gap-1.5 px-4 py-2 bg-dash-accent text-white rounded-lg text-xs font-semibold border-none cursor-pointer disabled:opacity-50">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -790,7 +790,7 @@ function StatsTab({
       <div className="bg-dash-card border border-dash-border rounded-xl p-4 flex items-center justify-between">
         <div>
           <p className="text-white font-semibold text-sm">DB-н бодит тоо ашиглах</p>
-          <p className="text-white/30 text-xs mt-0.5">ON = бодит тоо, OFF = доорх гараар оруулсан тоо</p>
+          <p className="text-white/30 text-xs mt-0.5">Асаалттай = бодит тоо, унтраалттай = доор гараар оруулсан тоо</p>
         </div>
         <button onClick={() => setUseRealStats(!useRealStats)}
           className="relative w-11 h-6 rounded-full border-none cursor-pointer transition-colors"

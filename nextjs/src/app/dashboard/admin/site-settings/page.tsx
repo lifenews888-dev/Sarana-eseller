@@ -49,7 +49,7 @@ export default function SiteSettingsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--esl-text-primary)' }}>Сайтын тохиргоо</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--esl-text-muted)' }}>Нүүр хуудас, footer, announcement тохируулах</p>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--esl-text-muted)' }}>Нүүр хуудас, хөл хэсэг, мэдэгдлийн мөр тохируулах</p>
         </div>
         <button onClick={handleSave} disabled={saving}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#E8242C] text-white border-none cursor-pointer hover:bg-[#C41E25] transition">
@@ -61,7 +61,7 @@ export default function SiteSettingsPage() {
       <section className="rounded-2xl border p-5" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
         <div className="flex items-center gap-2 mb-4">
           <Megaphone className="w-4 h-4 text-[#E8242C]" />
-          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Announcement Bar</h2>
+          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Мэдэгдлийн мөр</h2>
           <div className="ml-auto">
             <button onClick={() => update({ announcementBar: { ...ann, isVisible: !ann.isVisible } })}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
@@ -117,7 +117,7 @@ export default function SiteSettingsPage() {
       <section className="rounded-2xl border p-5" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
         <div className="flex items-center gap-2 mb-4">
           <BarChart3 className="w-4 h-4 text-[#E8242C]" />
-          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Stats Bar (3 мөр)</h2>
+          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Статистик мөр (3 мөр)</h2>
         </div>
         <div className="grid grid-cols-3 gap-3">
           {settings.statsBar.map((stat, i) => (
@@ -137,7 +137,7 @@ export default function SiteSettingsPage() {
       <section className="rounded-2xl border p-5" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
         <div className="flex items-center gap-2 mb-4">
           <Columns3 className="w-4 h-4 text-[#E8242C]" />
-          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Footer (4 багана)</h2>
+          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Хөл хэсэг (4 багана)</h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {settings.footerColumns.map((col, ci) => (
@@ -165,7 +165,7 @@ export default function SiteSettingsPage() {
           ))}
         </div>
         <div className="mt-4">
-          <label className="text-[10px] font-bold uppercase tracking-wider block mb-1" style={{ color: 'var(--esl-text-muted)' }}>Copyright текст</label>
+          <label className="text-[10px] font-bold uppercase tracking-wider block mb-1" style={{ color: 'var(--esl-text-muted)' }}>Зохиогчийн эрхийн мөр</label>
           <input type="text" value={settings.copyrightText} onChange={e => update({ copyrightText: e.target.value })}
             className="w-full h-9 px-3 rounded-lg border text-sm outline-none"
             style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />
@@ -176,7 +176,7 @@ export default function SiteSettingsPage() {
       <section className="rounded-2xl border p-5" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
         <div className="flex items-center gap-2 mb-4">
           <CreditCard className="w-4 h-4 text-[#E8242C]" />
-          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Төлбөрийн icon</h2>
+          <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Төлбөрийн дүрс</h2>
         </div>
         <div className="flex gap-3">
           {Object.entries(settings.paymentIcons).map(([key, enabled]) => (
@@ -197,11 +197,11 @@ export default function SiteSettingsPage() {
           <section className="rounded-2xl border p-5" style={{ background: 'var(--esl-bg-card)', borderColor: 'var(--esl-border)' }}>
             <div className="flex items-center gap-2 mb-4">
               <LogIn className="w-4 h-4 text-[#E8242C]" />
-              <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Login хуудас</h2>
+              <h2 className="text-sm font-bold" style={{ color: 'var(--esl-text-primary)' }}>Нэвтрэх хуудас</h2>
             </div>
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider block mb-1" style={{ color: 'var(--esl-text-muted)' }}>Hero гарчиг</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider block mb-1" style={{ color: 'var(--esl-text-muted)' }}>Нүүрний том гарчиг</label>
                 <textarea value={lp.heroTitle} onChange={e => updateLp({ heroTitle: e.target.value })} rows={2}
                   className="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
                   style={{ background: 'var(--esl-bg-section)', borderColor: 'var(--esl-border)', color: 'var(--esl-text-primary)' }} />

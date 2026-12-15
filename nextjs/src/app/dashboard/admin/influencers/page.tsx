@@ -127,7 +127,7 @@ export default function AdminInfluencersPage() {
             <thead>
               <tr className="border-b border-[var(--esl-border)] text-left text-[var(--esl-text-secondary)]">
                 <th className="px-4 py-3">Борлуулагч</th>
-                <th className="px-4 py-3">Хүссэн tier</th>
+                <th className="px-4 py-3">Хүссэн түвшин</th>
                 <th className="px-4 py-3">Дагагч</th>
                 <th className="px-4 py-3">Social</th>
                 <th className="px-4 py-3">Огноо</th>
@@ -226,7 +226,7 @@ export default function AdminInfluencersPage() {
               <>
                 {/* Tier select */}
                 <div className="mb-3">
-                  <label className="text-sm font-medium text-[var(--esl-text)] mb-1 block">Tier сонгох</label>
+                  <label className="text-sm font-medium text-[var(--esl-text)] mb-1 block">Түвшин сонгох</label>
                   <select value={actionForm.tier} onChange={(e) => setActionForm({ ...actionForm, tier: e.target.value })}
                     className="w-full px-3 py-2 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-lg text-sm text-[var(--esl-text)]">
                     {getApplicableTiers().map((t) => (
@@ -237,7 +237,7 @@ export default function AdminInfluencersPage() {
 
                 {/* Admin note */}
                 <div className="mb-4">
-                  <label className="text-sm font-medium text-[var(--esl-text)] mb-1 block">Admin тэмдэглэл</label>
+                  <label className="text-sm font-medium text-[var(--esl-text)] mb-1 block">Админы тэмдэглэл</label>
                   <textarea value={actionForm.adminNote} onChange={(e) => setActionForm({ ...actionForm, adminNote: e.target.value })}
                     placeholder="Шийдвэрийн тайлбар..." rows={2}
                     className="w-full px-3 py-2 bg-[var(--esl-bg-page)] border border-[var(--esl-border)] rounded-lg text-sm text-[var(--esl-text)]" />
@@ -258,7 +258,7 @@ export default function AdminInfluencersPage() {
 
             {detail.status !== 'PENDING' && detail.adminNote && (
               <div className="bg-[var(--esl-bg-page)] rounded-lg p-3">
-                <p className="text-xs font-medium text-[var(--esl-text-secondary)]">Admin тэмдэглэл</p>
+                <p className="text-xs font-medium text-[var(--esl-text-secondary)]">Админы тэмдэглэл</p>
                 <p className="text-sm text-[var(--esl-text)]">{detail.adminNote}</p>
               </div>
             )}

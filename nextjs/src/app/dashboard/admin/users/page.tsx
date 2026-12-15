@@ -79,10 +79,10 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div>
+    <div className="legacy-dark">
       <div className="bg-dash-sidebar border-b border-dash-border px-4 md:px-8 py-4">
         <h1 className="text-white text-lg font-black flex items-center gap-2"><Users className="w-5 h-5" /> Хэрэглэгч удирдлага</h1>
-        <p className="text-white/35 text-xs mt-0.5">Role, block, нууц үг удирдлага</p>
+        <p className="text-white/35 text-xs mt-0.5">Эрх, хаалт, нууц үгийн удирдлага</p>
       </div>
 
       <div className="pt-4 md:p-8">

@@ -199,65 +199,64 @@ function getSellerSections(shopType: ShopType, entityType?: string): SidebarSect
 // ═══════════════════════════════════════════════════════
 
 const ADMIN_SECTIONS: SidebarSection[] = [
+  // Өдөр бүр шийдэх ажил — «Хийх ажил»-ын тоо эдгээр мөрөнд гарна
   {
-    title: 'Удирдлага',
+    title: 'Өдөр тутмын ажил',
     items: [
       { href: '/dashboard/admin', icon: '📊', label: 'Самбар' },
-      { href: '/dashboard/admin/users', icon: '👥', label: 'Хэрэглэгчид' },
-      { href: '/dashboard/admin/sellers', icon: '🏷️', label: 'Борлуулагчид', isNew: true },
-      { href: '/dashboard/admin/affiliates', icon: '🪪', label: 'Борлуулагчийн өргөдөл', isNew: true },
-      { href: '/dashboard/admin/fraud', icon: '🚨', label: 'Шударга байдал', isNew: true },
-      { href: '/dashboard/admin/cargo', icon: '📦', label: 'Карго нэгтгэл', isNew: true },
-      { href: '/dashboard/admin/products', icon: '🛍️', label: 'Барааны хяналт', isNew: true },
-      { href: '/dashboard/admin/integrations', icon: '🔌', label: 'Холболтууд', isNew: true },
-      { href: '/dashboard/admin/shops', icon: '🏪', label: 'Дэлгүүрүүд' },
-      { href: '/dashboard/admin/listing-reports', icon: '🚩', label: 'Зарын гомдол', isNew: true },
-      { href: '/dashboard/admin/herders', icon: '🐑', label: 'Малчид', isNew: true },
-      { href: '/dashboard/admin/corporate-orders', icon: '🏢', label: 'Байгууллагын захиалга', isNew: true },
-      { href: '/messages', icon: '✉️', label: 'Зарын мессеж' },
-      { href: '/dashboard/admin/revenue', icon: '💵', label: 'Орлого' },
-      { href: '/dashboard/admin/commission', icon: '💰', label: 'Шимтгэл' },
-      { href: '/dashboard/admin/banners', icon: '🖼️', label: 'Баннер' },
+      { href: '/dashboard/admin/affiliates', icon: '🪪', label: 'Борлуулагчийн өргөдөл' },
+      { href: '/dashboard/admin/fraud', icon: '🚨', label: 'Шударга байдал' },
+      { href: '/dashboard/admin/disputes', icon: '⚠️', label: 'Маргаан' },
+      { href: '/dashboard/admin/returns', icon: '🔄', label: 'Буцаалт' },
+      { href: '/dashboard/admin/listing-reports', icon: '🚩', label: 'Зарын гомдол' },
+      { href: '/dashboard/admin/cargo', icon: '📦', label: 'Карго' },
+      { href: '/dashboard/admin/herders', icon: '🐑', label: 'Малчид' },
+      { href: '/dashboard/admin/corporate-orders', icon: '🏢', label: 'Байгууллагын захиалга' },
     ],
   },
   {
-    title: 'Контент & Маркетинг',
+    title: 'Хүмүүс ба бараа',
+    items: [
+      { href: '/dashboard/admin/users', icon: '👥', label: 'Хэрэглэгчид' },
+      { href: '/dashboard/admin/shops', icon: '🏪', label: 'Дэлгүүрүүд' },
+      { href: '/dashboard/admin/sellers', icon: '🏷️', label: 'Борлуулагчид' },
+      { href: '/dashboard/admin/products', icon: '🛍️', label: 'Барааны хяналт' },
+      { href: '/dashboard/admin/categories', icon: '📂', label: 'Ангилал' },
+      { href: '/messages', icon: '✉️', label: 'Зарын мессеж' },
+      { href: '/dashboard/admin/chat-monitor', icon: '💬', label: 'Чат хяналт' },
+    ],
+  },
+  {
+    title: 'Мөнгө',
+    items: [
+      { href: '/dashboard/admin/commission', icon: '💰', label: 'Шимтгэл' },
+      { href: '/dashboard/admin/revenue', icon: '💵', label: 'Орлого' },
+      { href: '/dashboard/admin/vat-monitor', icon: '🧾', label: 'НӨАТ хяналт' },
+    ],
+  },
+  {
+    title: 'Сайт',
+    collapsed: true,
     items: [
       { href: '/dashboard/admin/homepage', icon: '🏠', label: 'Нүүр хуудас' },
-      { href: '/dashboard/admin/marketing', icon: '📢', label: 'Маркетинг' },
-      { href: '/dashboard/admin/categories', icon: '📂', label: 'Ангилал', isNew: true },
+      { href: '/dashboard/admin/banners', icon: '🖼️', label: 'Баннер' },
+      { href: '/dashboard/admin/site-settings', icon: '🌐', label: 'Сайтын тохиргоо' },
       { href: '/dashboard/admin/locations', icon: '📍', label: 'Байршил' },
-      { href: '/dashboard/admin/chat-monitor', icon: '💬', label: 'Чат хяналт' },
-      { href: '/dashboard/admin/enterprise', icon: '🏢', label: 'Enterprise', isNew: true },
-      { href: '/dashboard/admin/returns', icon: '🔄', label: 'Буцаалт' },
-    ],
-  },
-  {
-    title: 'Гэрээт байгууллага',
-    items: [
-      { href: '/dashboard/admin/partners', icon: '🤝', label: 'Компаниуд', isNew: true },
-      { href: '/dashboard/admin/partners/agents', icon: '👔', label: 'Агентууд' },
-      { href: '/dashboard/admin/partners/invoices', icon: '🧾', label: 'Нэхэмжлэл' },
-    ],
-  },
-  {
-    title: 'Удирдлага',
-    items: [
-      { href: '/dashboard/admin/system-rules', icon: '🛡️', label: 'Системийн дүрэм', isNew: true },
-      { href: '/dashboard/admin/influencers', icon: '⭐', label: 'Инфлюэнсер', isNew: true },
-      { href: '/dashboard/admin/vat-monitor', icon: '🧾', label: 'НӨАТ хяналт' },
-      { href: '/dashboard/admin/disputes', icon: '⚠️', label: 'Маргаан' },
     ],
   },
   {
     title: 'Систем',
+    collapsed: true,
     items: [
-      { href: '/dashboard/admin/site-settings', icon: '🌐', label: 'Сайтын тохиргоо', isNew: true },
-      { href: '/dashboard/admin/config', icon: '⚙️', label: 'Тохиргоо' },
-      { href: '/dashboard/admin/ai', icon: '🧠', label: 'Claude AI' },
-      { href: '/dashboard/admin/analytics-dashboard', icon: '📈', label: 'Аналитик' },
+      { href: '/dashboard/admin/integrations', icon: '🔌', label: 'Холболтууд' },
+      { href: '/dashboard/admin/config', icon: '⚙️', label: 'Платформын тохиргоо' },
+      { href: '/dashboard/admin/system-rules', icon: '🛡️', label: 'Системийн дүрэм' },
+      { href: '/dashboard/admin/ai', icon: '🧠', label: 'AI шинжилгээ' },
+      { href: '/dashboard/admin/analytics-dashboard', icon: '📈', label: 'Хандалтын тайлан' },
     ],
   },
+  // Одоогоор ашиглагдаагүй тул цэснээс нуусан (хаягаар нээгдсээр): маркетинг кампанит ажил (SMS/имэйл
+  // тохируулаагүй), Enterprise, гэрээт байгууллага/агент/нэхэмжлэл, инфлюэнсер.
 ];
 
 const AFFILIATE_SECTIONS: SidebarSection[] = [
