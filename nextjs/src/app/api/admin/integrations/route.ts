@@ -90,7 +90,13 @@ export async function POST(req: NextRequest) {
       const v = values[field.key];
       if (typeof v !== 'string' || !v.trim()) continue;
       if (!ALLOWED_KEYS.has(field.key)) continue;
-      const r = await upsertEnv(field.key, v.trim().slice(0, 2000), field.secret);
+      let value = v.trim().slice(0, 2000);
+      if (field.key === 'DATABASE_URL' || field.key === 'MIGRATE_TARGET_DATABASE_URL') {
+        if (!/^mongodb(\+srv)?:\/\//.test(value)) return errorJson('MongoDB холболтын мөр mongodb+srv:// -ээр эхэлнэ');
+        // Сангийн нэргүй бол одоогийн сангийн нэрийг (sarana_shop) нэмнэ — Prisma заавал шаардана
+        value = value.replace(/^(mongodb(?:\+srv)?:\/\/[^/?]+)\/?(\?|$)/, '$1/sarana_shop$2');
+      }
+      const r = await upsertEnv(field.key, value, field.secret);
       if (!r.ok) return errorJson(`${field.label}: ${r.error}`, 502);
       saved.push(field.key);
     }

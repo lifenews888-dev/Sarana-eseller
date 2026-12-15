@@ -52,6 +52,9 @@ export const INTEGRATIONS: Integration[] = [
   { id: 'analytics', group: 'Маркетинг', name: 'Google Analytics · Facebook Pixel', enables: 'eseller-ийн хандалт, зар сурталчилгааны хэмжилт.',
     fields: [f('NEXT_PUBLIC_GA_ID', 'GA ID', false, true), f('NEXT_PUBLIC_FB_PIXEL_ID', 'FB Pixel ID', false, true)] },
 
+  { id: 'database', group: 'Дэд бүтэц', name: 'Өгөгдлийн сан (MongoDB)',
+    enables: 'Сайтын бүх өгөгдөл. Шинэ сан руу зөөхдөө эхлээд "Шинэ сан"-г оруулж хуулна, дараа нь "Идэвхтэй сан"-г сольж Шинэчилнэ.',
+    fields: [f('DATABASE_URL', 'Идэвхтэй сан (connection string)', true, false, 'mongodb+srv://… — сангийн нэргүй бол /sarana_shop автоматаар нэмэгдэнэ'), f('MIGRATE_TARGET_DATABASE_URL', 'Шинэ сан (зөөх үед)', true, true)] },
   { id: 'vercel', group: 'Дэд бүтэц', name: 'Vercel (домэйн, тохиргоо)', locked: true, testable: true,
     enables: 'Дэлгүүрийн өөрийн домэйн автоматаар холбогдох, энэ хуудаснаас холболт тохируулах.',
     fields: [f('VERCEL_API_TOKEN', 'API токен'), f('VERCEL_PROJECT_ID', 'Project ID', false), f('VERCEL_TEAM_ID', 'Team ID', false, true)] },
