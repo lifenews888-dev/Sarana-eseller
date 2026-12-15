@@ -3145,3 +3145,20 @@ model CargoShipment {
 
   @@map("cargo_shipments")
 }
+
+/// Дэлгүүр "бараагаа өөр газраас оруулах" хүсэлт — админ холбож, тогтмол татна
+model ImportRequest {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  shopId     String    @db.ObjectId
+  sourceUrl  String    // вэбсайт, бүтээгдэхүүний feed, Facebook хуудас гэх мэт
+  note       String?
+  status     String    @default("pending") // pending | connected | rejected
+  adminNote  String?
+  handledById String?  @db.ObjectId
+  handledAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([shopId])
+  @@map("import_requests")
+}
