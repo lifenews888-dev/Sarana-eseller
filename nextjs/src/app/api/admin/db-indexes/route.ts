@@ -56,10 +56,26 @@ export async function GET(req: NextRequest) {
   return json({ total: rows.length, missing: rows.filter((r) => !r.exists).length, rows });
 }
 
+/** Хадгалсан зарын давхардал: (userId, feedItemId) бүрээс хамгийн эртнийхийг үлдээж бусдыг устгана */
+async function dedupeListingFavorites(adminId: string) {
+  const all = await prisma.listingFavorite.findMany({ select: { id: true, userId: true, feedItemId: true, createdAt: true }, orderBy: { createdAt: 'asc' } });
+  const seen = new Set<string>();
+  const remove: string[] = [];
+  for (const f of all) {
+    const k = `${f.userId}:${f.feedItemId}`;
+    if (seen.has(k)) remove.push(f.id); else seen.add(k);
+  }
+  if (remove.length) await prisma.listingFavorite.deleteMany({ where: { id: { in: remove } } });
+  await prisma.adminLog.create({ data: { adminId, action: 'db.dedupe.listing_favorites', after: { removed: remove } } }).catch(() => null);
+  return remove.length;
+}
+
 // POST — дутуу индексүүдийг үүсгэнэ (давтан ажиллуулахад аюулгүй; өгөгдөл өөрчлөхгүй)
+//   ?dedupe=listing_favorites — эхлээд хадгалсан зарын давхар бичлэгийг арилгана
 export async function POST(req: NextRequest) {
   const auth = await requireAdminDB(req);
   if (auth instanceof Response) return auth;
+  const deduped = req.nextUrl.searchParams.get('dedupe') === 'listing_favorites' ? await dedupeListingFavorites(auth.id) : 0;
   const rows = (await plan()).filter((r) => !r.exists);
   const created: string[] = [];
   const failed: { coll: string; key: Record<string, number>; error: string }[] = [];
@@ -72,5 +88,5 @@ export async function POST(req: NextRequest) {
     }
   }
   await prisma.adminLog.create({ data: { adminId: auth.id, action: 'db.indexes.create', after: { created: created.length, failed: failed.length } } }).catch(() => null);
-  return json({ created, failed });
+  return json({ deduped, created, failed });
 }
