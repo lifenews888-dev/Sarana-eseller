@@ -21,6 +21,7 @@ import {
   DashboardPanel,
   timeGreeting,
 } from '@/components/dashboard/DashboardShell';
+import ActionCenter from '@/components/admin/ActionCenter';
 
 interface DashboardStats {
   totalUsers: number;
@@ -97,6 +98,8 @@ export default function AdminDashboard() {
           </>
         }
       />
+
+      <ActionCenter />
 
       {loading ? (
         <div className="space-y-4">

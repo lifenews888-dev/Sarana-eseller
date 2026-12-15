@@ -372,6 +372,34 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.clearTimeout(deferred);
   }, [router, loadShopType]);
 
+  // Админ: хүлээгдэж буй ажлын тоо — цэс, доод цэсэнд тэмдэглэнэ (1 мин тутам, хуудас солигдоход)
+  const isAdminUser = user?.role === 'admin' || user?.role === 'superadmin';
+  const [adminCounts, setAdminCounts] = useState<Record<string, number>>({});
+  const pathForCounts = usePathname();
+  useEffect(() => {
+    if (!isAdminUser) return;
+    let alive = true;
+    const load = () => {
+      const token = (() => { try { return localStorage.getItem('token'); } catch { return null; } })();
+      fetch('/api/admin/action-items', { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b) => {
+          if (!alive || !b?.success) return;
+          const m: Record<string, number> = {};
+          for (const it of b.data.items as { href: string; count: number }[]) {
+            const path = it.href.split('?')[0];
+            m[path] = (m[path] || 0) + it.count;
+          }
+          m['/dashboard/admin'] = b.data.total;
+          setAdminCounts(m);
+        })
+        .catch(() => {});
+    };
+    load();
+    const id = window.setInterval(load, 60_000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, [isAdminUser, pathForCounts]);
+
   // Утасны цэс: нээсэн хуудастайгаа холбоотой — өөр хуудас руу шилжмэгц автоматаар хаагдана
   // (өмнө нь хаагдахгүй, шинэ хуудсыг халхалж "шилжихгүй байна" мэт харагддаг байсан)
   const pathname = usePathname();
@@ -400,7 +428,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const sections = (isSellerRole
     ? getSellerSections(shopType, sidebarEntityType)
     : OTHER_ROLE_SECTIONS[role] || BUYER_SECTIONS
-  ).filter((section) => section.items.length > 0);
+  ).filter((section) => section.items.length > 0)
+    .map((section) => (isAdminUser
+      ? { ...section, items: section.items.map((it) => (adminCounts[it.href] ? { ...it, badge: adminCounts[it.href] } : it)) }
+      : section));
 
   const storeInfo = isSellerRole
     ? {
@@ -472,8 +503,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           const active = pathname === item.href || (!isRoot && pathname?.startsWith(item.href));
           return (
             <Link key={item.href} href={item.href} prefetch={false}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold no-underline ${active ? 'text-[#E8242C]' : 'text-[var(--esl-text-muted)]'}`}>
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold no-underline ${active ? 'text-[#E8242C]' : 'text-[var(--esl-text-muted)]'}`}>
               <span className="text-lg leading-none">{item.icon}</span>{item.label}
+              {isAdminRole && adminCounts[item.href] > 0 && (
+                <span className="absolute right-[calc(50%-20px)] top-1 min-w-[16px] rounded-full bg-[#E8242C] px-1 text-center text-[9px] font-bold leading-4 text-white">{adminCounts[item.href]}</span>
+              )}
             </Link>
           );
         })}
