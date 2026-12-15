@@ -264,9 +264,9 @@ export default function MarketingPage() {
 
               {/* AI Templates */}
               <div className="mb-3">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <label className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Агуулга</label>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {AI_TEMPLATES.map(t => (
                       <button key={t.key} onClick={() => { setAiTemplate(t.key); generateWithAI(t.key); }}
                         className="px-2 py-1 rounded-md text-[10px] font-semibold cursor-pointer transition-all border"

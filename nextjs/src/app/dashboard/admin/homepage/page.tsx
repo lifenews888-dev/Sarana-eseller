@@ -273,9 +273,9 @@ function HeroTab({ banners, onRefresh, onEdit, onAdd }: {
       )}
 
       {banners.map((b) => (
-        <div key={b.id} className="bg-dash-card border border-dash-border rounded-xl p-4 flex items-center gap-4">
+        <div key={b.id} className="bg-dash-card border border-dash-border rounded-xl p-3 md:p-4 flex flex-wrap md:flex-nowrap items-center gap-3 md:gap-4">
           {/* Preview */}
-          <div className="w-24 h-14 rounded-lg overflow-hidden bg-dash-elevated flex-shrink-0 flex items-center justify-center">
+          <div className="w-20 md:w-24 h-12 md:h-14 rounded-lg overflow-hidden bg-dash-elevated flex-shrink-0 flex items-center justify-center">
             {b.videoUrl ? (
               <Video className="w-5 h-5 text-white/30" />
             ) : b.imageUrl ? (
@@ -497,11 +497,11 @@ function SectionsTab({ sections, onRefresh }: { sections: Section[]; onRefresh: 
       <p className="text-white/30 text-xs mb-4">Toggle-ээр идэвхжүүлэх/унтраах, сумаар дараалал өөрчлөх</p>
 
       {sections.map((s, i) => (
-        <div key={s.id} className="bg-dash-card border border-dash-border rounded-xl px-4 py-3 flex items-center gap-4">
-          <GripVertical className="w-4 h-4 text-white/20 flex-shrink-0" />
+        <div key={s.id} className="bg-dash-card border border-dash-border rounded-xl px-3 md:px-4 py-3 flex items-center gap-2 md:gap-4">
+          <GripVertical className="hidden md:block w-4 h-4 text-white/20 flex-shrink-0" />
           <span className="text-lg flex-shrink-0">{SECTION_ICONS[s.key] || '📄'}</span>
-          <div className="flex-1">
-            <p className="text-white font-semibold text-sm">{s.title || s.key}</p>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-semibold text-sm truncate">{s.title || s.key}</p>
             <p className="text-white/30 text-[10px] font-mono">{s.key}</p>
           </div>
           <div className="flex items-center gap-2">
