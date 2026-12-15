@@ -841,7 +841,7 @@ export default function EntityProfilePage() {
   return (
     <div className="min-h-screen bg-[var(--esl-bg-page)]">
       {/* ── Nav ── */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-black/60 backdrop-blur-xl border-b border-white/5">
+      <nav className="fixed top-0 left-0 right-0 z-[10080] bg-black/60 backdrop-blur-xl border-b border-white/5">
         <div className="max-w-6xl mx-auto h-14 flex items-center px-4 gap-3">
           <Link href="/feed" className="flex items-center gap-2 no-underline shrink-0">
             <EsellerLogo size={22} />
@@ -1008,7 +1008,7 @@ export default function EntityProfilePage() {
 
             {/* Vehicle Detail Modal */}
             {selectedVehicle && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setSelectedVehicle(null)}>
+              <div className="fixed inset-0 z-[10080] flex items-center justify-center p-4" onClick={() => setSelectedVehicle(null)}>
                 <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
                 <div className="relative z-10 w-full max-w-lg rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] overflow-hidden" onClick={e => e.stopPropagation()}>
                   <button onClick={() => setSelectedVehicle(null)} className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white cursor-pointer border-none">
@@ -1056,7 +1056,7 @@ export default function EntityProfilePage() {
 
             {/* Listing Detail Modal */}
             {selectedListing && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setSelectedListing(null)}>
+              <div className="fixed inset-0 z-[10080] flex items-center justify-center p-4" onClick={() => setSelectedListing(null)}>
                 <div className="absolute inset-0 bg-black/70" />
                 <div className="relative z-10 w-full max-w-lg rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] overflow-hidden" onClick={e => e.stopPropagation()}>
                   <button onClick={() => setSelectedListing(null)} className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white cursor-pointer border-none">
@@ -1262,7 +1262,7 @@ export default function EntityProfilePage() {
       </div>
 
       {selectedProject && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setSelectedProject(null)}>
+        <div className="fixed inset-0 z-[10080] flex items-center justify-center p-4" onClick={() => setSelectedProject(null)}>
           <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
           <div className="relative z-10 w-full max-w-lg rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] overflow-hidden" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSelectedProject(null)} className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white cursor-pointer border-none">
@@ -1322,7 +1322,7 @@ export default function EntityProfilePage() {
       )}
 
       {selectedListing && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setSelectedListing(null)}>
+        <div className="fixed inset-0 z-[10080] flex items-center justify-center p-4" onClick={() => setSelectedListing(null)}>
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
           <div className="relative z-10 w-full max-w-lg rounded-2xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] overflow-hidden" onClick={e => e.stopPropagation()}>
             <button onClick={() => setSelectedListing(null)} className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-black/60 flex items-center justify-center text-white cursor-pointer border-none">

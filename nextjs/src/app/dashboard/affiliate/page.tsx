@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { AffiliateAPI, Product } from '@/lib/api';
@@ -10,6 +10,7 @@ import StatCard from '@/components/dashboard/StatCard';
 import MyStoreCard from '@/components/affiliate/MyStoreCard';
 import EmptyState from '@/components/dashboard/EmptyState';
 import { useToast } from '@/components/shared/Toast';
+import SafeImage from '@/components/ui/SafeImage';
 import {
   DashboardPage,
   DashboardHeader,
@@ -173,11 +174,28 @@ export default function AffiliateDashboard() {
   const toast = useToast();
   const searchParams = useSearchParams();
 
-  const [tab, setTab] = useState<Tab>('dashboard');
+  const [tab, setTabState] = useState<Tab>('dashboard');
+  const tabsRef = useRef<HTMLElement>(null);
+  // Таб солигдоход утсан дээр агуулга нь доор нь өөрчлөгдөж "юу ч болсонгүй" мэт харагддаг байсан —
+  // табын хэсэг рүү гүйлгэж, хаягт (?tab=) тэмдэглэнэ (буцах товч ажиллана)
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    try {
+      const url = t === 'dashboard' ? '/dashboard/affiliate' : `/dashboard/affiliate?tab=${t}`;
+      window.history.replaceState(window.history.state, '', url);
+    } catch { /* ignore */ }
+    window.requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, []);
 
   useEffect(() => {
     const t = searchParams.get('tab') as Tab | null;
-    if (t && ['dashboard', 'products', 'commissions', 'earnings', 'wallet', 'toolkit'].includes(t)) setTab(t);
+    if (t && ['dashboard', 'products', 'commissions', 'earnings', 'wallet', 'toolkit'].includes(t)) {
+      setTabState(t);
+      if (t !== 'dashboard') {
+        const id = window.setTimeout(() => tabsRef.current?.scrollIntoView({ block: 'start' }), 150);
+        return () => window.clearTimeout(id);
+      }
+    }
   }, [searchParams]);
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
@@ -311,7 +329,7 @@ export default function AffiliateDashboard() {
         ]}
       />
 
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 shadow-sm">
+      <nav ref={tabsRef} className="scroll-mt-20 md:scroll-mt-6 flex gap-1 overflow-x-auto rounded-xl border border-[var(--esl-border)] bg-[var(--esl-bg-card)] p-1 shadow-sm">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -323,8 +341,8 @@ export default function AffiliateDashboard() {
                 : 'text-[var(--esl-text-muted)] hover:text-[var(--esl-text-secondary)] hover:bg-[var(--esl-bg-section)] bg-transparent'
             )}
           >
-            <t.icon className="w-4 h-4" />
-            <span className="hidden sm:inline">{t.label}</span>
+            <t.icon className="w-4 h-4 shrink-0" />
+            <span>{t.label}</span>
           </button>
         ))}
       </nav>
@@ -498,18 +516,20 @@ export default function AffiliateDashboard() {
               {filteredProducts.length === 0 ? (
                 <EmptyState icon={ShoppingBag} title="Бүтээгдэхүүн олдсонгүй" description="Хайлтын үгээ өөрчилж үзнэ үү" />
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                   {filteredProducts.map((p) => (
                     <div key={p._id} className="rounded-2xl border border-[var(--esl-border)] overflow-hidden hover:border-[#E8242C]/30 hover:shadow-md transition-all group" style={{ background: 'var(--esl-bg-card)' }}>
                       <div className="relative flex items-center justify-center overflow-hidden" style={{ aspectRatio: '1', background: 'var(--esl-bg-section)' }}>
+                        {/* Шахсан зураг (утсанд хурдан); ачаалагдахгүй бол нэрийн өнгөт тэмдэг харагдана */}
                         {p.images?.[0] ? (
-                          <img loading="lazy" src={p.images[0]} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          <SafeImage src={p.images[0]} alt={p.name} displayWidth={320}
+                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                         ) : (
-                          <span className="text-[32px] group-hover:scale-110 transition-transform duration-300">{p.emoji || '📦'}</span>
+                          <span className="text-[32px]">{p.emoji || '📦'}</span>
                         )}
                       </div>
-                      <div className="p-4 space-y-2">
-                        <h4 className="text-sm font-bold text-[var(--esl-text-primary)] truncate">{p.name}</h4>
+                      <div className="p-3 sm:p-4 space-y-2">
+                        <h4 className="text-sm font-bold text-[var(--esl-text-primary)] line-clamp-2">{p.name}</h4>
                         {p.store?.name && <p className="text-xs text-[var(--esl-text-muted)]">{p.store.name}</p>}
                         <div className="flex items-baseline gap-2">
                           <span className="text-base font-black text-[var(--esl-text-primary)]">{formatPrice(p.salePrice || p.price)}</span>
@@ -522,7 +542,7 @@ export default function AffiliateDashboard() {
                             <Star className="w-3 h-3" /> {p.commission}% шимтгэл
                           </div>
                         )}
-                        <div className="flex gap-2 mt-2">
+                        <div className="flex flex-col sm:flex-row gap-2 mt-2">
                           <button
                             onClick={() => setMentorProduct(p)}
                             className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-[var(--esl-border)] cursor-pointer text-[var(--esl-text-secondary)] hover:border-[#E8242C] hover:text-[#E8242C]" style={{ background: 'var(--esl-bg-card)' }}

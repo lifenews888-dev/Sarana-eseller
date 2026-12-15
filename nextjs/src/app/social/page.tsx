@@ -575,7 +575,7 @@ function StoryViewer({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 bg-black z-50 flex items-center justify-center">
+    <div className="fixed inset-0 bg-black z-[10080] flex items-center justify-center">
       <div className="absolute top-4 left-4 right-4 h-1 bg-white/30 rounded overflow-hidden z-10">
         <div className="h-full bg-white transition-all" style={{ width: `${progress}%` }} />
       </div>
@@ -1013,7 +1013,7 @@ function CreatePostModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[10080] bg-black/50 flex items-center justify-center p-4">
       <div className="bg-[var(--esl-bg-card)] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-[var(--esl-border)]">

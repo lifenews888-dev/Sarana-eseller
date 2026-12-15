@@ -40,14 +40,14 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
       {/* Backdrop */}
       {open && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[998] transition-opacity"
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[10070] transition-opacity"
           onClick={onClose}
         />
       )}
 
       {/* Panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-full max-w-md bg-[var(--esl-bg-card)] shadow-2xl z-[999] flex flex-col transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 h-full h-[100dvh] w-full max-w-md bg-[var(--esl-bg-card)] shadow-2xl z-[10080] flex flex-col transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -129,7 +129,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
 
         {/* Footer */}
         {items.length > 0 && (
-          <div className="border-t border-[#F1F5F9] px-6 py-5 space-y-3 shrink-0">
+          <div className="border-t border-[#F1F5F9] px-6 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] space-y-3 shrink-0">
             <div className="flex justify-between text-sm">
               <span className="text-[var(--esl-text-muted)]">Дүн</span>
               <span className="font-semibold text-[#0F172A]">{formatPrice(subtotal)}</span>

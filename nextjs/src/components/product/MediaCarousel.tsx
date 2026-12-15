@@ -376,7 +376,7 @@ function GalleryLightbox({
   const canSlide = items.length > 1;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col bg-black/95 text-white" onClick={onClose}>
+    <div className="fixed inset-0 z-[10080] flex flex-col bg-black/95 text-white" onClick={onClose}>
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold">{mediaLabel}</p>

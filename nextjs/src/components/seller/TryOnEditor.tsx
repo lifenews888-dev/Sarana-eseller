@@ -140,7 +140,7 @@ export default function TryOnEditor({ product, onClose, onSaved }: Props) {
   const label = 'text-[11px] font-semibold uppercase tracking-wider text-[var(--esl-text-muted)]';
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[10080] flex items-center justify-center bg-black/50 p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="tryon-editor-title" className="max-h-full w-full max-w-3xl overflow-auto rounded-2xl bg-[var(--esl-bg-card)] shadow-xl">
         <div className="sticky top-0 flex items-center justify-between border-b border-[var(--esl-border)] bg-[var(--esl-bg-card)] px-5 py-4">
           <h2 id="tryon-editor-title" className="text-base font-bold text-[var(--esl-text-primary)]">3D шоурум · {product.name}</h2>

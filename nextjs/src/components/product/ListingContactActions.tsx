@@ -302,7 +302,7 @@ export default function ListingContactActions({
       </div>
 
       {reportOpen && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Зарын талаар гомдол">
+        <div className="fixed inset-0 z-[10080] flex items-end sm:items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Зарын талаар гомдол">
           <div className="w-full max-w-sm rounded-2xl bg-[var(--esl-bg-card)] p-5 space-y-3">
             <div className="flex items-center">
               <h3 className="font-bold text-[var(--esl-text-primary)]">Зарын талаар мэдэгдэх</h3>

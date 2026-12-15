@@ -32,6 +32,8 @@ export default function MobileNav() {
   }, []);
 
   if (pathname.startsWith('/dashboard')) return null;
+  // Зар оруулах, төлбөр хийх зэрэг алхамт урсгалд доод товч нь (Нийтлэх / Төлөх) өөрийн доод мөртэй тул цэс халхлахгүй
+  if (pathname.startsWith('/feed/post') || pathname.startsWith('/checkout')) return null;
   if (assistantOpen) return null;
 
   const tabs = [
