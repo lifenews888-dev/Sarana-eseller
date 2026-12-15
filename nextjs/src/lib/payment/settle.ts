@@ -33,7 +33,8 @@ type TxMeta = Record<string, unknown> & { kind?: string; vipDays?: number };
 export const FEED_VIP_PRICE = 5000;
 export const FEED_VIP_DAYS = 7;
 
-async function applyPaidEffects(tx: { orderId: string; metadata: unknown }) {
+/** Төлбөр баталгаажсаны дараах үр дагавар (системийн шалгалт ижил кодыг ашиглана) */
+export async function applyPaidEffects(tx: { orderId: string; metadata: unknown }) {
   const meta = (tx.metadata || {}) as TxMeta;
 
   if (meta.kind === 'feed_vip') {

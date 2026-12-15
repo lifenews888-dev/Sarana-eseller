@@ -251,6 +251,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
       { href: '/dashboard/admin/integrations', icon: '🔌', label: 'Холболтууд' },
       { href: '/dashboard/admin/config', icon: '⚙️', label: 'Платформын тохиргоо' },
       { href: '/dashboard/admin/system-rules', icon: '🛡️', label: 'Системийн дүрэм' },
+      { href: '/dashboard/admin/self-test', icon: '🧪', label: 'Системийн шалгалт' },
       { href: '/dashboard/admin/ai', icon: '🧠', label: 'AI шинжилгээ' },
       { href: '/dashboard/admin/analytics-dashboard', icon: '📈', label: 'Хандалтын тайлан' },
     ],
