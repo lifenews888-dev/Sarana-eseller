@@ -7,6 +7,7 @@ import { applyPaidEffects } from '@/lib/payment/settle';
 import { calculateOrderCommission } from '@/lib/commission';
 import { markDelivered, releaseEscrow, refundEscrow } from '@/lib/escrow';
 import { getPlatformFeePct, platformFeeOf } from '@/lib/platform-fee';
+import { newTrackingCode } from '@/lib/order-number';
 
 export type StepResult = { step: string; ok: boolean; detail: string };
 
@@ -52,6 +53,7 @@ export async function runSelfTest(): Promise<{ ok: boolean; steps: StepResult[];
       data: {
         userId, shopId: shop.id, status: 'pending', paymentMethod: 'qpay',
         orderNumber: `TEST-${run}-${ids.orders.length + 1}`,
+        trackingCode: newTrackingCode(),
         items: [{ productId: product.id, name: product.name, price: PRICE, quantity: 1, shopId: shop.id }],
         total, platformAmount: fee, sellerAmount: net,
         sellerProfileId: profile.id, referralCode: profile.username, attributionType: 'link',
