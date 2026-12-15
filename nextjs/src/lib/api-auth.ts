@@ -188,12 +188,21 @@ export async function requireShopForRequest(
 
 const DRIVER_ROLES = ['delivery', 'driver', 'admin', 'superadmin', 'super_admin'];
 
-/** Жолоочийн эрх шаардана (token-ий role хуучирсан байж болох тул DB-ээс давхар шалгана) */
+/** Жолоочийн эрх шаардана: жолоочийн үүрэгтэй БӨГӨӨД админаар батлагдсан байх (админ шууд) */
 export async function requireDriver(req: NextRequest): Promise<AuthUser | NextResponse> {
   const result = requireAuth(req);
   if (result instanceof NextResponse) return result;
-  if (DRIVER_ROLES.includes(result.role)) return result;
-  const dbUser = await prisma.user.findUnique({ where: { id: result.id }, select: { role: true } }).catch(() => null);
-  if (dbUser && DRIVER_ROLES.includes(dbUser.role)) return { ...result, role: dbUser.role };
-  return errorJson('Зөвхөн жолооч хандах боломжтой', 403);
+  // token-ий role хуучирсан байж болох тул DB-ээс шалгана
+  const dbUser = await prisma.user.findUnique({ where: { id: result.id }, select: { role: true, isActive: true } }).catch(() => null);
+  const role = dbUser?.role || result.role;
+  if (!DRIVER_ROLES.includes(role) || dbUser?.isActive === false) return errorJson('Зөвхөн жолооч хандах боломжтой', 403);
+  if (['admin', 'superadmin', 'super_admin'].includes(role)) return { ...result, role };
+  const profile = await prisma.driverProfile.findUnique({ where: { userId: result.id }, select: { status: true } }).catch(() => null);
+  if (profile?.status !== 'approved') {
+    return NextResponse.json(
+      { success: false, error: 'Жолоочийн бүртгэл баталгаажаагүй байна. Өргөдлөө бөглөж админаар батлуулна уу.', code: 'driver_not_approved' },
+      { status: 403 },
+    );
+  }
+  return { ...result, role };
 }

@@ -8,6 +8,9 @@ const AFFILIATE_OPERATOR_ROLES = new Set([
   'admin',
   'superadmin',
   'super_admin',
+  // Жолооч батлагдвал үүргээ алдалгүй борлуулагч ч байна (сервер талд батлагдсан профайл шаардана)
+  'delivery',
+  'driver',
 ]);
 
 export function canSeeAffiliateSalesTools(role?: string | null): boolean {

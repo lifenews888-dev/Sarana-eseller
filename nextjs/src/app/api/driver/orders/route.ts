@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDriver, json } from '@/lib/api-auth';
 import { getCargoConfig } from '@/lib/cargo';
+import { maskName } from '@/lib/driver-kyc';
+
+/** Захиалга авахаас өмнө зөвхөн дүүрэг харагдана — утас, гудамж, байр, тэмдэглэл нуугдана */
+function maskedDelivery(d: unknown): { address: { district: string | null } } | null {
+  const a = (d as { address?: { district?: string | null } | null } | null)?.address;
+  return a ? { address: { district: a.district || null } } : null;
+}
 
 // GET /api/driver/orders?type=available|mine|history
 export async function GET(req: NextRequest) {
@@ -25,7 +32,7 @@ export async function GET(req: NextRequest) {
     const [buyers, shops] = await Promise.all([
       prisma.user.findMany({
         where: { id: { in: buyerIds } },
-        select: { id: true, name: true, phone: true },
+        select: { id: true, name: true },
       }),
       prisma.shop.findMany({
         where: { id: { in: shopIds } },
@@ -45,10 +52,11 @@ export async function GET(req: NextRequest) {
         orderNumber: o.orderNumber,
         total: o.total,
         items: o.items,
-        deliveryAddress: o.deliveryAddress,
-        delivery: o.delivery,
+        deliveryAddress: null,
+        delivery: maskedDelivery(o.delivery),
         createdAt: o.createdAt,
-        buyer: buyerMap.get(o.userId) || null,
+        buyer: { name: maskName(buyerMap.get(o.userId)?.name), phone: null },
+        masked: true,
         shop: cargoOrderIds.has(o.id) ? warehouse : o.shopId ? shopMap.get(o.shopId) || null : null,
         pickupFromWarehouse: cargoOrderIds.has(o.id),
       })),

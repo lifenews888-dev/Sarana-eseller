@@ -205,6 +205,7 @@ const ADMIN_SECTIONS: SidebarSection[] = [
     items: [
       { href: '/dashboard/admin', icon: '📊', label: 'Самбар' },
       { href: '/dashboard/admin/affiliates', icon: '🪪', label: 'Борлуулагчийн өргөдөл' },
+      { href: '/dashboard/admin/drivers', icon: '🚚', label: 'Жолоочийн өргөдөл' },
       { href: '/dashboard/admin/fraud', icon: '🚨', label: 'Шударга байдал' },
       { href: '/dashboard/admin/disputes', icon: '⚠️', label: 'Маргаан' },
       { href: '/dashboard/admin/returns', icon: '🔄', label: 'Буцаалт' },
@@ -288,6 +289,14 @@ const DELIVERY_SECTIONS: SidebarSection[] = [
       { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний хүргэлт' },
       { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
       { href: '/dashboard/orders', icon: '🛍️', label: 'Миний худалдан авалт' },
+      { href: '/become-driver', icon: '🪪', label: 'Жолоочийн бүртгэл' },
+    ],
+  },
+  {
+    // Жолооч нэг бүртгэлээрээ борлуулагч ч байж болно (үүрэг солигдохгүй)
+    title: 'Нэмэлт орлого',
+    items: [
+      { href: '/become-affiliate', icon: '🤝', label: 'Борлуулагч' },
     ],
   },
 ];
