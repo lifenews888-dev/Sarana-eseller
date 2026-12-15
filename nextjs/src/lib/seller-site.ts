@@ -1,7 +1,7 @@
 import type { SellerProfile, Shop } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSafeImageList, publicImageOrNull } from '@/lib/image-url';
-import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
+import { filterPublicLaunchProducts, hasStock, publicProductWhere } from '@/lib/product-visibility';
 import { isApprovedAffiliate } from '@/lib/affiliate-kyc';
 import { affiliateOpenRate, affiliateReadyShopIds } from '@/lib/shop-trust';
 import { loadShopSite, resolveShopSlug } from '@/lib/shop-site';
@@ -39,7 +39,8 @@ export async function sellerStoreProducts(profile: Pick<SellerProfile, 'id' | 'u
   const visible = filterPublicLaunchProducts(rows);
   const ready = await affiliateReadyShopIds(visible.map((p) => p.shopId));
   return visible
-    .filter((p) => affiliateOpenRate(p, ready) !== undefined)
+    // Дууссан барааг борлуулагчийн дэлгүүрт харуулахгүй
+    .filter((p) => affiliateOpenRate(p, ready) !== undefined && hasStock(p))
     .map((p) => ({ ...p, _id: p.id, images: getSafeImageList(p.images), affiliateCommission: undefined, affiliateOpen: false }));
 }
 

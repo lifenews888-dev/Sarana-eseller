@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { affiliateOpenRate, affiliateReadyShopIds } from '@/lib/shop-trust';
 import { getSafeImageList } from '@/lib/image-url';
-import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
+import { filterPublicLaunchProducts, hasStock, publicProductWhere } from '@/lib/product-visibility';
 
 /** eseller-ийн платформын шимтгэл (захиалгын дүнгээс) — affiliate-attribution.ts-тэй ижил */
 export const PLATFORM_RATE = 2.5;
@@ -15,6 +15,7 @@ export type EarnProduct = {
   images: string[];
   stock?: number | null;
   category?: string | null;
+  entityType?: string | null;
   createdAt?: string;
   allowAffiliate: true;
   affiliateOpen: true;
@@ -62,6 +63,7 @@ export async function getEarnCatalog(limit = 60): Promise<EarnSummary> {
       images: getSafeImageList(p.images),
       stock: p.stock,
       category: p.category,
+      entityType: p.entityType,
       createdAt: p.createdAt.toISOString(),
       allowAffiliate: true as const,
       affiliateOpen: true as const,
@@ -69,7 +71,7 @@ export async function getEarnCatalog(limit = 60): Promise<EarnSummary> {
       earn: Math.round((price * rate) / 100),
       store: name ? { name } : undefined,
     };
-  }).filter((p) => p.earn > 0 && (p.stock === null || p.stock === undefined || p.stock > 0));
+  }).filter((p) => p.earn > 0 && hasStock(p));
 
   products.sort((a, b) => b.earn - a.earn);
   return {

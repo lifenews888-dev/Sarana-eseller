@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { isPublicShopName, isSellableProduct, normalizePublicPricing, publicProductWhere } from '@/lib/product-visibility';
+import { isPublicShopName, isSellableProduct, normalizePublicPricing, publicProductWhere, inStockWhere } from '@/lib/product-visibility';
 import { getEffectiveUnitPrice } from '@/lib/utils';
 import { categoryLabel } from '@/lib/marketplaceCategories';
 
@@ -137,7 +137,7 @@ async function getHomeData() {
     const productCounts = candidateShopIds.length
       ? await prisma.product.groupBy({
           by: ['shopId'],
-          where: { shopId: { in: candidateShopIds }, isActive: true, isDemo: false },
+          where: { AND: [{ shopId: { in: candidateShopIds }, isActive: true, isDemo: false }, inStockWhere] },
           _count: { _all: true },
         })
       : [];

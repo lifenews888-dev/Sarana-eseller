@@ -222,7 +222,7 @@ export default function AffiliatePanel({ productId, productName, price, rate, ow
         </p>
         {setup && !setup.shopReady ? (
           <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--esl-text-secondary)]">
-            Таны дэлгүүр итгэлийн шаардлагаа (байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул бараа тань борлуулагчдад <b className="text-[var(--esl-text-primary)]">харагдахгүй</b> байна.
+            Таны дэлгүүр итгэлийн шаардлагаа (нөөцтэй бараа, байршил, хүргэлтийн хугацаа, escrow, регистр) бүрэн хангаагүй тул бараа тань борлуулагчдад <b className="text-[var(--esl-text-primary)]">харагдахгүй</b> байна.
           </p>
         ) : setup?.open || rate ? (
           <p className="m-0 mt-1.5 text-sm leading-relaxed text-[var(--esl-text-secondary)]">

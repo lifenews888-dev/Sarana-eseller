@@ -1,19 +1,26 @@
 import type { Shop } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { inStockWhere } from '@/lib/product-visibility';
 import { storefrontPaymentFacts } from '@/lib/storefront-public';
 
-export type TrustItem = { key: 'location' | 'delivery' | 'escrow' | 'registration'; label: string; ok: boolean; hint: string };
+export type TrustItem = { key: 'stock' | 'location' | 'delivery' | 'escrow' | 'registration'; label: string; ok: boolean; hint: string };
 
 type ShopTrustFields = Pick<Shop, 'locationStatus' | 'deliveryDaysUB' | 'deliveryDaysAimag' | 'registrationNumber' | 'registrationDocUrl' | 'paymentInfo'>;
 
 /**
- * Дэлгүүр бараагаа борлуулагчдад нээхийн өмнө хангах 4 шаардлага.
+ * Дэлгүүр бараагаа борлуулагчдад нээхийн өмнө хангах 5 шаардлага.
  * Нэг нь ч дутвал борлуулагчдад нээх боломжгүй, нээлттэй бараа нь "Зараад ол" жагсаалтад гарахгүй.
  */
-export function shopTrustChecklist(shop: ShopTrustFields): { ok: boolean; items: TrustItem[] } {
+export function shopTrustChecklist(shop: ShopTrustFields, inStockCount: number): { ok: boolean; items: TrustItem[] } {
   const facts = storefrontPaymentFacts(shop as Shop);
   const regNo = shop.registrationNumber || shop.paymentInfo?.taxId;
   const items: TrustItem[] = [
+    {
+      key: 'stock',
+      label: 'Нөөцтэй бараатай',
+      ok: inStockCount > 0,
+      hint: 'Үлдэгдэл нь 0-ээс их, нийтэд харагдах бараа дор хаяж нэг байна. Нэртэй мөртлөө бараагүй дэлгүүр борлуулагчдад нээгдэхгүй.',
+    },
     {
       key: 'location',
       label: 'Байршил баталгаажсан',
@@ -90,7 +97,8 @@ export async function affiliateReadyShopIds(shopIds: (string | null | undefined)
     where: { id: { in: ids } },
     select: { id: true, isBlocked: true, locationStatus: true, deliveryDaysUB: true, deliveryDaysAimag: true, registrationNumber: true, registrationDocUrl: true, paymentInfo: true },
   }).catch(() => []);
-  return new Set(shops.filter((s) => !s.isBlocked && shopTrustChecklist(s).ok).map((s) => s.id));
+  const counts = await inStockCounts(shops.map((s) => s.id));
+  return new Set(shops.filter((s) => !s.isBlocked && shopTrustChecklist(s, counts.get(s.id) || 0).ok).map((s) => s.id));
 }
 
 /** Барааг борлуулагчдад нээлттэй эсэх: бараа нээгдсэн + шимтгэлтэй + дэлгүүр шаардлага хангасан */
@@ -100,4 +108,15 @@ export function affiliateOpenRate(
 ): number | undefined {
   const rate = Number(p.affiliateCommission) || 0;
   return p.allowAffiliate && rate > 0 && p.shopId && ready.has(p.shopId) ? Math.min(rate, 50) : undefined;
+}
+
+/** Дэлгүүр бүрийн нийтэд харагдах, нөөцтэй барааны тоо */
+export async function inStockCounts(shopIds: string[]): Promise<Map<string, number>> {
+  if (shopIds.length === 0) return new Map();
+  const rows = await prisma.product.groupBy({
+    by: ['shopId'],
+    where: { AND: [{ shopId: { in: shopIds }, isActive: true, isDemo: false }, inStockWhere] },
+    _count: { _all: true },
+  }).catch(() => []);
+  return new Map(rows.filter((r) => r.shopId).map((r) => [r.shopId as string, r._count._all]));
 }

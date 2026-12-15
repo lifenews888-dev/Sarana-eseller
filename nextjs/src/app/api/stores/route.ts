@@ -3,7 +3,7 @@ import { isPublicShopName } from '@/lib/product-visibility';
 import { categoryLabel } from '@/lib/marketplaceCategories';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { filterPublicLaunchProducts, publicProductWhere } from '@/lib/product-visibility';
+import { filterPublicLaunchProducts, hasStock, publicProductWhere } from '@/lib/product-visibility';
 import { sanitizeImageUrls } from '@/lib/image-url';
 import { avatarFallbackUrl } from '@/lib/text-quality';
 import { configuredShopCover } from '@/lib/storefront-public';
@@ -88,6 +88,8 @@ type ShopDirectoryProduct = Prisma.ProductGetPayload<{
     images: true;
     isActive: true;
     isDemo: true;
+    stock: true;
+    entityType: true;
   };
 }>;
 
@@ -480,6 +482,8 @@ async function fetchShopDirectoryAssets(shops: ShopWithRelations[]) {
       images: true,
       isActive: true,
       isDemo: true,
+      stock: true,
+      entityType: true,
     },
     orderBy: { createdAt: 'desc' },
     take: userIds.length * SHOP_DIRECTORY_PRODUCT_SCAN_LIMIT,
@@ -495,7 +499,8 @@ async function fetchShopDirectoryAssets(shops: ShopWithRelations[]) {
   }
 
   return new Map(shops.map((shop) => {
-    const publicProducts = filterPublicLaunchProducts(productsByUserId.get(shop.userId) || []);
+    // Зөвхөн нөөцтэй бараа тоологдоно — бүх бараа нь дууссан дэлгүүр "бараагүй" гэж үзэгдэнэ
+    const publicProducts = filterPublicLaunchProducts(productsByUserId.get(shop.userId) || []).filter(hasStock);
     const previewImages = Array.from(new Set(publicProducts
       .flatMap((product) => sanitizeImageUrls(product.images))
       .filter(Boolean)))
@@ -564,8 +569,8 @@ async function fetchDirectoryItems(district: string) {
     ...providers.map(mapServiceProvider),
   ]
     .filter(hasPublicDirectoryQuality)
-    // Дэлгүүрээс бусад (агент, компани, авто, үйлчилгээ) нэг ч зар/бараагүй бол нийтийн жагсаалтад гаргахгүй
-    .filter((item) => item.directoryType === 'store' || item.productCount + item.serviceCount + item.listingCount > 0);
+    // Нэг ч нөөцтэй бараа / зар / үйлчилгээгүй бол (дэлгүүр ч мөн) нийтийн жагсаалтад гаргахгүй — нэртэй хоосон лангуу үгүй
+    .filter((item) => item.productCount + item.serviceCount + item.listingCount > 0);
 }
 
 function applyFilters(
