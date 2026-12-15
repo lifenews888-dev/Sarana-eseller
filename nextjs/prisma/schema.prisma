@@ -1536,6 +1536,9 @@ model SellerProfile {
   influencerNote      String?
   // Дэлгүүрүүд комиссыг шилжүүлэх данс (борлуулагч өөрөө оруулна)
   payoutInfo          ShopPaymentInfo?
+  // Батлагдсан борлуулагч дансаа солиход шууд үйлчлэхгүй — админ батлах хүртэл энд хүлээнэ (луйврын эсрэг)
+  pendingPayout       ShopPaymentInfo?
+  pendingPayoutAt     DateTime?
   // Борлуулагчийн баталгаажуулалт: утас (Verify.MN) + овог нэр + регистр + данс → админ батална.
   // null = өргөдөл өгөөгүй (хуучин бүртгэл) | pending | approved | rejected. Зөвхөн approved үед холбоос, шимтгэл.
   kycStatus           String?

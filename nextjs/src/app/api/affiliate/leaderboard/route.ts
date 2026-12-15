@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     .slice(0, 50);
 
   const profiles = await prisma.sellerProfile.findMany({
-    where: { id: { in: top.map((g) => g.sellerProfileId as string) }, isActive: true },
+    where: { id: { in: top.map((g) => g.sellerProfileId as string) }, isActive: true, kycStatus: 'approved' },
     select: { id: true, userId: true, displayName: true, username: true, avatar: true, isVerified: true },
   });
   const profileMap = new Map(profiles.map((p) => [p.id, p]));

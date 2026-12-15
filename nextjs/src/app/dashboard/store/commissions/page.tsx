@@ -17,6 +17,7 @@ interface Commission {
   status: 'pending' | 'confirmed' | 'paid' | 'cancelled';
   paidAt: string | null;
   sellerPayout?: { bankName: string | null; accountNumber: string | null; accountHolder: string | null } | null;
+  sellerBlocked?: boolean;
   createdAt: string;
 }
 
@@ -69,7 +70,7 @@ export default function StoreCommissionsPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setPayError(data?.error || 'Алдаа гарлаа'); return; }
       setCommissions((list) => list.map((x) => (x.id === c.id ? { ...x, status: 'paid', paidAt: new Date().toISOString() } : x)));
-      setStats((st) => ({ ...st, totalPaid: st.totalPaid + c.commissionAmount, totalPending: Math.max(0, st.totalPending - (c.status === 'pending' ? c.commissionAmount : 0)) }));
+      setStats((st) => ({ ...st, totalPaid: st.totalPaid + c.commissionAmount, totalPending: Math.max(0, st.totalPending - c.commissionAmount) }));
     } finally {
       setPayingId(null);
     }
@@ -200,7 +201,10 @@ export default function StoreCommissionsPage() {
                           <div>
                             <p className="text-sm font-medium" style={{ color: 'var(--esl-text-primary)' }}>{c.sellerName}</p>
                             <p className="text-[10px]" style={{ color: 'var(--esl-text-muted)' }}>@{c.sellerUsername}</p>
-                            {c.status === 'confirmed' && (
+                            {c.sellerBlocked && c.status !== 'paid' && c.status !== 'cancelled' && (
+                              <p className="text-[10px] font-semibold mt-0.5 text-[#DC2626]">Борлуулагчийн эрх цуцлагдсан — комисс төлөхгүй</p>
+                            )}
+                            {c.status === 'confirmed' && !c.sellerBlocked && (
                               <p className="text-[10px] font-semibold mt-0.5" style={{ color: c.sellerPayout ? 'var(--esl-text-secondary)' : '#D97706' }}>
                                 {c.sellerPayout
                                   ? `${c.sellerPayout.bankName} · ${c.sellerPayout.accountNumber} · ${c.sellerPayout.accountHolder}`
@@ -220,7 +224,7 @@ export default function StoreCommissionsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {c.status === 'confirmed' && (
+                        {c.status === 'confirmed' && !c.sellerBlocked && (
                           <button onClick={() => markPaid(c)} disabled={payingId === c.id}
                             className="text-[11px] font-bold px-3 py-1.5 rounded-lg border-none cursor-pointer bg-[#16A34A] text-white disabled:opacity-60">
                             {payingId === c.id ? '...' : 'Төлсөн'}
