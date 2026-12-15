@@ -83,7 +83,7 @@ export default function AdminInfluencersPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Нийт', value: stats.total, color: '#6366F1' },
           { label: 'Хүлээгдэж буй', value: stats.pending, color: '#F59E0B' },

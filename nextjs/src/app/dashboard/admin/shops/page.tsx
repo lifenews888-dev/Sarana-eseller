@@ -165,7 +165,7 @@ export default function AdminShopsPage() {
         </div>
 
         {/* Plan breakdown */}
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {Object.entries(PLAN_LABELS).map(([key, p]) => (
             <div key={key} className="bg-dash-card border border-dash-border rounded-xl p-4 flex items-center gap-3">
               <div className="w-3 h-8 rounded-full" style={{ backgroundColor: p.color }} />

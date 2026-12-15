@@ -62,14 +62,20 @@ interface SidebarProps {
     plan?: string;
     planBadge?: string;
   };
+  /** Утсан дээр гулсах цэс болж нээгдсэн эсэх — үргэлж бүтэн өргөнөөр харуулна */
+  mobileOpen?: boolean;
+  /** Цэснээс хуудас сонгоход (утсан дээр цэсийг хаана) */
+  onNavigate?: () => void;
 }
 
-export default function Sidebar({ sections, storeInfo }: SidebarProps) {
+export default function Sidebar({ sections, storeInfo, mobileOpen = false, onNavigate }: SidebarProps) {
   // Зарын мессежийн уншаагүй тоо (/messages цэсний тэмдэгт)
   const listingUnread = useListingUnread(true);
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsedPref, setCollapsed] = useState(false);
+  // Утасны цэсэнд хураасан (зөвхөн дүрстэй) горим хэрэглэхгүй
+  const collapsed = collapsedPref && !mobileOpen;
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(sections.filter((section) => section.collapsed).map((section) => [section.title, true])));
 
@@ -82,7 +88,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
   }, []);
 
   const toggle = () => {
-    const next = !collapsed;
+    const next = !collapsedPref;
     setCollapsed(next);
     localStorage.setItem('sb-collapsed', String(next));
   };
@@ -93,16 +99,20 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
 
   return (
     <aside
-      className={`fixed top-0 left-0 h-screen bg-[var(--esl-bg-section)] flex flex-col transition-all duration-200 z-50 ${
-        collapsed ? 'w-[68px]' : 'w-[260px]'
+      className={`fixed top-0 left-0 h-screen h-[100dvh] bg-[var(--esl-bg-section)] flex flex-col transition-all duration-200 z-50 ${
+        collapsed ? 'w-[68px]' : 'w-[260px] max-w-[85vw]'
       }`}
       style={{ borderRight: '1px solid var(--esl-border)' }}
     >
       {/* ═══ Logo ═══ */}
       <div className={`flex items-center h-[56px] border-b border-[var(--esl-border)] shrink-0 ${collapsed ? 'justify-center px-3' : 'px-5'}`}>
-        <Link href="/" className="flex items-center gap-2.5 no-underline">
+        <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 no-underline">
           <EsellerWordmark size={26} showText={!collapsed} />
         </Link>
+        {mobileOpen && (
+          <button type="button" onClick={onNavigate} aria-label="Цэс хаах"
+            className="md:hidden ml-auto w-9 h-9 rounded-lg border border-[var(--esl-border)] bg-[var(--esl-bg-card)] text-[var(--esl-text-muted)] text-lg leading-none cursor-pointer">×</button>
+        )}
       </div>
 
       {/* ═══ Store Info ═══ */}
@@ -140,7 +150,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
       )}
 
       {/* ═══ Menu ═══ */}
-      <nav className="flex-1 overflow-y-auto py-2 px-2.5">
+      <nav className="flex-1 overflow-y-auto overscroll-contain py-2 px-2.5">
         {sections.map((section, si) => {
           const isCollapsed = collapsedSections[section.title];
           return (
@@ -168,6 +178,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
                     key={item.href + item.label}
                     href={item.href}
                     target={item.external ? '_blank' : undefined}
+                    onClick={onNavigate}
                     className={`group flex items-center gap-2.5 h-9 rounded-lg text-[13px] no-underline transition-all duration-150 mb-px ${
                       collapsed ? 'justify-center px-0 mx-0.5' : 'px-2.5'
                     } ${
@@ -221,6 +232,7 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
         <div className="mx-3 mb-2">
           <Link
             href="/dashboard/store/package"
+            onClick={onNavigate}
             className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-[#E8242C] to-[#C41E25] text-white text-[12px] font-semibold no-underline shadow-sm hover:shadow-md hover:from-[#E8242C] hover:to-violet-700 transition-all"
           >
             <Crown className="w-3.5 h-3.5" />
@@ -268,8 +280,10 @@ export default function Sidebar({ sections, storeInfo }: SidebarProps) {
 
       {/* ═══ Collapse Toggle ═══ */}
       <button
+        type="button"
         onClick={toggle}
-        className="absolute top-4 -right-3 w-6 h-6 rounded-full bg-[var(--esl-bg-section)] border border-[var(--esl-border)] flex items-center justify-center text-[var(--esl-text-disabled)] hover:text-[#E8242C] hover:border-[var(--esl-brand-border)] cursor-pointer text-[10px] transition-all z-50 shadow-xs"
+        aria-label={collapsed ? 'Цэс дэлгэх' : 'Цэс хураах'}
+        className="hidden md:flex absolute top-4 -right-3 w-6 h-6 rounded-full bg-[var(--esl-bg-section)] border border-[var(--esl-border)] items-center justify-center text-[var(--esl-text-disabled)] hover:text-[#E8242C] hover:border-[var(--esl-brand-border)] cursor-pointer text-[10px] transition-all z-50 shadow-xs"
       >
         {collapsed ? '→' : '←'}
       </button>

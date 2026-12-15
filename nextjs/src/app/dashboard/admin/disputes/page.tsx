@@ -80,7 +80,7 @@ export default function AdminDisputesPage() {
       <h1 className="text-2xl font-bold text-[var(--esl-text)]">Маргаан шийдвэрлэлт</h1>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Нийт', value: stats.total, icon: AlertCircle, color: '#6366F1' },
           { label: 'Нээлттэй', value: stats.open, icon: Clock, color: '#F59E0B' },

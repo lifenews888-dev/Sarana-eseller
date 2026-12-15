@@ -758,7 +758,7 @@ export default function CampaignsPage() {
         </div>
 
         {/* stats row */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 28 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 28 }}>
           {[
             { label: 'Нийт кампани', value: totalCampaigns.toString(), icon: <BarChart3 size={22} /> },
             { label: 'Илгээгдсэн', value: formatNum(totalSent), icon: <Send size={22} /> },
@@ -861,7 +861,7 @@ export default function CampaignsPage() {
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(4, 1fr)',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
                       gap: 12,
                     }}
                   >

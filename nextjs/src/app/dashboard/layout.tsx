@@ -373,8 +373,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => window.clearTimeout(deferred);
   }, [router, loadShopType]);
 
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // Утасны цэс: нээсэн хуудастайгаа холбоотой — өөр хуудас руу шилжмэгц автоматаар хаагдана
+  // (өмнө нь хаагдахгүй, шинэ хуудсыг халхалж "шилжихгүй байна" мэт харагддаг байсан)
   const pathname = usePathname();
+  const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
+  const mobileOpen = menuOpenAt !== null && menuOpenAt === pathname;
+  const setMobileOpen = (open: boolean) => setMenuOpenAt(open ? pathname : null);
 
   if (!ready) {
     return (
@@ -387,6 +391,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const role = user?.role || 'buyer';
   const userEntityType = user?.entityType || undefined;
   const isSellerRole = ['seller', 'agent', 'company', 'auto_dealer', 'service'].includes(role);
+  const isAdminRole = role === 'admin' || role === 'superadmin';
   const activeStore = ownerStores.find((st) => st.active);
   // Цэс нь хэрэглэгчийн биш, идэвхтэй ДЭЛГҮҮРИЙН төрлөөс хамаарна (нэг эзэн өөр өөр төрлийн
   // дэлгүүртэй байж болно). Дэлгүүргүй entity (агент, компани г.м) бол хэрэглэгчийн төрлийг ашиглана.
@@ -411,7 +416,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen bg-[var(--esl-bg-page)]">
       {/* Mobile header */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--esl-bg-section)] border-b border-[var(--esl-border)] flex items-center px-4 z-50">
-        <button onClick={() => setMobileOpen(!mobileOpen)} className="w-9 h-9 rounded-lg bg-[var(--esl-bg-card)] border border-[var(--esl-border)] flex items-center justify-center text-[var(--esl-text-muted)] cursor-pointer">
+        <button type="button" aria-label={mobileOpen ? 'Цэс хаах' : 'Цэс нээх'} onClick={() => setMobileOpen(!mobileOpen)} className="w-9 h-9 rounded-lg bg-[var(--esl-bg-card)] border border-[var(--esl-border)] flex items-center justify-center text-[var(--esl-text-muted)] cursor-pointer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
         </button>
         <span className="ml-3"><EsellerWordmark size={24} /></span>
@@ -424,52 +429,60 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Sidebar — hidden on mobile, slide-in when open */}
       <div className={`md:block ${mobileOpen ? 'block' : 'hidden'}`}>
-        <Sidebar sections={sections} storeInfo={storeInfo} />
+        <Sidebar sections={sections} storeInfo={storeInfo} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
       </div>
 
-      <main className={`ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8 ${isSellerRole || role === 'affiliate' || role === 'delivery' ? 'pb-24 md:pb-6' : ''}`}>
+      <main className={`dashboard-main min-w-0 ml-0 md:ml-[260px] min-h-screen transition-all duration-300 p-4 pt-20 md:pt-6 md:p-6 lg:p-8 pb-24 md:pb-6`}>
         {isSellerRole && ownerStores.length > 0 && (
           <ShopSwitcher stores={ownerStores} allowance={allowance} />
         )}
         {children}
       </main>
 
-      {/* Гар утасны доод цэс — дэлгүүр эзний гол 4 ажил + бүх цэс */}
-      {(isSellerRole || role === 'affiliate' || role === 'delivery') && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--esl-border)] bg-[var(--esl-bg-section)] pb-[env(safe-area-inset-bottom,0px)]">
-          {(role === 'delivery' ? [
-            { href: '/dashboard/delivery', icon: '🚚', label: 'Авах' },
-            { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний' },
-            { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
-            { href: '/dashboard/orders', icon: '🛍️', label: 'Авалт' },
-          ] : role === 'affiliate' ? [
-            { href: '/dashboard/affiliate', icon: '🏠', label: 'Самбар' },
-            { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа' },
-            { href: '/dashboard/affiliate/commissions', icon: '📈', label: 'Комисс' },
-            { href: '/dashboard/affiliate/wallet', icon: '💰', label: 'Шимтгэл' },
-          ] : [
-            { href: '/dashboard/store', icon: '🏠', label: 'Самбар' },
-            { href: '/dashboard/store/orders', icon: '📋', label: 'Захиалга' },
-            shopType === 'service'
-              ? { href: '/dashboard/store/services', icon: '🛎️', label: 'Үйлчилгээ' }
-              : { href: '/dashboard/store/products', icon: '📦', label: 'Бараа' },
-            { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө' },
-          ]).map((item) => {
-            const isRoot = item.href === '/dashboard/store' || item.href === '/dashboard/affiliate' || item.href === '/dashboard/delivery';
-            const active = pathname === item.href || (!isRoot && pathname?.startsWith(item.href));
-            return (
-              <Link key={item.href} href={item.href} prefetch={false}
-                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold no-underline ${active ? 'text-[#E8242C]' : 'text-[var(--esl-text-muted)]'}`}>
-                <span className="text-lg leading-none">{item.icon}</span>{item.label}
-              </Link>
-            );
-          })}
-          <button type="button" onClick={() => setMobileOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold border-none bg-transparent cursor-pointer text-[var(--esl-text-muted)]">
-            <span className="text-lg leading-none">☰</span>Цэс
-          </button>
-        </nav>
-      )}
+      {/* Гар утасны доод цэс — бүх төрлийн хэрэглэгчид гол 4 ажил + бүх цэс */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[var(--esl-border)] bg-[var(--esl-bg-section)] pb-[env(safe-area-inset-bottom,0px)]">
+        {(isAdminRole ? [
+          { href: '/dashboard/admin', icon: '🏠', label: 'Самбар' },
+          { href: '/dashboard/admin/affiliates', icon: '🤝', label: 'Өргөдөл' },
+          { href: '/dashboard/admin/products', icon: '📦', label: 'Бараа' },
+          { href: '/dashboard/admin/users', icon: '👥', label: 'Хүмүүс' },
+        ] : role === 'delivery' ? [
+          { href: '/dashboard/delivery', icon: '🚚', label: 'Авах' },
+          { href: '/dashboard/delivery/active', icon: '📦', label: 'Миний' },
+          { href: '/dashboard/delivery/history', icon: '📋', label: 'Түүх' },
+          { href: '/dashboard/orders', icon: '🛍️', label: 'Авалт' },
+        ] : role === 'affiliate' ? [
+          { href: '/dashboard/affiliate', icon: '🏠', label: 'Самбар' },
+          { href: '/dashboard/affiliate/products', icon: '🛍️', label: 'Бараа' },
+          { href: '/dashboard/affiliate/commissions', icon: '📈', label: 'Комисс' },
+          { href: '/dashboard/affiliate/wallet', icon: '💰', label: 'Шимтгэл' },
+        ] : isSellerRole ? [
+          { href: '/dashboard/store', icon: '🏠', label: 'Самбар' },
+          { href: '/dashboard/store/orders', icon: '📋', label: 'Захиалга' },
+          shopType === 'service'
+            ? { href: '/dashboard/store/services', icon: '🛎️', label: 'Үйлчилгээ' }
+            : { href: '/dashboard/store/products', icon: '📦', label: 'Бараа' },
+          { href: '/dashboard/store/money', icon: '💰', label: 'Мөнгө' },
+        ] : [
+          { href: '/dashboard', icon: '🏠', label: 'Самбар' },
+          { href: '/dashboard/orders', icon: '📦', label: 'Захиалга' },
+          { href: '/dashboard/wishlist', icon: '❤️', label: 'Хүсэлт' },
+          { href: '/dashboard/chat', icon: '💬', label: 'Чат' },
+        ]).map((item) => {
+          const isRoot = ['/dashboard', '/dashboard/store', '/dashboard/affiliate', '/dashboard/delivery', '/dashboard/admin'].includes(item.href);
+          const active = pathname === item.href || (!isRoot && pathname?.startsWith(item.href));
+          return (
+            <Link key={item.href} href={item.href} prefetch={false}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold no-underline ${active ? 'text-[#E8242C]' : 'text-[var(--esl-text-muted)]'}`}>
+              <span className="text-lg leading-none">{item.icon}</span>{item.label}
+            </Link>
+          );
+        })}
+        <button type="button" onClick={() => setMobileOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold border-none bg-transparent cursor-pointer text-[var(--esl-text-muted)]">
+          <span className="text-lg leading-none">☰</span>Цэс
+        </button>
+      </nav>
     </div>
   );
 }
