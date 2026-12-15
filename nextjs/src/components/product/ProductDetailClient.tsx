@@ -49,6 +49,7 @@ export type DetailProduct = Product & {
   } | null;
   sellerShop?: {
     slug: string; name: string; logo: string | null; productCount: number; joinedAt: string; verified: boolean;
+    kind?: string | null;
     deliveryDaysUB?: number | null; deliveryDaysAimag?: number | null;
     reliability?: { orders: number; onTimePct: number | null; lateCancelled: number; cancelledPct: number | null } | null;
   } | null;
@@ -582,6 +583,9 @@ function SellerCard({
           <p className="text-xs text-[var(--esl-text-muted)]">
             {shop.productCount} бараа{Number.isFinite(year) ? ` · ${year} оноос` : ''}
           </p>
+          {shop.kind && (
+            <span className="mt-0.5 inline-block rounded-full bg-[#16a34a]/12 px-2 py-0.5 text-[11px] font-bold text-[#16a34a]">{shop.kind}</span>
+          )}
           {shop.reliability && (
             <p className="m-0 mt-0.5 text-xs font-semibold" style={{ color: shop.reliability.onTimePct === null ? 'var(--esl-text-muted)' : shop.reliability.onTimePct >= 90 ? '#16a34a' : shop.reliability.onTimePct >= 70 ? '#f59e0b' : '#ef4444' }}>
               {shop.reliability.onTimePct === null

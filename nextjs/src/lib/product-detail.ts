@@ -49,6 +49,8 @@ export function buildProductJsonLd(product: ProductJsonLdInput, url?: string): R
   };
 }
 
+const SELLER_KIND_LABEL: Record<string, string> = { producer: 'Үйлдвэрлэгч', herder: 'Малчин', craft: 'Гар урлал', wholesale: 'Бөөний худалдаа' };
+
 /** Барааны дэлгэрэнгүй хуудсанд хэрэгтэй өгөгдөл (eseller.mn/product/:id ба дэлгүүрийн сайтын /p/:id). Олдохгүй бол null. */
 export async function loadProductDetail(id: string, opts: { relatedScope?: Prisma.ProductWhereInput } = {}) {
   if (!isValidObjectId(id)) return null;
@@ -135,6 +137,8 @@ export async function loadProductDetail(id: string, opts: { relatedScope?: Prism
         joinedAt: sellerShopRecord.createdAt.toISOString(),
         verified: sellerShopRecord.locationStatus === 'verified',
         // Дэлгүүрийн амласан хүргэлтийн хугацаа ба бодит захиалгаас тооцсон найдвартай байдал
+        // Хэн зардаг вэ — Малчин, Үйлдвэрлэгч, Гар урлал, Бөөний (нээх үед сонгосон)
+        kind: SELLER_KIND_LABEL[String(((sellerShopRecord.storefrontConfig || {}) as Record<string, unknown>).sellerKind || '')] || null,
         deliveryDaysUB: sellerShopRecord.deliveryDaysUB ?? null,
         deliveryDaysAimag: sellerShopRecord.deliveryDaysAimag ?? null,
         reliability: await shopReliability(sellerShopRecord.id).catch(() => null),

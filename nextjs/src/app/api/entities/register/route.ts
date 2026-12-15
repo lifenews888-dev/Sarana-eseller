@@ -17,6 +17,8 @@ function isUniqueConstraintError(error: unknown): boolean {
 // POST /api/entities/register
 // Auto-upsert the selected seller entity for the current user and refresh auth
 // so the dashboard immediately switches to the matching seller tools.
+const SELLER_KINDS = ['shop', 'producer', 'herder', 'craft', 'wholesale'];
+
 export async function POST(req: NextRequest) {
   const auth = requireAuth(req);
   if (auth instanceof Response) return auth;
@@ -153,6 +155,8 @@ export async function POST(req: NextRequest) {
         const profileSettings: Record<string, unknown> = {};
         if (coverImage !== undefined) profileSettings.coverImage = safeCoverImage;
         if (typeof description === 'string') profileSettings.description = description.trim() || null;
+        // Хэн зардаг вэ (дэлгүүр, үйлдвэрлэгч, малчин, гар урлал, бөөний) — сайт дээр тэмдэг болж харагдана
+        if (typeof body.sellerKind === 'string' && SELLER_KINDS.includes(body.sellerKind)) profileSettings.sellerKind = body.sellerKind;
         if (typeof socialFb === 'string' || typeof socialIg === 'string') {
           profileSettings.socialLinks = {
             ...((existingConfig.socialLinks as Record<string, string> | undefined) || {}),
